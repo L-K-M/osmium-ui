@@ -414,7 +414,9 @@ function lookup<T>(table: Readonly<Record<string, T>>, name: unknown,
                    what: string): T {
   if (typeof name !== "string")
     throw new TypeError(`${what} name must be a string, not ${typeof name}`);
-  if (!Object.hasOwn(table, name))
+  // Not Object.hasOwn, which WebKit before Safari 15.4 lacks
+  // (older-webkit.test.ts).
+  if (!Object.prototype.hasOwnProperty.call(table, name))
     throw new RangeError(`unknown ${what} ${JSON.stringify(name)}`);
   return table[name]!;
 }
