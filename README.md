@@ -244,8 +244,12 @@ window.
 | Help balloon | none: attach it to any element | `attachBalloon(el, { content })`, and `balloonMenuItem()` in a Help menu; see [Balloon Help](#balloon-help) |
 | Alert | built for you | `showAlert({ kind, message, explanation, buttons })`, see [Alerts](#alerts) |
 
-Disable a checkbox, slider or edit text with `setEnabled(input, false)`
-so the whole control dims. The fonts are available as `osm-system` (Charcoal
+Disable a checkbox, slider, edit text, push button or pop-up with
+`setEnabled(control, false)` so the whole control dims. A button or
+pop-up that dims while it has the keyboard keeps the focus: it draws
+dimmed and marked `aria-disabled` (its presses and keys ignored) until
+focus leaves, then it is disabled as usual. A held Return presses a
+tracked button once, not on every repeat. The fonts are available as `osm-system` (Charcoal
 12), `osm-small` (Geneva 10), `osm-caption` (Geneva 9) and `osm-document`
 (Geneva 12 on 16px lines, the document font), or as the `--osm-font-*`
 custom properties.

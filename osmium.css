@@ -322,7 +322,8 @@
   border-image-source: var(--osm-sprite-button-pressed);
   color: #fff;
 }
-.osm-button:disabled, .osm-inactive .osm-button {
+.osm-button:disabled, .osm-button[aria-disabled="true"],
+.osm-inactive .osm-button {
   border-image-source: var(--osm-sprite-button-disabled);
   color: #888;
 }
@@ -335,7 +336,9 @@
 .osm-button.osm-default.osm-pressed {
   border-image-source: var(--osm-sprite-button-default-pressed);
 }
-.osm-button.osm-default:disabled, .osm-inactive .osm-button.osm-default {
+.osm-button.osm-default:disabled,
+.osm-button.osm-default[aria-disabled="true"],
+.osm-inactive .osm-button.osm-default {
   border-image-source: var(--osm-sprite-button-default-disabled);
 }
 
@@ -558,7 +561,8 @@
   cursor: default;
 }
 .osm-popup.osm-pressed { border-image-source: var(--osm-sprite-popup-pressed); }
-.osm-popup:disabled, .osm-inactive .osm-popup {
+.osm-popup:disabled, .osm-popup[aria-disabled="true"],
+.osm-inactive .osm-popup {
   border-image-source: var(--osm-sprite-popup-disabled);
   color: #888;
 }
