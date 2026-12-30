@@ -10,6 +10,12 @@ import { trackPress } from "./controls.js";
 import { installOsmium } from "./install.js";
 import { MODAL_CHANGE, isModal } from "./modal.js";
 
+/** What kind of window to draw. "document" is the standard window;
+ * "utility" is a small floating palette (Mac OS 8 HIG Chapter 5,
+ * Figure 5-4): its top drag region is crosshatched instead of
+ * pinstriped. Drawn from the guidelines, not measured from Mac OS 8. */
+export type WindowKind = "document" | "utility";
+
 /** What makes a window active (drawn with its boxes and stripes). */
 export type Activation =
   /** The page's focus: one window per page, as the native host has it. */
@@ -19,6 +25,8 @@ export type Activation =
 
 export interface WindowOptions {
   title: string;
+  /** Defaults to "document". */
+  kind?: WindowKind;
   /** Defaults to "page". */
   activation?: Activation;
   /** Each box is drawn only when its handler is given. */
@@ -67,6 +75,7 @@ function part(tag: string, cls: string): HTMLElement {
 export function mountWindow(el: HTMLElement,
                             opts: WindowOptions): OsmiumWindow {
   el.classList.add("osm-window");
+  if (opts.kind === "utility") el.classList.add("osm-utility");
   let content = el.querySelector<HTMLElement>(":scope > .osm-content");
   if (!content) {
     content = part("div", "osm-content");

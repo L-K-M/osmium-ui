@@ -14,7 +14,9 @@ export type {
   Highlight85, HighlightChoice, Variation85,
 } from "./appearance.js";
 export { mountWindow } from "./window.js";
-export type { Activation, OsmiumWindow, WindowOptions } from "./window.js";
+export type {
+  Activation, OsmiumWindow, WindowKind, WindowOptions,
+} from "./window.js";
 export { hostWindow } from "./host.js";
 export type {
   EscapeKey, HostOptions, HostedWindow, Size, WindowOp,
