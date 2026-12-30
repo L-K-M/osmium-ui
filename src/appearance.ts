@@ -441,6 +441,8 @@ function normalizeHighlight(value: unknown): HighlightChoice {
 const RING_BACKGROUND = "#dddddd";
 /** WCAG 2.1 SC 1.4.11's minimum for a focus indicator. */
 const RING_CONTRAST = 3;
+/** WCAG 2.1 AA's minimum contrast for normal-size text. */
+const MENU_TEXT_CONTRAST = 4.5;
 
 /** The focus ring's color: A3, as Mac OS draws its rings (a Mac OS 9.0
  * edit text, measured), unless A3 falls short of 3:1 against the dialog
@@ -460,6 +462,8 @@ interface Resolved {
   readonly center: string;
   readonly highlight: string;
   readonly highlightText: string;
+  /** Text on a menu or menu-bar highlight (the accent's A4). */
+  readonly menuText: string;
 }
 
 function resolve(appearance: Appearance): Resolved {
@@ -487,6 +491,12 @@ function resolve(appearance: Appearance): Resolved {
   return {
     ramp, center, highlight: color,
     highlightText: color === "#000000" ? "#ffffff" : "#000000",
+    // Apple drew white menu text on every accent. On the light 8.5
+    // variations that falls below 4.5:1 (Pistachio 1.90:1, Sunny
+    // 2.22:1, Poppy 3.50:1); use black there, which reaches at least
+    // 4.5:1 on every table. Lavender and every 8.0 accent keep white.
+    menuText: contrast("#ffffff", ramp[4]) >= MENU_TEXT_CONTRAST
+      ? "#ffffff" : "#000000",
   };
 }
 
@@ -531,6 +541,7 @@ function write(appearance: Appearance): void {
   resolved.ramp.forEach((c, i) => style.setProperty(`--osm-accent-${i}`, c));
   style.setProperty("--osm-highlight", resolved.highlight);
   style.setProperty("--osm-highlight-text", resolved.highlightText);
+  style.setProperty("--osm-menu-highlight-text", resolved.menuText);
   style.setProperty("--osm-focus-ring", focusRing(resolved.ramp));
   const palette = accentPalette(resolved);
   for (const [name, rows] of allSprites())

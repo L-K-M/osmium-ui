@@ -945,13 +945,19 @@ Not Mac OS:
   machine show Black & White, from another Purple. Osmium uses Purple,
   the default of Mac OS 8.5's standard theme.
 
-Menu highlights keep Apple's white text on every accent, which is hard
-to read on the light 8.5 variations: about 1.9:1 on Pistachio, 2.2:1 on
-Sunny and 3.5:1 on Poppy.
+Menu and menu-bar highlights (text on the accent's A4) keep Apple's
+white text on every 8.0 accent and on Lavender, but where white falls
+below 4.5:1 they use black instead: Pistachio (1.90:1 white, 11.06:1
+black), Sunny (2.22:1, 9.46:1) and Poppy (3.50:1, 5.99:1) in Mac OS
+8.5, and derived accents that are as light. That is a deliberate
+departure from Mac OS 8.5, which kept white text on them; every
+8.5 variation now reaches 4.5:1.
 
 Your own styles can follow the setting through custom properties on
 the root: `--osm-accent-0` (lightest) to `--osm-accent-7` (black),
-`--osm-highlight` and `--osm-highlight-text`, and `--osm-focus-ring`.
+`--osm-highlight` and `--osm-highlight-text`,
+`--osm-menu-highlight-text` (menu highlight text) and
+`--osm-focus-ring`.
 
 ### List view
 

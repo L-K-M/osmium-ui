@@ -165,7 +165,7 @@ describe("the default appearance", () => {
     A.setAppearance(A.getAppearance());
     for (const name of [...Array.from({ length: 8 }, (_, i) =>
       `--osm-accent-${i}`), "--osm-highlight", "--osm-highlight-text",
-                        "--osm-focus-ring"])
+                        "--osm-menu-highlight-text", "--osm-focus-ring"])
       expect(root, name).toContain(`${name}: ${prop(name)};`);
     expect(prop("--osm-highlight")).toBe("#ccccff");
     expect(prop("--osm-highlight-text")).toBe("#000000");
@@ -354,6 +354,38 @@ describe("focus rings", () => {
   });
 });
 
+describe("menu highlight text", () => {
+  it("reaches 4.5:1 on every accent and keeps white where it did", () => {
+    for (const [release, list] of [["8.0", ACCENTS_80],
+                                   ["8.5", VARIATIONS_85]] as const) {
+      for (const [name, colors] of list) {
+        A.setAppearance({ accent: { release, name } as never });
+        const bg = ramp(colors)[4]!;
+        const white = contrast("#ffffff", bg) >= 4.5;
+        const expected = white ? "#ffffff" : "#000000";
+        expect(prop("--osm-menu-highlight-text"), name).toBe(expected);
+        expect(contrast(prop("--osm-menu-highlight-text"), bg), name)
+          .toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // The three 8.5 variations that pulled white below 4.5:1.
+    const text = (name: string) => {
+      A.setAppearance({ accent: { release: "8.5", name: name as never } });
+      return prop("--osm-menu-highlight-text");
+    };
+    expect([text("Pistachio"), text("Sunny"), text("Poppy")])
+      .toEqual(["#000000", "#000000", "#000000"]);
+    expect(text("Lavender")).toBe("#ffffff");
+  });
+
+  it("follows a derived accent that is light", () => {
+    A.setAppearance({ accent: { color: "#ffff00" } });
+    expect(prop("--osm-menu-highlight-text")).toBe("#000000");
+    A.setAppearance({ accent: { color: "#000080" } });
+    expect(prop("--osm-menu-highlight-text")).toBe("#ffffff");
+  });
+});
+
 describe("derived accents", () => {
   it("build a ramp around the color, which becomes A3", () => {
     const derived = (color: string) => {
@@ -472,5 +504,10 @@ describe("osmium.css", () => {
     expect(css).toMatch(/\.osm-row\.osm-selected \{\s*background: var\(--osm-highlight\); color: var\(--osm-highlight-text\);/);
     expect(css).toContain(
       "color-mix(in srgb, var(--osm-highlight) 99.6%, transparent)");
+  });
+
+  it("draws menu highlight text in its contrast-checked color", () => {
+    expect(css).toMatch(/\.osm-menu-item\.osm-highlight \{[^}]*color: var\(--osm-menu-highlight-text\);/);
+    expect(css).toMatch(/\.osm-menubar-title\.osm-open \{[^}]*color: var\(--osm-menu-highlight-text\);/);
   });
 });
