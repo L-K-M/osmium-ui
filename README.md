@@ -242,7 +242,7 @@ the minimum size are Osmium's, not measured from Mac OS 8.
 | Radio button | `<label class="osm-radio"><input type="radio" name="..."> Title</label>` | `trackHighlight(label)`; native radio keys and roles; add `osm-mixed` to an input for the mixed state |
 | Slider | `<div class="osm-slider"><input type="range" min="0" max="100"></div>` (125px wide, 100 steps) | native input |
 | Pop-up button | `<button class="osm-popup">`, with an optional `<label class="osm-popup-title">` | `mountPopup(el, { items, selected, onChange })`; put `MENU_SEPARATOR` among the items for a dividing line, and `{ title, disabled: true }` for a dimmed item that can't be chosen. Tall menus scroll. The menu follows its button when the page scrolls or the window resizes and keeps the keyboard selection visible. You can still scroll the menu by hand. It closes if the button leaves view, is disabled or is removed. Call `close()` to dismiss the menu without choosing. `destroy()` also removes the listeners. |
-| Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` or `submenu` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, `submenu` gives it a submenu, and `icon` names a 16x16 sprite to show instead of a title; see [Menu bar](#menu-bar) |
+| Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` or `submenu` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, `submenu` gives it a submenu, and `icon` names a 16x16 sprite to show instead of a title. The handle’s `destroy()` closes the menu and removes its titles and listeners. See [Menu bar](#menu-bar) |
 | List box | `<div>` with a height | `mountList(el, { rowHeight, label, onSelect })`, then `setRows(rows)`. `scrollbars: "both"` adds a horizontal bar (give the rows a `min-width`), and `header` keeps a list view's column headers scrolled with the rows. `destroy()` takes it out of the element again |
 | Scroll bar | a positioned `host` with a scrolling child `view` that leaves 15px on the right (or, for a horizontal bar, at the bottom) and hides its native scroll bars (as `mountList` sets up) | `attachScrollbar(host, view, lineHeight)`, or `attachScrollbar(host, view, step, "horizontal")`; an arrow press or thumb drag also ends if the bar leaves the document |
 | Little arrows | `<div class="osm-stepper"></div>` | `mountStepper(el, { label, input?, onStep(delta) })` adds the two native arrow buttons and wires press/repeat and ArrowUp/ArrowDown; `setDisabled(on)`, `destroy()` |
@@ -523,7 +523,10 @@ What differs from TextEdit:
 
 `mountMenuBar` returns a handle whose `setMenus` replaces the menus, so
 an application can show its own while its window is in front, as the
-demo's Foolscap does. A menu item's `key` is its keyboard equivalent,
+demo's Foolscap does, and whose `destroy()` closes an open menu, removes
+its title buttons and listeners and takes the `osm-menubar` class and
+role off the element (after which `setMenus` throws). A menu item's
+`key` is its keyboard equivalent,
 drawn after the command key symbol in the columns SimpleText's menus use
 in Mac OS 8.0:
 
