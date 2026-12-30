@@ -170,4 +170,73 @@ describe.each(["vertical", "horizontal"] as const)(
     vi.advanceTimersByTime(500);
     expect(posNow()).toBe(552);
   });
+
+  it("stops when the thumb crosses the pointer or lands on it, and resumes on its side", () => {
+    const { bar, posNow, thumbNow, point } = mount({ axis, max: 600 });
+    // Press below the thumb (rows 15..31) at 54: one step of 184 puts the
+    // thumb at rows 62..78, past the pointer.
+    const [x, y] = point(54);
+    press(bar, x, y);
+    expect(posNow()).toBe(184);
+    expect(thumbNow()).toBe(62);
+    vi.advanceTimersByTime(400);
+    expect(posNow()).toBe(184); // the thumb crossed the pointer: stopped
+    // Landing on the thumb (70) and on the far side (54) also stop.
+    press(bar, ...point(70), "pointermove");
+    vi.advanceTimersByTime(200);
+    expect(posNow()).toBe(184);
+    press(bar, ...point(54), "pointermove");
+    vi.advanceTimersByTime(200);
+    expect(posNow()).toBe(184);
+    // Back below the current thumb it pages again, then the thumb passes
+    // the pointer again and stops at 368.
+    press(bar, ...point(90), "pointermove");
+    vi.advanceTimersByTime(150);
+    expect(posNow()).toBe(368);
+    expect(thumbNow()).toBe(109);
+    vi.advanceTimersByTime(300);
+    expect(posNow()).toBe(368);
+    press(bar, x, y, "pointerup");
+  });
+
+  it("stops on a thumb that reaches an upward press and resumes above it", () => {
+    const { bar, posNow, thumbNow, point } = mount({ axis, max: 600,
+                                                     at: 600 });
+    expect(thumbNow()).toBe(168);
+    // Start above the thumb at 80: one step upward leaves the thumb at
+    // rows 121..137 (still above the pointer); the next puts it at 74..90,
+    // on the pointer, so the repeat stops at 232.
+    const [x, y] = point(80);
+    press(bar, x, y);
+    expect(posNow()).toBe(416);
+    expect(thumbNow()).toBe(121);
+    vi.advanceTimersByTime(250);
+    expect(posNow()).toBe(232);
+    expect(thumbNow()).toBe(74);
+    vi.advanceTimersByTime(400);
+    expect(posNow()).toBe(232); // pointer 80 is on the thumb
+    // Moving above the thumb (70) resumes; one step puts the thumb at
+    // 27..43, below the pointer, and it stops at 48.
+    press(bar, ...point(70), "pointermove");
+    vi.advanceTimersByTime(200);
+    expect(posNow()).toBe(48);
+    expect(thumbNow()).toBe(27);
+    vi.advanceTimersByTime(400);
+    expect(posNow()).toBe(48); // pointer 70 crossed to the far side
+    press(bar, ...point(54), "pointermove");
+    vi.advanceTimersByTime(200);
+    expect(posNow()).toBe(48);
+    // On the thumb (30) still stops; above it (20) resumes to the start,
+    // where the thumb lands on the pointer again.
+    press(bar, ...point(30), "pointermove");
+    vi.advanceTimersByTime(200);
+    expect(posNow()).toBe(48);
+    press(bar, ...point(20), "pointermove");
+    vi.advanceTimersByTime(150);
+    expect(posNow()).toBe(0);
+    expect(thumbNow()).toBe(15);
+    vi.advanceTimersByTime(400);
+    expect(posNow()).toBe(0);
+    press(bar, x, y, "pointerup");
+  });
 });
