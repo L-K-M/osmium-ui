@@ -1154,6 +1154,7 @@ the selection, for a new order. `cell` gets the cell's width, so you can
 shorten a date as its column narrows, as the Finder does. Focus stays on
 a control in a row that is kept; when its row or control leaves, the
 grid takes the keyboard back instead of losing focus to the page.
+`reveal(key)` scrolls a row into view without changing the selection or notifying the caller.
 
 **Controls in rows.** A press on a button, input, label, link or an
 element marked `data-osm-control` inside a cell belongs to that
@@ -1169,8 +1170,10 @@ selection, Return calls `onOpen`, and typing selects the first row whose
 primary text (or `typeSelect(row)`) starts with what you typed within
 the last second, spaces included. A space while you type is part of the
 name; Space on its own goes to the row's control. A contextual menu
-request from the keyboard (the menu key or Shift-F10, where the system
-sends one) is for the selected row.
+request from the keyboard (the menu key or Shift-F10) is for the selected
+row: the list opens it at the row's name itself where the browser sends
+no `contextmenu` event (WebKit sends none for the menu key), and drops
+the duplicate event where it does.
 
 **Resize to fit.** `contentHeight` is the height the rows need (or the
 placeholder's, while there are none) and `viewportHeight` the height
