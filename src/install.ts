@@ -35,7 +35,7 @@ export function installOsmium(): Promise<void> {
       // after a font failure adds only the faces.
       const props = spriteProperties();
       const css = props.map(([name, url]) => `${name}: ${url};`).join("\n");
-      addRootStyle(`:root {\n${css}\n}`, props);
+      addRootStyle(`:root {\n${css}\n}`, props, { preserveInline: true });
       trackInputModality();
       runtimeAdded = true;
     }
@@ -107,7 +107,7 @@ export function registerSprites(
   const props = spriteProperties(Object.entries(sprites), palette);
   const css = props.map(([name, url]) => `${name}: ${url};`).join("\n");
   unfollowAccent(Object.keys(sprites));
-  addRootStyle(`:root {\n${css}\n}`, props, { osmiumSprites: "" });
+  addRootStyle(`:root {\n${css}\n}`, props, { data: { osmiumSprites: "" } });
 }
 
 function face(s: StrikeData, bold: boolean): FontFace {
