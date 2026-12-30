@@ -14,6 +14,7 @@
 // palette of their own.
 import { ALERT_SPRITES } from "./alertsprites.js";
 import { CONTROL_SPRITES } from "./controlsprites.js";
+import { STATUS_ICON_SPRITES } from "./statusiconsprites.js";
 
 /** Extra palette keys for a sprite: one character (a letter from g to
  * z, or uppercase; 0-9 and a-f are grays, '.' transparent) -> CSS
@@ -282,6 +283,7 @@ export function allSprites(): [string, readonly string[]][] {
       [name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()), rows]),
     ...Object.entries(CONTROL_SPRITES),
     ...Object.entries(ALERT_SPRITES),
+    ...Object.entries(STATUS_ICON_SPRITES),
   ];
 }
 

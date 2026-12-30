@@ -7,14 +7,17 @@ the TrueType writer and the bitmap font encoding, and the four arrow
 glyphs (U+2190..2193) added to Charcoal 12 and Geneva 10.
 
 The Unlicense does not cover the Mac OS 8 material that Osmium UI
-reproduces. These bitmaps were captured or redrawn pixel for pixel from
-Apple's Mac OS 8.0, 8.5 and 9.0 screen output, from the Mac OS 8 Human
-Interface Guidelines (1997) and from Mac OS 8.0's Appearance Extension:
+reproduces. These bitmaps and icons were captured, redrawn or drawn in
+code from Apple's Mac OS 8.0, 8.5 and 9.0 screen output, from the Mac OS 8
+Human Interface Guidelines (1997) and from Mac OS 8.0's Appearance
+Extension:
 
 - the Charcoal 12 and Geneva 12, 10 and 9 bitmap strikes in src/fonts/
   (every glyph but the four arrows above), from which installOsmium()
   builds browser fonts at run time;
 - the alert icons in src/alertsprites.ts;
+- the small status icons in src/statusiconsprites.ts, drawn in code from
+  the HIG's alert-icon figures (not captured);
 - the control bitmaps in src/controlsprites.ts;
 - the window sprites in src/sprites.ts.
 

@@ -62,6 +62,8 @@ export type {
 } from "./balloon.js";
 export { mountChasingArrows } from "./chasingarrows.js";
 export type { OsmiumChasingArrows } from "./chasingarrows.js";
+export { mountStatusIcon } from "./statusicons.js";
+export type { OsmiumStatusIcon, StatusIconKind } from "./statusicons.js";
 export { isModal, onModalChange } from "./modal.js";
 export { showAlert } from "./alert.js";
 export type {
