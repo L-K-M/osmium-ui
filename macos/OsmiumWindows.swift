@@ -368,6 +368,7 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         else { return false }
         switch op {
         case "winClose": w.close()
+        case "winShade": shade(hw, msg["on"] as? Bool == true)
         case "winZoom": zoom(hw)
         case "winGrow": grow(hw)
         case "winResize":

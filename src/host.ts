@@ -116,7 +116,11 @@ export function hostWindow(el: HTMLElement,
   let destroyed = false;
 
   const beforeClose = opts.beforeClose;
-  let closeRequest = false;
+  /** One close question is open at a time, whichever path (the page's
+   * close box/Escape/close() or the native shell's bridge) asked it;
+   * both paths share this guard, and only the asking path gets the
+   * answer that can close the window. */
+  let pendingClose: "page" | "bridge" | null = null;
   const finishClose = () => {
     if (destroyed) return;
     post({ op: "winClose" });
@@ -139,20 +143,37 @@ export function hostWindow(el: HTMLElement,
       return false;
     }
   };
-  const close = () => {
-    if (destroyed || closeRequest) return;
-    if (!beforeClose) { finishClose(); return; }
-    closeRequest = true;
+  /** Ask once. A page close posts winClose when allowed; a shell close
+   * resolves true so the shell closes the window itself. A request from
+   * the other path while a question is pending is ignored (false), so
+   * the answer closes the window only once. */
+  const requestClose = (source: "page" | "bridge"):
+    boolean | Promise<boolean> => {
+    if (destroyed) return source === "bridge";
+    if (!beforeClose) {
+      if (source === "page") finishClose();
+      return true;
+    }
+    if (pendingClose) return false;
+    pendingClose = source;
     const answer = askClose();
     if (typeof answer === "boolean") {
-      closeRequest = false;
-      if (answer) finishClose();
-      return;
+      const allowed = answer && !destroyed;
+      if (pendingClose === source) pendingClose = null;
+      if (source === "page" && allowed) finishClose();
+      return allowed;
     }
-    void answer.then((ok) => {
-      closeRequest = false;
-      if (ok) finishClose();
+    return Promise.resolve(answer).then((ok) => {
+      const allowed = ok === true && !destroyed;
+      if (pendingClose === source) pendingClose = null;
+      if (source === "page" && allowed) finishClose();
+      return allowed;
     });
+  };
+  const close = () => {
+    if (destroyed) return;
+    if (!beforeClose) { finishClose(); return; }
+    void requestClose("page");
   };
 
   let tabSize: Size | null = null;
@@ -252,10 +273,7 @@ export function hostWindow(el: HTMLElement,
   // The native shell calls this hook when its own Close command
   // (Command-W, the Window menu) asks whether the window may close;
   // pages without it answer true, so old pages close as before.
-  const bridge = () => {
-    if (destroyed) return true;
-    return askClose();
-  };
+  const bridge = () => beforeClose ? requestClose("bridge") : true;
   if (beforeClose) {
     (window as unknown as Record<string, unknown>)["__osmiumRequestClose"] =
       bridge;
@@ -283,7 +301,7 @@ export function hostWindow(el: HTMLElement,
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      closeRequest = false;
+      pendingClose = null;
       const w = window as unknown as Record<string, unknown>;
       if (beforeClose && w["__osmiumRequestClose"] === bridge)
         delete w["__osmiumRequestClose"];
