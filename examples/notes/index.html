@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Notes</title>
+  <link rel="stylesheet" href="osmium.css" />
+  <link rel="stylesheet" href="notes.css" />
+</head>
+<body>
+  <div id="menubar" aria-label="Menu bar"></div>
+  <div id="win">
+    <div class="notes">
+      <div class="notes-add">
+        <label class="osm-system" for="note-input">New note:</label>
+        <input id="note-input" class="osm-edit" type="text"
+               placeholder="Write a note..." spellcheck="false" />
+        <button id="add" class="osm-button osm-default" type="button">Add</button>
+      </div>
+      <div id="notes-list"></div>
+      <div class="notes-foot">
+        <span id="count" class="osm-caption"></span>
+        <button id="delete" class="osm-button" type="button">Delete…</button>
+      </div>
+    </div>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>
