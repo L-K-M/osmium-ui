@@ -173,9 +173,8 @@ describe("the default appearance", () => {
 
   it("draws every built-in sprite byte for byte as before", () => {
     // SHA-256 of every built-in sprite's SVG, captured on main before
-    // the accent keys w and h replaced gray e and white f. Sprites added
-    // since (the list view's sort order button, the chasing arrows, the
-    // indeterminate progress bar, the small status icons) are left out.
+    // the accent keys w and h replaced gray e and white f. Exclude the
+    // sprites added since that reference image was recorded.
     const added = new Set(["sortdir", "sortdir-reversed", "arrows",
                            "arrows-inactive", "barber", "barber-inactive",
                            "checkbox-mixed", "checkbox-mixed-pressed",
@@ -190,7 +189,6 @@ describe("the default appearance", () => {
                            "stepper-up", "stepper-up-pressed",
                            "stepper-up-disabled", "stepper-down",
                            "stepper-down-pressed", "stepper-down-disabled",
-                           "arrows-inactive", "barber", "barber-inactive",
                            "status-stop", "status-caution", "status-note"]);
     const all = allSprites().filter(([n]) => !added.has(n))
       .map(([n, r]) => n + "\n" + spriteSvg(r)).join("\n");
