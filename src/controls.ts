@@ -204,9 +204,10 @@ export function setButtonTitle(b: HTMLElement, text: string): void {
  * so they work while a single-line edit text (input.osm-edit) has the
  * keyboard, unless the field's own keydown handler calls
  * preventDefault (to save on Return, say). Other text fields, text
- * areas, menus and focused buttons (which have their own Return
- * handling) keep their keys, and so does the Return that ends an input
- * method's composition. With several windows in one page, `active`
+ * areas and menus keep their keys; focused buttons keep Return/Space
+ * for their native activation (Escape and Command-period still press
+ * Cancel on buttons and radios), and so does the Return that ends an
+ * input method's composition. With several windows in one page, `active`
  * says whether the buttons' window is the one the keys are for. While
  * an alert is up (showAlert) the keys are the alert's, and these do
  * nothing. Returns a function that removes the key handling. */
@@ -225,13 +226,19 @@ export function handleDialogKey(e: KeyboardEvent,
   // with isComposing false.
   if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
   const t = e.target as HTMLElement | null;
+  const isOk = e.key === "Enter";
+  const isCancel = e.key === "Escape" || (e.metaKey && e.key === ".");
+  if (t?.closest(".osm-menu")) return;
   const field = t?.closest(
     "input:not([type=checkbox]):not([type=range]), textarea, " +
     "[contenteditable]");
-  if (field && !field.matches("input.osm-edit")) return;
-  if (t?.closest("button, .osm-menu")) return;
-  const isOk = e.key === "Enter";
-  const isCancel = e.key === "Escape" || (e.metaKey && e.key === ".");
+  // A radio keeps Escape/Command-period for Cancel; other fields keep
+  // their keys unless they are a one-line edit text.
+  if (field && !field.matches("input.osm-edit") &&
+      !(isCancel && field.matches("input[type=radio]"))) return;
+  // Buttons keep Enter/Space for their native activation, but Escape
+  // and Command-period still press Cancel when nothing else took them.
+  if (t?.closest("button") && !isCancel) return;
   const b = isOk ? ok : isCancel ? cancel : null;
   const act = isOk ? actions.ok : actions.cancel;
   // Hidden buttons (display: none anywhere up the tree) have no boxes.
@@ -449,7 +456,7 @@ export function mountPopup(btn: HTMLButtonElement,
       li.textContent = titleOf(i);
       menu!.appendChild(li);
     });
-    document.body.appendChild(menu);
+    (btn.closest(".osm-modal-dialog") ?? document.body).appendChild(menu);
     // The menu covers the text part of the button (outline to the
     // arrow's separator) and grows to fit its widest item, kept on
     // screen together with its 2px shadow.
@@ -543,6 +550,7 @@ export function mountPopup(btn: HTMLButtonElement,
   // A press outside dismisses the menu and does nothing else: its
   // click is swallowed too, or a label or checkbox under it would act.
   function onOutside(e: PointerEvent): void {
+    if (menu && !menu.isConnected) { close(); return; }
     if (menu && !menu.contains(e.target as Node) && e.target !== btn &&
         !btn.contains(e.target as Node)) {
       e.stopPropagation();

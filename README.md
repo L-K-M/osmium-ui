@@ -828,9 +828,14 @@ The dialog joins the alerts' modal stack: the rest of the page is
 menus close, a window with `"page"` activation and the `parent` draw
 inactive, `bindDialogKeys` handlers stand down, and an alert opens over
 the dialog. Tab and Shift-Tab stay among the dialog's focusable
-controls; `bindKeys` gives Return/Enter and Escape/Command-period the
-Dialog Manager's rules (including one-line `input.osm-edit` fields and
-input methods), and returns a function that removes the binding.
+controls, skipping invisible and inert ones and making a native radio
+group one stop; `bindKeys` gives Return/Enter and Escape/Command-period
+the Dialog Manager's rules (including one-line `input.osm-edit` fields
+and input methods), keeps a focused button's native Enter/Space
+activation, still cancels on Escape/Command-period from a focused button
+or radio, and returns a function that removes the binding. A pop-up
+menu opened from a control inside the dialog is drawn above the dialog
+and its Escape closes the menu before the dialog.
 Presses on the layer outside call `onBeep` and swallow the click;
 wheels over non-scrolling parts do not scroll the page behind.
 `position: "parent"` centers on `parent`, else `"screen"` is used.
