@@ -212,6 +212,47 @@ describe("menu bar keyboard equivalents", () => {
     expect(done).toEqual(["save", "export", "cyr"]);
   });
 
+  it("prefers exact key matches across menus to the layout fallback", () => {
+    const first = vi.fn(() => [
+      { title: "One", key: "1", action: () => done.push("1") },
+      { title: "Save", key: "S", action: () => done.push("S") },
+      { title: "Two", key: "2", action: () => done.push("2") },
+    ]);
+    const second = vi.fn(() => [
+      { title: "Bang", key: "!", action: () => done.push("!") },
+      { title: "Cyr", key: "Ы", action: () => done.push("Ы") },
+    ]);
+    mb.setMenus([
+      { title: "First", items: first },
+      { title: "Second", items: second },
+    ]);
+    expect(press("!", { ctrlKey: true, shiftKey: true, code: "Digit1" })
+      .defaultPrevented).toBe(true);
+    expect(done).toEqual(["!"]);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+
+    first.mockClear();
+    second.mockClear();
+    press("ы", { ctrlKey: true, code: "KeyS" });
+    expect(done).toEqual(["!", "Ы"]);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+
+    first.mockClear();
+    second.mockClear();
+    const at = press("@", { ctrlKey: true, shiftKey: true, code: "Digit2" });
+    expect(at.defaultPrevented).toBe(false);
+    expect(done).toEqual(["!", "Ы"]);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+
+    // Shifted non-Latin letters are not a position match either.
+    expect(press("Ы", { ctrlKey: true, shiftKey: true, code: "KeyS" })
+      .defaultPrevented).toBe(false);
+    expect(done).toEqual(["!", "Ы"]);
+  });
+
   it("leaves a dimmed browser-dispatched key alone, unflashed", () => {
     pasteOn = false;
     expect(press("v").defaultPrevented).toBe(false);

@@ -133,29 +133,46 @@ function keyTarget(e: KeyboardEvent): Element | null {
   return e.target instanceof Element ? e.target : null;
 }
 
-/** Whether keydown `e` types key equivalent `key` with `modifier`: that
- * modifier alone (Shift too for a character that needs it, never for a
- * letter), and the key in either case. On a layout that types a
- * non-Latin character, an ASCII letter or digit key also matches the
- * physical key position (e.code), as Mac menu shortcuts keep working on
- * such layouts. */
-export function typesKey(e: KeyboardEvent, key: string,
-                         modifier: "meta" | "control"): boolean {
+/** Whether the modifier keydown `e` carries is exactly `modifier`. */
+function hasModifier(e: KeyboardEvent, modifier: "meta" | "control"): boolean {
   const meta = modifier === "meta";
-  if (e.altKey || e.metaKey !== meta || e.ctrlKey === meta) return false;
+  return !e.altKey && e.metaKey === meta && e.ctrlKey !== meta;
+}
+
+/** Whether `e` types `key` directly: the same character in either case,
+ * with no Shift for a letter. */
+function isExactKey(e: KeyboardEvent, key: string): boolean {
   if (e.key.length !== 1) return false;
   const letter = e.key.toLowerCase() !== e.key.toUpperCase();
   if (letter && e.shiftKey) return false;
-  if (e.key.toLowerCase() === key.toLowerCase()) return true;
-  if (!/^[A-Za-z0-9]$/.test(key)) return false;
-  if (/^[A-Za-z]$/.test(key) && e.shiftKey) return false;
-  // Accented or otherwise Latin characters are the character typed,
-  // not a different script laid over the same key position.
+  return e.key.toLowerCase() === key.toLowerCase();
+}
+
+/** Whether `e` is the physical key position of an ASCII letter or digit
+ * `key` on a layout that types a non-Latin letter or number there, with
+ * no Shift. Accented Latin and punctuation are the character typed, not
+ * another script laid over the key. */
+function isKeyPosition(e: KeyboardEvent, key: string): boolean {
+  if (e.shiftKey || !/^[A-Za-z0-9]$/.test(key)) return false;
+  if (e.key.length !== 1) return false;
   if (/^[A-Za-z0-9]$/.test(e.key) || /^\p{Script=Latin}$/u.test(e.key))
     return false;
+  if (!/^[\p{L}\p{N}]$/u.test(e.key)) return false;
   const code = /^[A-Za-z]$/.test(key)
     ? `Key${key.toUpperCase()}` : `Digit${key}`;
   return e.code === code;
+}
+
+/** Whether keydown `e` types key equivalent `key` with `modifier`: that
+ * modifier alone (Shift too for a character that needs it, never for a
+ * letter), and the key in either case. On a layout that types a
+ * non-Latin letter or number, an ASCII letter or digit key also matches
+ * the physical key position (e.code), as Mac menu shortcuts keep working
+ * on such layouts. */
+export function typesKey(e: KeyboardEvent, key: string,
+                         modifier: "meta" | "control"): boolean {
+  if (!hasModifier(e, modifier)) return false;
+  return isExactKey(e, key) || isKeyPosition(e, key);
 }
 
 /** Make `bar` (styled .osm-menubar, 20px tall; place it along the top
@@ -417,22 +434,37 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     if (detached() || open >= 0 || e.defaultPrevented || e.repeat) return;
     if (!e.metaKey && !e.ctrlKey) return;
     if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
-    // No item can take a named key (typesKey wants one character), so
-    // Control-Left and the like build no menus.
+    // No item can take a named key, so Control-Left and the like build
+    // no menus.
     if (e.key.length !== 1) return;
+    if (!hasModifier(e, modifier)) return;
     if (isModal() || bar.closest("[inert]") || underModalDialog(bar)) return;
     // An open menu (a pop-up's, or another bar's) takes no key
     // equivalents, as Mac OS menus don't while tracking: an action
     // could hide the menu's window and leave the menu behind.
     if (isMenuOpen() || keyTarget(e)?.closest(".osm-menu")) return;
-    for (let i = 0; i < menus.length; i++) {
-      for (const entry of menus[i]!.items()) {
+    // Build every menu once: exact matches across all menus take
+    // priority over a layout key-position match.
+    const lists = menus.map((m, i) => ({ i, entries: m.items() }));
+    const take = (i: number, entry: MenuItem): void => {
+      flash(i);
+      if ((entry.keyDispatch ?? "action") === "browser") return;
+      e.preventDefault();
+      entry.action!();
+    };
+    for (const { i, entries } of lists) {
+      for (const entry of entries) {
         if (entry === MENU_SEPARATOR || !entry.key || !entry.action) continue;
-        if (!typesKey(e, entry.key, modifier)) continue;
-        flash(i);
-        if ((entry.keyDispatch ?? "action") === "browser") return;
-        e.preventDefault();
-        entry.action();
+        if (!isExactKey(e, entry.key)) continue;
+        take(i, entry);
+        return;
+      }
+    }
+    for (const { i, entries } of lists) {
+      for (const entry of entries) {
+        if (entry === MENU_SEPARATOR || !entry.key || !entry.action) continue;
+        if (!isKeyPosition(e, entry.key)) continue;
+        take(i, entry);
         return;
       }
     }
