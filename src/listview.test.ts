@@ -922,6 +922,20 @@ describe("multiple selection", () => {
     expect(list.selected).toBe("10.0.0.9");
   });
 
+  it("keeps the last distinct key as lead without Array.prototype.at", () => {
+    const { list } = mount({ selection: "multiple" });
+    // Isolate the selection operation from list setup in older WebKit.
+    const at = Object.getOwnPropertyDescriptor(Array.prototype, "at")!;
+    try {
+      Reflect.deleteProperty(Array.prototype, "at");
+      list.selectKeys(["10.0.0.5", "10.0.0.2", "10.0.0.5"]);
+    } finally {
+      Object.defineProperty(Array.prototype, "at", at);
+    }
+    expect(list.selected).toBe("10.0.0.2");
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.5"]);
+  });
+
   it("selects, keeps and reports sets programmatically and across filtering", () => {
     const changes: string[][] = [];
     const { list, grid, rowEl } = mount({
