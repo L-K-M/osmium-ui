@@ -476,9 +476,12 @@ What differs from TextEdit:
   TextEdit types a tab. Plain text only: no styles.
 - While the keyboard drives, a focus ring outlines the view; TextEdit
   drew none, and a read-only document shows no caret. Right-to-left
-  selections are outlined and filled from their start on the right to
-  their end on the left, with the highlight extending to the left edge
-  where TextEdit's LTR highlight extends to the right.
+  text and mixed-direction selections follow the browser's visual runs:
+  in an RTL field a Latin run is highlighted left to right, in an LTR
+  field a Hebrew run right to left, and when a selection skips an
+  unselected glyph visually between runs it gets separate rectangles.
+  On a plain RTL line the highlight extends to the left edge where
+  TextEdit's LTR highlight extends to the right.
 
 ### Menu bar
 
