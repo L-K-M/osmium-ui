@@ -1602,6 +1602,62 @@
   .osm-window.osm-inactive .osm-content { border-color: GrayText; }
   .osm-window.osm-inactive .osm-title { color: GrayText; }
 
+  /* Controls drawn with border-image sprites: Firefox drops
+     border-image under forced colors, and leaves its transparent
+     border-widths as bars. Use flat system-colored buttons, tabs,
+     bevels and pop-ups instead, with a CSS arrow for a pop-up. */
+  .osm-button, .osm-popup, .osm-tab, .osm-bevel {
+    border-image: none; border-color: ButtonFace;
+    background-color: ButtonFace; color: ButtonText;
+  }
+  .osm-button, .osm-popup {
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
+  .osm-button.osm-default {
+    outline: 2px solid Highlight; outline-offset: -2px;
+  }
+  .osm-button.osm-pressed, .osm-button.osm-default.osm-pressed {
+    border-color: Highlight;
+    background-color: Highlight; color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .osm-popup { position: relative; border-width: 0;
+               padding: 1px 24px 2px 8px; }
+  .osm-popup::after {
+    content: ""; position: absolute; right: 6px; top: 7px;
+    width: 8px; height: 5px; border: 0;
+    background: CanvasText;
+    clip-path: polygon(50% 100%, 0 0, 100% 0);
+  }
+  .osm-popup:disabled::after,
+  .osm-inactive .osm-popup::after { background: GrayText; }
+  .osm-tab, .osm-tab[aria-selected="true"] {
+    outline: 1px solid CanvasText; outline-offset: -2px;
+  }
+  .osm-tab[aria-selected="true"] {
+    border-color: Highlight;
+    background-color: Highlight; color: HighlightText;
+    outline: 2px solid CanvasText; forced-color-adjust: none;
+  }
+  .osm-kbd .osm-tab[aria-selected="true"]:focus-visible::after {
+    outline-color: HighlightText;
+  }
+  .osm-bevel {
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
+  .osm-bevel.osm-selected, .osm-bevel.osm-pressed {
+    border-color: Highlight;
+    background-color: Highlight; outline: 2px solid Highlight;
+  }
+  .osm-slider::before {
+    border-image: none; border: 1px solid CanvasText; background: Canvas;
+  }
+  .osm-slider.osm-disabled::before {
+    border-color: GrayText;
+  }
+  .osm-inactive .osm-slider::before { border-color: GrayText; }
+  .osm-inactive .osm-progress-fill { background: Highlight; }
+
   /* Muted text: disabled buttons, fields, checkboxes, pop-ups, titles
      and placeholders, and the modal menu bar's dimmed titles. */
   .osm-button:disabled, .osm-inactive .osm-button,
@@ -1631,7 +1687,9 @@
   .osm-inactive .osm-edit-area > textarea {
     -webkit-text-fill-color: GrayText;
   }
-  .osm-button.osm-pressed { color: HighlightText; }
+  .osm-button.osm-pressed {
+    color: HighlightText; forced-color-adjust: none;
+  }
 
   /* Fields, wells and text views. */
   .osm-edit, .osm-edit-area, .osm-edit-area > textarea,
@@ -1648,7 +1706,10 @@
     outline: 1px solid CanvasText; outline-offset: -1px;
   }
   .osm-colhead.osm-sorted {
-    background: Highlight; color: HighlightText;
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
+  .osm-kbd .osm-colhead.osm-sorted:focus-visible {
+    outline-color: HighlightText;
   }
   .osm-separator { background: none; box-sizing: border-box;
                    border-top: 1px solid GrayText; }
@@ -1657,27 +1718,34 @@
 
   /* Selection: rows, labels and menu highlights were CSS gradients or
      transparent; use the system Highlight pair. */
-  .osm-row.osm-selected { background: Highlight; color: HighlightText; }
+  .osm-row.osm-selected {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
   .osm-inactive .osm-row.osm-selected { background: Canvas;
                                         color: CanvasText; }
   .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected {
-    background: Highlight; color: HighlightText;
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
   }
   .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected
     > .osm-lv-sorted { background: Highlight; }
   .osm-listview[data-highlight="label"] .osm-lv-row.osm-selected
     .osm-lv-label {
     background: Highlight; color: HighlightText; box-shadow: none;
+    forced-color-adjust: none;
   }
   .osm-inactive .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected {
     background: Canvas; color: CanvasText;
   }
   .osm-inactive .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected
     > .osm-lv-sorted { background: Canvas; }
-  .osm-menubar-title.osm-open { background: Highlight; color: HighlightText; }
+  .osm-menubar-title.osm-open {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
   .osm-menubar { box-sizing: border-box;
                  border-bottom: 1px solid CanvasText; }
-  .osm-menu-item.osm-highlight { background: Highlight; color: HighlightText; }
+  .osm-menu-item.osm-highlight {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
   .osm-contextmenu > .osm-menu-item.osm-highlight:first-child,
   .osm-contextmenu > .osm-menu-item.osm-highlight:last-child,
   .osm-contextmenu > .osm-menu-item.osm-highlight:only-child {
@@ -1704,6 +1772,10 @@
   .osm-textview-strip { background: Canvas; border-top-color: CanvasText; }
   .osm-inactive .osm-textview-strip { background: Canvas;
                                       border-top-color: GrayText; }
+  .osm-balloon {
+    background: Canvas; color: CanvasText;
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
 }
 
 /* Under each alert, a transparent layer over the whole page, menu bar

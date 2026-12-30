@@ -1147,6 +1147,16 @@ Osmium UI runs in current Chromium, Safari and Firefox, and in
 WKWebView on macOS 12 and later. It relies on the FontFace API,
 ResizeObserver and CSS `border-image`.
 
+Under forced colors (Windows High Contrast and its browser
+equivalents) a `forced-colors: active` block redraws window and alert
+outlines, titlebar edges, muted and disabled text, selections, menu and
+menubar highlights, fields, column headers, scroll bars and text view
+highlights in system colors. Buttons, pop-ups, tabs, bevels and slider
+tracks become flat system-colored controls there, with a CSS triangle
+for a pop-up's arrow; the sprite icons and the checkbox and slider
+images keep their bitmaps. These rules are additions for accessibility,
+not measured from Mac OS 8, and leave normal rendering unchanged.
+
 ## Not included yet
 
 Radio buttons.
