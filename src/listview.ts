@@ -366,7 +366,10 @@ export function stayingRows(seq: readonly number[]): boolean[] {
     tails[lo] = i;
   });
   const keep = new Array<boolean>(seq.length).fill(false);
-  for (let i = tails.at(-1) ?? -1; i >= 0; i = prev[i]!) keep[i] = true;
+  // Indexing, not Array.prototype.at, which WebKit before Safari 15.4
+  // lacks (older-webkit.test.ts).
+  const last = tails[tails.length - 1] ?? -1;
+  for (let i = last; i >= 0; i = prev[i]!) keep[i] = true;
   return keep;
 }
 
@@ -562,7 +565,8 @@ export function mountListView<T>(host: HTMLElement,
     const changed = next.flatMap((w, i) => (w !== widths[i] ? [i] : []));
     widths = next;
     widths.forEach((w, i) => { widthRules[i]!.style.width = `${w}px`; });
-    lastHeadRule.style.minWidth = `${widths.at(-1)! + SCROLLBAR_W}px`;
+    lastHeadRule.style.minWidth =
+      `${widths[widths.length - 1]! + SCROLLBAR_W}px`;
     rowsEl.style.minWidth = `${widths.reduce((a, b) => a + b, 0)}px`;
     for (const i of changed)
       for (const r of rendered) if (r.dom) renderCell(r.dom, r.data, i);

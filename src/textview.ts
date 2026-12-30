@@ -812,7 +812,9 @@ function checkMode(mode: TextViewMode): void {
 }
 
 function checkFont(font: TextViewFont): void {
-  if (!Object.hasOwn(LINE_H, font))
+  // Not Object.hasOwn, which WebKit before Safari 15.4 lacks
+  // (older-webkit.test.ts).
+  if (!Object.prototype.hasOwnProperty.call(LINE_H, font))
     throw new RangeError(`text view font ${JSON.stringify(font)} must be ` +
                          Object.keys(LINE_H).map((f) => `"${f}"`).join(", "));
 }
