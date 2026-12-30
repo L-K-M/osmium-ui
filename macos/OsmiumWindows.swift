@@ -229,7 +229,12 @@ public final class OsmiumFrameStore: Sendable {
     }
 }
 
-/// Opens Osmium windows and applies their pages' window ops.
+/// Opens Osmium windows and applies their pages' window ops. It belongs
+/// to the main actor: keep it in a class that is `@MainActor` too (an
+/// app delegate, as the README shows), or create it where AppKit already
+/// is, as the demo app does in applicationDidFinishLaunching. A stored
+/// property initialized in a class that is not `@MainActor` does not
+/// compile.
 @MainActor
 public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
                                      WKScriptMessageHandler {
