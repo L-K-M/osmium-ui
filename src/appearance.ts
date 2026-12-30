@@ -507,6 +507,7 @@ const ACCENT_SPRITES = new Set([
   "slider-thumb", "slider-thumb-pressed",
   "scroll-thumb", "scroll-thumb-pressed",
   "scroll-hthumb", "scroll-hthumb-pressed",
+  "disclosure-right", "disclosure-down",
 ]);
 
 /** App sprites registered to follow the accent, by name, so that

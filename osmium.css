@@ -423,6 +423,40 @@
 }
 .osm-radio.osm-disabled { color: #888; }
 
+/* ---- disclosure triangles -------------------------------------------- */
+/* <button class="osm-disclosure" aria-expanded="false">Label</button>:
+   a 10 x 10 triangle (9 x 9 plus its 1px gray shadow), pointing right
+   when collapsed and down when expanded, with 5px between the
+   collapsed triangle (ignoring its shadow) and the text pen (HIG
+   pp. 37-39, 84). Drawn from the HIG figures, not captured or
+   measured; the fill follows the accent. */
+.osm-disclosure {
+  display: inline-flex; align-items: flex-start;
+  margin: 0; padding: 0; border: 0; background: none;
+  color: #000; font: var(--osm-font-system);
+  text-align: left; white-space: nowrap;
+  appearance: none; -webkit-appearance: none;
+  outline: none;
+  cursor: default;
+}
+.osm-disclosure::before {
+  content: ""; flex: none;
+  width: 10px; height: 10px; margin: 3px 4px 0 0;
+  background: var(--osm-sprite-disclosure-right) 0 0 / 10px 10px no-repeat;
+}
+.osm-disclosure[aria-expanded="true"]::before {
+  background-image: var(--osm-sprite-disclosure-down);
+}
+.osm-disclosure:disabled, .osm-inactive .osm-disclosure { color: #888; }
+.osm-inactive .osm-disclosure::before,
+.osm-disclosure:disabled::before {
+  background-image: var(--osm-sprite-disclosure-right-dimmed);
+}
+.osm-inactive .osm-disclosure[aria-expanded="true"]::before,
+.osm-disclosure:disabled[aria-expanded="true"]::before {
+  background-image: var(--osm-sprite-disclosure-down-dimmed);
+}
+
 /* ---- sliders --------------------------------------------------------- */
 /* <div class="osm-slider"><input type="range" min="0" max="100"></div>:
    a 100-step horizontal slider, 125 x 24. The thumb travels exactly
@@ -1211,17 +1245,18 @@ label.osm-disabled { color: #888; }
 .osm-kbd .osm-bevel:focus-visible, .osm-kbd .osm-checkbox input:focus-visible,
 .osm-kbd .osm-radio input:focus-visible,
 .osm-kbd .osm-slider input:focus-visible, .osm-kbd .osm-list:focus-visible,
-.osm-kbd .osm-colhead:focus-visible {
+.osm-kbd .osm-colhead:focus-visible,
+.osm-kbd .osm-disclosure:focus-visible {
   outline: 2px solid var(--osm-focus-ring); outline-offset: 1px;
 }
 /* An inactive window shows no focus, and a disabled control takes no
    keyboard focus: its ring goes too. */
-.osm-kbd .osm-inactive :is(.osm-button, .osm-popup, .osm-bevel,
+.osm-kbd .osm-inactive :is(.osm-button, .osm-popup, .osm-bevel, .osm-disclosure,
   .osm-checkbox input, .osm-radio input, .osm-slider input, .osm-list, .osm-colhead):focus-visible,
 .osm-kbd .osm-inactive .osm-tab:focus-visible::after {
   outline: none;
 }
-.osm-kbd :is(.osm-button, .osm-popup, .osm-bevel,
+.osm-kbd :is(.osm-button, .osm-popup, .osm-bevel, .osm-disclosure,
   .osm-checkbox input, .osm-radio input, .osm-slider input, .osm-list, .osm-colhead):disabled:focus-visible,
 .osm-kbd .osm-tab:disabled:focus-visible::after {
   outline: none;

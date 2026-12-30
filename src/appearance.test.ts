@@ -181,7 +181,11 @@ describe("the default appearance", () => {
                            "slider-ticks-dimmed", "radio", "radio-on", "radio-pressed",
                            "radio-on-pressed", "radio-mixed",
                            "radio-mixed-pressed", "radio-dimmed",
-                           "radio-on-dimmed", "radio-mixed-dimmed"]);
+                           "radio-on-dimmed", "radio-mixed-dimmed",
+
+                           "disclosure-right", "disclosure-down",
+                           "disclosure-right-dimmed",
+                           "disclosure-down-dimmed"]);
     const all = allSprites().filter(([n]) => !added.has(n))
       .map(([n, r]) => n + "\n" + spriteSvg(r)).join("\n");
     expect(createHash("sha256").update(all).digest("hex")).toBe(
