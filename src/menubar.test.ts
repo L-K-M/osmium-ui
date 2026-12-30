@@ -296,6 +296,31 @@ describe("menu bar keyboard equivalents", () => {
   });
 });
 
+describe("destroy", () => {
+  it("closes its menu, removes titles and listeners, and refuses setMenus", () => {
+    document.body.textContent = "";
+    const bar = document.createElement("div");
+    document.body.append(bar);
+    const done: string[] = [];
+    const mb = mountMenuBar(bar, [{ title: "File", items: () => [
+      { title: "Save", key: "S", action: () => done.push("save") },
+    ] }], { commandKey: "control" });
+    key(bar.querySelector(".osm-menubar-title")!, "Enter");
+    expect(document.querySelector(".osm-menu")).not.toBeNull();
+    mb.destroy();
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(bar.querySelectorAll(".osm-menubar-title").length).toBe(0);
+    expect(bar.classList.contains("osm-menubar")).toBe(false);
+    expect(bar.hasAttribute("role")).toBe(false);
+    expect(() => mb.setMenus([])).toThrow(/destroyed/);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "s", ctrlKey: true, bubbles: true, cancelable: true,
+    }));
+    expect(done).toEqual([]);
+    expect(() => mb.destroy()).not.toThrow();
+  });
+});
+
 describe("commandModifier", () => {
   it("is Command on Apple platforms and Control elsewhere", () => {
     expect(commandModifier("MacIntel")).toBe("meta");

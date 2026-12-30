@@ -88,8 +88,13 @@ export interface MenuBarOptions {
 export interface OsmiumMenuBar {
   readonly element: HTMLElement;
   /** Replace the menus (an application's own while its window is in
-   * front, say). An open menu closes first. */
+   * front, say). An open menu closes first. Throws after destroy(). */
   setMenus(menus: readonly Menu[]): void;
+  /** Close any open menu, remove every title and listener the bar
+   * added, and take the osm-menubar class and role off the element, so
+   * another bar can be mounted on a fresh element. Does nothing the
+   * second time. */
+  destroy(): void;
 }
 
 /** Where the first title's text starts, and the gap between titles. */
@@ -167,6 +172,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
 
   let menus: readonly Menu[] = [];
   let titles: HTMLButtonElement[] = [];
+  let destroyed = false;
+  const gone = new AbortController();
 
   function build(next: readonly Menu[]): void {
     for (const t of titles) t.remove();
@@ -319,13 +326,12 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     };
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", up, true);
-  });
+  }, { signal: gone.signal });
 
   // The bar's pointer and key tracking is the document's: a bar taken
   // out of the page closes its open menu and drops those listeners at
   // the next pointer move or key press, for good. To show a menu bar
   // again, mount a fresh element.
-  const gone = new AbortController();
   function detached(): boolean {
     if (bar.isConnected) return false;
     close();
@@ -429,8 +435,25 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
   return {
     element: bar,
     setMenus(next) {
+      if (destroyed) throw new Error("this menu bar was destroyed");
       close();
       build(next);
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      close();
+      gone.abort();
+      if (flashing) {
+        clearTimeout(flashing.timer);
+        flashing.title.classList.remove("osm-open");
+        flashing = null;
+      }
+      for (const t of titles) t.remove();
+      titles = [];
+      menus = [];
+      bar.classList.remove("osm-menubar");
+      bar.removeAttribute("role");
     },
   };
 }
