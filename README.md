@@ -83,6 +83,7 @@ and ten punctuation marks (curly quotes, bullet, ellipsis, dashes, © and
 - Lists support arrow keys, Home/End, Page Up/Down and typing a name
   including spaces. Return opens the selected row when `onOpen` is set.
   When a focused row control is removed, focus returns to the list.
+  Controls inside rows keep their own Return, Space and arrow keys.
 - Scroll bars have auto-repeating arrows and a draggable thumb.
 - Focus rings appear only while you use the keyboard, except on edit
   text: a field shows its ring however it got the focus, because the
