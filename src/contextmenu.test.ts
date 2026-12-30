@@ -484,3 +484,89 @@ describe("contextual menus and the viewport", () => {
     expect(closes).toEqual([false, false]);
   });
 });
+describe("contextual submenus", () => {
+  const subEntries = (): MenuEntry[] => [
+    { title: "Label",
+      submenu: [
+        { title: "Red", action: () => done.push("red") },
+        { title: "Blue", checked: true, action: () => done.push("blue") },
+      ] },
+    { title: "Open", action: () => done.push("open") },
+  ];
+
+  it("draws the submenu triangle, ARIA and dims empty submenus", () => {
+    show(100, 100, subEntries());
+    const root = el()!;
+    const parent = root.children[0]!;
+    expect(parent.getAttribute("aria-haspopup")).toBe("menu");
+    expect(parent.getAttribute("aria-expanded")).toBe("false");
+    expect(parent.classList.contains("osm-has-submenu")).toBe(true);
+    expect(parent.getAttribute("aria-disabled")).toBeNull();
+    expect(root.children[1]!.hasAttribute("aria-haspopup")).toBe(false);
+    menus[0]!.close();
+    show(100, 100, [
+      { title: "Empty", submenu: [] },
+      { title: "Dim", submenu: [{ title: "No action" }] },
+    ]);
+    const dim = el()!;
+    expect(dim.children[0]!.getAttribute("aria-disabled")).toBe("true");
+    expect(dim.children[1]!.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("opens a hovered submenu, picks its item and closes all", async () => {
+    show(100, 100, subEntries());
+    const root = el()!;
+    const parent = root.children[0]!;
+    pointer("pointermove", 200, rowY(100, 0), root);
+    const sub = document.querySelector<HTMLElement>(".osm-submenu")!;
+    expect(sub).not.toBeNull();
+    expect(sub.getAttribute("role")).toBe("menu");
+    expect(sub.getAttribute("aria-label")).toBe("Label");
+    expect(parent.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelectorAll(".osm-menu").length).toBe(2);
+    const subRect = sub.getBoundingClientRect();
+    const subTop = subRect.top;
+    pointer("pointermove", 240, subTop + 1 + 3, sub);
+    expect(sub.children[0]!.classList.contains("osm-highlight")).toBe(true);
+    const first = sub.children[0]!;
+    pointer("pointerdown", 240, subTop + 1 + 3, first);
+    pointer("pointerup", 240, subTop + 1 + 3, first);
+    await blink();
+    expect(done).toEqual(["red", "close:true"]);
+    expect(document.querySelectorAll(".osm-menu").length).toBe(0);
+    expect(parent.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("opens with ArrowRight, closes with ArrowLeft and chooses with Enter", async () => {
+    show(100, 100, subEntries());
+    key(document.activeElement!, "ArrowDown");
+    expect(lit()).toBe("Label");
+    key(document.activeElement!, "ArrowRight");
+    const sub = document.querySelector<HTMLElement>(".osm-submenu")!;
+    expect(sub).not.toBeNull();
+    expect(document.activeElement).toBe(sub);
+    expect(sub.children[0]!.classList.contains("osm-highlight")).toBe(true);
+    key(sub, "ArrowDown");
+    expect(sub.children[1]!.classList.contains("osm-highlight")).toBe(true);
+    key(sub, "ArrowLeft");
+    expect(document.querySelector(".osm-submenu")).toBeNull();
+    expect(lit()).toBe("Label");
+    expect(document.activeElement).toBe(el());
+    key(document.activeElement!, "ArrowRight");
+    key(document.activeElement!, "Enter");
+    await blink();
+    expect(done).toEqual(["red", "close:true"]);
+    expect(document.querySelectorAll(".osm-menu").length).toBe(0);
+  });
+
+  it("keeps type-select inside the active submenu", () => {
+    show(100, 100, subEntries());
+    key(document.activeElement!, "ArrowDown");
+    key(document.activeElement!, "ArrowRight");
+    const sub = document.querySelector<HTMLElement>(".osm-submenu")!;
+    key(sub, "b");
+    expect(sub.children[1]!.classList.contains("osm-highlight")).toBe(true);
+    key(sub, "Escape");
+    expect(document.querySelectorAll(".osm-menu").length).toBe(0);
+  });
+});

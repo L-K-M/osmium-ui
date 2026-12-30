@@ -449,6 +449,92 @@ describe("menu bar menus in a small or moving viewport", () => {
   });
 });
 
+describe("menu bar submenus", () => {
+  let bar: HTMLElement;
+  let done: string[];
+  let subCalls: number;
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    bar = document.createElement("div");
+    document.body.append(bar);
+    done = [];
+    subCalls = 0;
+    mountMenuBar(bar, [
+      { title: "File", items: () => [
+        { title: "Label", submenu: () => {
+          subCalls++;
+          return [
+            { title: "Red", action: () => done.push("red") },
+            { title: "Blue", action: () => done.push("blue") },
+          ];
+        } },
+        { title: "Open", action: () => done.push("open") },
+      ] },
+    ]);
+  });
+
+  const title = () => bar.querySelector<HTMLElement>(".osm-menubar-title")!;
+  const root = () => document.querySelector<HTMLElement>(".osm-menu")!;
+  const sub = () => document.querySelector<HTMLElement>(".osm-submenu");
+
+  it("opens the submenu with ArrowRight and returns with ArrowLeft", async () => {
+    key(title(), "Enter");
+    expect(root().children[0]!.getAttribute("aria-haspopup")).toBe("menu");
+    expect(root().children[0]!.classList.contains("osm-highlight")).toBe(true);
+    key(document, "ArrowRight");
+    expect(sub()).not.toBeNull();
+    expect(sub()!.getAttribute("aria-label")).toBe("Label");
+    expect(root().children[0]!.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(sub());
+    expect(sub()!.children[0]!.classList.contains("osm-highlight")).toBe(true);
+    key(document, "ArrowLeft");
+    expect(sub()).toBeNull();
+    expect(root().children[0]!.classList.contains("osm-highlight")).toBe(true);
+    expect(document.activeElement).toBe(root());
+    key(document, "ArrowRight");
+    key(document, "ArrowDown");
+    key(document, "Enter");
+    await blink();
+    expect(done).toEqual(["blue"]);
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(subCalls).toBe(1);
+  });
+
+  it("keeps menu switching on the side arrows only at the root", () => {
+    mountMenuBar(bar, [
+      { title: "File", items: () => [
+        { title: "Label", submenu: [{ title: "Red", action: () => {} }] },
+      ] },
+      { title: "Edit", items: () => [{ title: "Undo", action: () => {} }] },
+    ]);
+    key(title(), "Enter");
+    key(document, "ArrowRight");
+    expect(sub()).not.toBeNull();
+    key(document, "ArrowRight");
+    expect(sub()).not.toBeNull();
+    expect(document.querySelectorAll(".osm-menu").length).toBe(2);
+    key(document, "ArrowLeft");
+    key(document, "ArrowLeft");
+    expect(root().getAttribute("aria-label")).toBe("Edit");
+    key(document, "Escape");
+  });
+
+  it("dims a disabled submenu item and does not open it", () => {
+    mountMenuBar(bar, [{ title: "File", items: () => [
+      { title: "Nothing", submenu: [{ title: "Dim" }] },
+    ] }]);
+    key(title(), "Enter");
+    const item = root().children[0]!;
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    expect(item.classList.contains("osm-has-submenu")).toBe(true);
+    expect(item.classList.contains("osm-highlight")).toBe(false);
+    key(document, "ArrowRight");
+    expect(sub()).toBeNull();
+    key(document, "Escape");
+  });
+});
+
 describe("commandModifier", () => {
   it("is Command on Apple platforms and Control elsewhere", () => {
     expect(commandModifier("MacIntel")).toBe("meta");
