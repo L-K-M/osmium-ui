@@ -1363,9 +1363,13 @@ view.setRows(hosts);
 immutable values and call `refresh()` when state that `name`, `detail`,
 `icon`, `rowClass` or `rowLabel` reads has changed elsewhere. The
 selection stays with its key while the row is filtered out, and shows
-again when it returns. New rows arrive without moving the scroll
-position; `{ scroll: "top" }` goes back to the top and then to the
-selection. `reveal(key)` scrolls a tile into view without selecting it.
+again when it returns. Moving or removing the focused tile keeps the
+keyboard in the grid: on the same tile if it stayed, else on the
+selected tile if it is still there, else on the grid itself; focus on a
+control outside the grid is left alone. New rows arrive without moving
+the scroll position; `{ scroll: "top" }` goes back to the top and then
+to the selection. `reveal(key)` scrolls a tile into view without
+selecting it.
 
 **Keyboard and pointer.** The view is a `listbox` of `option` tiles with
 a roving tab index: one tile (or the grid when empty) is in the Tab

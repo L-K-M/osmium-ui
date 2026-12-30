@@ -315,4 +315,3 @@ export function showModalDialog(opts: ModalDialogOptions): OsmiumModalDialog {
     },
   };
 }
-

@@ -174,7 +174,7 @@ interface Tile<T> {
   readonly name: HTMLElement;
   readonly detail: HTMLElement | null;
   classes: readonly string[];
-  iconClass: string;
+  iconImage: string;
   shownName: string | null;
   shownDetail: string | null;
   shownLabel: string | null;
@@ -199,31 +199,10 @@ export function mountIconView<T>(host: HTMLElement,
   host.classList.add("osm-iconview", "osm-list");
   host.dataset["osmIv"] = String(seq);
 
-  // Icon images get one generated class per distinct CSS image, in a
-  // style sheet of the view's own, so 1503 tiles share rules instead of
-  // each carrying an inline style.
-  const sheetEl = document.createElement("style");
-  sheetEl.dataset["osmiumIconView"] = id;
-  document.head.append(sheetEl);
-  const sheet = sheetEl.sheet!;
-  const rule = (selector: string): CSSStyleRule => {
-    const at = sheet.insertRule(
-      `.osm-iconview[data-osm-iv="${seq}"] ${selector} {}`,
-      sheet.cssRules.length);
-    return sheet.cssRules[at] as CSSStyleRule;
-  };
-  const iconClasses = new Map<string, string>();
-  const iconClass = (image: string): string => {
-    const known = iconClasses.get(image);
-    if (known) return known;
-    const cls = `osm-iv-i${iconClasses.size}`;
-    const r = rule(`.${cls}`);
-    r.style.backgroundImage = image;
-    if (!r.style.backgroundImage)
-      throw new Error(`icon image "${image}" is not a CSS image`);
-    iconClasses.set(image, cls);
-    return cls;
-  };
+  // Icon images go on each tile's icon as a CSS background image. This
+  // avoids inserting a style sheet (which a strict CSP can refuse); the
+  // view still works when a page sets style-src 'self' with no nonce.
+  const validImages = new Set<string>();
 
   const grid = part("div", "osm-iconview-grid osm-list-view");
   grid.id = id;
@@ -278,11 +257,17 @@ export function mountIconView<T>(host: HTMLElement,
     const detailText = opts.detail?.(data) ?? "";
     const name = opts.name(data) ?? "";
     if (tile.icon) {
-      const cls = iconData ? iconClass(iconData.image) : "";
-      if (cls !== tile.iconClass) {
-        if (tile.iconClass) tile.icon.classList.remove(tile.iconClass);
-        if (cls) tile.icon.classList.add(cls);
-        tile.iconClass = cls;
+      const image = iconData?.image ?? "";
+      if (image !== tile.iconImage) {
+        if (image && !validImages.has(image)) {
+          tile.icon.style.backgroundImage = "";
+          tile.icon.style.backgroundImage = image;
+          if (!tile.icon.style.backgroundImage)
+            throw new Error(`icon image "${image}" is not a CSS image`);
+          validImages.add(image);
+        }
+        tile.icon.style.backgroundImage = image;
+        tile.iconImage = image;
       }
       tile.icon.hidden = !iconData;
     }
@@ -341,7 +326,7 @@ export function mountIconView<T>(host: HTMLElement,
     el.append(...(icon ? [icon] : []), name, ...(detail ? [detail] : []));
     const tile: Tile<T> = {
       key, data, el, icon, name, detail,
-      classes: [], iconClass: "",
+      classes: [], iconImage: "",
       shownName: null, shownDetail: null, shownLabel: null, shownFonts: -1,
     };
     tileByElement.set(el, tile);
@@ -583,6 +568,8 @@ export function mountIconView<T>(host: HTMLElement,
         if (seen.has(k)) throw new Error(`duplicate row key "${k}"`);
         seen.add(k);
       }
+      const hadFocus = grid.contains(document.activeElement);
+      const focused = tileFromTarget(document.activeElement);
       for (const tile of order) {
         if (!seen.has(tile.key)) {
           tile.el.remove();
@@ -613,6 +600,19 @@ export function mountIconView<T>(host: HTMLElement,
         if (selectedKey !== null) revealKey(selectedKey);
       }
       sb.update();
+      // Moving or removing an element drops the keyboard to <body>.
+      // Keep it in the grid: on the same tile if it stayed, else on the
+      // selected tile if it is still there, else on the grid itself.
+      if (hadFocus && !grid.contains(document.activeElement)) {
+        const same = focused && byKey.get(focused.key) === focused
+          ? focused : undefined;
+        const selected = selectedKey === null
+          ? undefined : byKey.get(selectedKey);
+        const target = same ?? selected;
+        if (target && grid.contains(target.el))
+          target.el.focus({ preventScroll: true });
+        else grid.focus({ preventScroll: true });
+      }
     },
     refresh() {
       alive();
@@ -656,7 +656,6 @@ export function mountIconView<T>(host: HTMLElement,
       listening.abort();
       sb.destroy();
       stopCentering(empty);
-      sheetEl.remove();
       order = [];
       byKey.clear();
       rowsData = [];
