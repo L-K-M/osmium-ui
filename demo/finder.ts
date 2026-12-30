@@ -143,7 +143,11 @@ function itemMenu(item: Item, env: WindowEnv): MenuEntry[] {
 function menuPoint(e: MouseEvent, listEl: HTMLElement): MenuPoint {
   if ((e.target as Element).closest(".osm-lv-row"))
     return { x: e.clientX, y: e.clientY };
-  const label = listEl.querySelector(".osm-lv-row.osm-selected .osm-lv-label");
+  const id = listEl.querySelector(".osm-lv-grid")
+    ?.getAttribute("aria-activedescendant");
+  const row = id ? document.getElementById(id) : null;
+  const label = row?.querySelector(".osm-lv-label") ??
+    listEl.querySelector(".osm-lv-row.osm-selected .osm-lv-label");
   const r = label?.getBoundingClientRect();
   return r ? { x: r.left, y: r.bottom } : { x: e.clientX, y: e.clientY };
 }
@@ -185,6 +189,7 @@ export function buildFinder(content: HTMLElement,
       : col.id === "kind" ? it.kind : it.name,
     icon: (it) => ({ image: sprite(it.icon), label: it.kind }),
     highlight: "label",
+    selection: "multiple",
     sort: { column: "name", order: "normal" },
     resize: "drag",
     // A new order keeps the selected item selected and in view.

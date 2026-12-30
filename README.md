@@ -890,6 +890,20 @@ the column's normal order, turn the whole list over when it is
 reversed, and pass them to `setRows`. A column's `sort` names its
 normal direction, which screen readers hear as `aria-sort`.
 
+**Selecting rows.** By default one row is selected at a time, as a
+List Manager list does. Pass `selection: "multiple"` for Finder-style
+group selection: Shift-click selects the range from the anchor row,
+Command-click (Control-click where there is no Command key) toggles a
+row, dragging across rows selects a range, and Shift with the arrow,
+Home, End, Page Up and Page Down keys extends the range. `selected` is
+the lead row's key (null when none), `selectedKeys` lists every selected
+key in display order (keys with no row now after the rest), and
+`selectKeys(keys)` replaces the selection (more than one key throws in
+`"single"` mode). `onSelect(lead)` and `onSelectionChange(keys)` report
+changes once per press or key; `onSelectionChange` also works in
+`"single"` mode. Rows carry `aria-selected`, and in `"multiple"` mode the
+grid is `aria-multiselectable="true"`.
+
 **Updates.** `setRows` takes the rows in display order. A row whose
 object is the same (`===`) as before keeps its cells untouched, so treat
 rows as immutable values and call `refresh()` when something else that
@@ -970,9 +984,11 @@ What differs from Mac OS 8:
 - The divider's hit zone (7px), its cursor (the browser's `col-resize`)
   and the 24px narrowest column are guesses. Mac OS 8.5's theme cursor
   wasn't captured.
-- One row is selected at a time. A mouse drag moves the selection, as
-  in a List Manager list; the Finder's drag selects a group of items,
-  which isn't reproduced.
+- The default selects one row at a time and a mouse drag moves the
+  selection, as in a List Manager list. `selection: "multiple"` adds
+  Shift- and Command-click, dragging a range, and Shift with the
+  movement keys. A marquee frame and dragging rows themselves are not
+  drawn or handled; group selection uses the same highlight color.
 - Home, End and the Page keys move the selection, like `mountList`;
   the Finder only scrolled. Type-select matches the start of a name
   rather than the List Manager's nearest match, and Tab doesn't move

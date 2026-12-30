@@ -1022,6 +1022,10 @@
     #fff;
   white-space: nowrap;
   content-visibility: auto;
+  user-select: none; -webkit-user-select: none;
+}
+.osm-lv-row input, .osm-lv-row textarea {
+  user-select: text; -webkit-user-select: text;
 }
 /* "window" rendering: only rows near the view exist, each at its offset
    in a box as tall as all the rows. */
