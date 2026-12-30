@@ -479,7 +479,11 @@ What differs from TextEdit:
 
 `mountMenuBar` returns a handle whose `setMenus` replaces the menus, so
 an application can show its own while its window is in front, as the
-demo's Foolscap does. A menu item's `key` is its keyboard equivalent,
+demo's Foolscap does. With no menu open, the Left and Right Arrow keys
+move keyboard focus between its titles, and Home and End go to the first
+and last (a roving tab stop, a browser accessibility addition); Enter,
+Space or Down opens the focused title's menu. A menu item's `key` is its
+keyboard equivalent,
 drawn after the command key symbol in the columns SimpleText's menus use
 in Mac OS 8.0:
 

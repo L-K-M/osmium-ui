@@ -296,6 +296,46 @@ describe("menu bar keyboard equivalents", () => {
   });
 });
 
+describe("menu bar title keyboard focus", () => {
+  it("moves between titles with arrows, Home and End", () => {
+    document.body.textContent = "";
+    const bar = document.createElement("div");
+    document.body.append(bar);
+    mountMenuBar(bar, ["File", "Edit", "View"].map((title) => ({
+      title, items: () => [{ title: "Item", action: () => {} }],
+    })));
+    const titles = Array.from(
+      bar.querySelectorAll<HTMLElement>(".osm-menubar-title"));
+    const press = (el: EventTarget, k: string) => {
+      const e = new KeyboardEvent("keydown", {
+        key: k, bubbles: true, cancelable: true,
+      });
+      el.dispatchEvent(e);
+      return e;
+    };
+    titles[0]!.focus();
+    expect(titles.map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+    expect(press(titles[0]!, "ArrowRight").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(titles[1]);
+    expect(titles.map((t) => t.tabIndex)).toEqual([-1, 0, -1]);
+    press(titles[1]!, "ArrowRight");
+    expect(document.activeElement).toBe(titles[2]);
+    press(titles[2]!, "ArrowRight");
+    expect(document.activeElement).toBe(titles[0]); // wraps
+    press(titles[0]!, "ArrowLeft");
+    expect(document.activeElement).toBe(titles[2]);
+    press(titles[2]!, "Home");
+    expect(document.activeElement).toBe(titles[0]);
+    press(titles[0]!, "End");
+    expect(document.activeElement).toBe(titles[2]);
+    expect(titles.map((t) => t.tabIndex)).toEqual([-1, -1, 0]);
+    press(titles[2]!, "Enter");
+    expect(document.querySelector(".osm-menu")!.getAttribute("aria-label"))
+      .toBe("View");
+    press(document, "Escape");
+  });
+});
+
 describe("commandModifier", () => {
   it("is Command on Apple platforms and Control elsewhere", () => {
     expect(commandModifier("MacIntel")).toBe("meta");
