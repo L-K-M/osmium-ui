@@ -35,6 +35,11 @@ export type {
   RowRendering, SelectMode, SetListViewRowsOptions, SortDirection, SortOrder,
   SortOrderButton,
 } from "./listview.js";
+export { mountIconView } from "./iconview.js";
+export type {
+  IconViewIcon, IconViewOptions, IconViewScroll, OsmiumIconView,
+  SetIconViewRowsOptions,
+} from "./iconview.js";
 export { mountMenuBar } from "./menubar.js";
 export type {
   CommandKey, KeyDispatch, Menu, MenuBarOptions, MenuEntry, MenuItem,

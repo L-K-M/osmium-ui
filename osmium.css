@@ -862,6 +862,73 @@
    & Sound, SimpleSound); Finder list views keep theirs. */
 .osm-inactive .osm-row.osm-selected { background: none; color: inherit; }
 
+/* ---- icon view ------------------------------------------------------- */
+/* A Finder-style icon view (iconview.ts): 32px icons over names wrapped
+   to two whole-pixel lines and an optional detail line, selected in the
+   highlight colour with the icon darkened. The 112px columns 6px apart,
+   72px rows 14px apart and 12/14px padding follow the kit's earlier
+   icon grid and the Mac OS 8 HIG's icon layout; they were not measured
+   from a capture. */
+.osm-iconview {
+  background: #fff; color: #000;
+  font: var(--osm-font-caption);
+  cursor: default;
+  user-select: none; -webkit-user-select: none;
+}
+.osm-iconview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 112px);
+  grid-auto-rows: 72px;
+  column-gap: 6px; row-gap: 14px;
+  align-content: start;
+  padding: 14px 12px;
+  box-sizing: border-box;
+  outline: none;
+}
+.osm-iv-tile {
+  display: flex; flex-direction: column; align-items: flex-start;
+  min-width: 0;
+  outline: none;
+}
+.osm-iv-icon {
+  flex: none; display: block;
+  width: 32px; height: 32px; margin: 0 0 2px 40px;
+  background: 0 0 / 32px 32px no-repeat;
+}
+.osm-iv-icon[hidden] { display: none; }
+.osm-iv-name {
+  flex: none; display: flex; flex-direction: column; align-items: flex-start;
+  align-self: flex-start;
+  max-width: 112px;
+}
+.osm-iv-line {
+  flex: none;
+  max-width: 106px; padding: 0 3px 1px;
+  white-space: nowrap; overflow: hidden;
+}
+.osm-iv-detail {
+  flex: none;
+  max-width: 112px;
+  color: #666;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.osm-iv-detail[hidden] { display: none; }
+.osm-iv-tile.osm-selected .osm-iv-line {
+  background: var(--osm-highlight);
+  color: var(--osm-highlight-text);
+}
+.osm-iv-tile.osm-selected .osm-iv-icon { filter: brightness(0.5); }
+.osm-iconview-empty {
+  position: absolute; left: 0; right: 15px; top: 0;
+  pointer-events: none;
+}
+.osm-kbd .osm-iv-tile:focus-visible .osm-iv-name {
+  outline: 2px solid var(--osm-focus-ring);
+}
+.osm-kbd .osm-iconview-grid:focus-visible {
+  outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
+}
+
 /* A pixel well: black edge around white (previews, info areas). */
 .osm-well { box-sizing: border-box; border: 1px solid #000; background: #fff; }
 

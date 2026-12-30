@@ -45,6 +45,10 @@ information window (class `osm-info`, whose text dims when inactive).
 - List views over any data: sortable columns, the Finder's sort order
   button, resizable columns, icons and controls in rows, and thousands
   of rows kept up to date by key.
+- Icon views over any data: keyed tiles with 32px icons, names wrapped
+  to two whole-pixel lines, an optional detail line, selection on the
+  label, keyboard navigation and type-select, contextual menus, a
+  scroll bar and placeholders.
 - Progress bars, including the indeterminate barber pole, separators,
   wells, and label/value rows.
 - Edit text fields, one-line and multi-line.
@@ -234,6 +238,7 @@ window.
 | Tab control | `<div>` holding `<div class="osm-tablist">` of `<button class="osm-tab">` and then `<div class="osm-tab-pane">` with one panel per tab, in order. Give the `<div>` a height to have the pane fill it | `mountTabs(el, { selected, onChange })`; the arrow keys, Home and End move between tabs |
 | List-view header | `<div class="osm-colheads"><button class="osm-colhead">Name</button>…</div>`, add `osm-sorted` to one header | none |
 | List view | `<div>` with a size | `mountListView(el, { label, columns, key, cell })`, then `setRows(rows)`; see [List view](#list-view) |
+| Icon view | `<div>` with a size | `mountIconView(el, { label, key, name, icon, detail })`, then `setRows(rows)`; see [Icon view](#icon-view) |
 | Placard | `<div class="osm-placard">3 items</div>` | `centerText(el)` |
 | Progress bar | `.osm-progress > .osm-progress-track > .osm-progress-fill`, set `--osm-value` (0 to 1); add `osm-indeterminate` for the barber pole, see [Indeterminate progress bar](#indeterminate-progress-bar) | none |
 | Label/value rows | `<div class="osm-fields">` of `.osm-label` and value pairs | none |
@@ -250,8 +255,8 @@ so the whole control dims. The fonts are available as `osm-system` (Charcoal
 (Geneva 12 on 16px lines, the document font), or as the `--osm-font-*`
 custom properties.
 
-The demo's source (`demo/`) uses every control. It's the best place
-to see complete markup.
+The demo's source (`demo/`) uses every control except the icon view.
+It's the best place to see complete markup.
 
 ### Indeterminate progress bar
 
@@ -979,6 +984,87 @@ What differs from Mac OS 8:
 - Text insets follow the kit's earlier Finder window (text 4px in, the
   icon at 26px, the name at 48px); Mac OS 9.0 measures 6 or 7, 22 and
   42.
+
+### Icon view
+
+`mountIconView` builds a Finder-style icon view from your data: a keyed
+grid of 32px icons with names wrapped to at most two lines and an
+optional smaller detail line, single selection highlighted on the label
+with the icon darkened, keyboard navigation, type-select, contextual
+menus and a scroll bar. Give the host a size.
+
+```ts
+import { mountIconView } from "osmium-ui";
+
+const view = mountIconView<Host>(document.getElementById("hosts")!, {
+  label: "Hosts",
+  key: (h) => h.ip,
+  name: (h) => h.name || h.ip,
+  detail: (h) => h.name ? h.ip : "",
+  icon: (h) => ({ image: "var(--osm-sprite-icon-printer)", label: "Printer" }),
+  rowClass: (h) => (h.stale ? ["stale"] : []),
+  rowLabel: (h) => `${h.name || h.ip}, ${h.ip}, ${h.label}`,
+  typeSelect: (h) => h.name || h.ip,
+  onSelect: (ip) => showDetails(ip),
+  onOpen: (ip) => openHost(ip),
+  onContextMenu: (ip, e) => openMenu(ip, e.clientX, e.clientY),
+  emptyText: "No hosts yet. Start a scan.",
+  loadingText: "Scanning...",
+});
+view.setRows(hosts);
+```
+
+**Updates.** Rows are matched by key; a row whose object is the same
+(`===`) as before keeps its tile element untouched, so treat rows as
+immutable values and call `refresh()` when state that `name`, `detail`,
+`icon`, `rowClass` or `rowLabel` reads has changed elsewhere. The
+selection stays with its key while the row is filtered out, and shows
+again when it returns. New rows arrive without moving the scroll
+position; `{ scroll: "top" }` goes back to the top and then to the
+selection. `reveal(key)` scrolls a tile into view without selecting it.
+
+**Keyboard and pointer.** The view is a `listbox` of `option` tiles with
+a roving tab index: one tile (or the grid when empty) is in the Tab
+order. The arrow keys, Home, End and Page Up/Down move the selection;
+Return or a double-click calls `onOpen` (once, not on a repeated key);
+typing selects the first tile whose `typeSelect` text (default `name`)
+starts with what you typed within the last second, spaces included. A
+press selects and focuses the tile. A contextual menu request on a tile
+(Control-click, right-click, the Menu key or Shift-F10) selects it and
+calls `onContextMenu`; a request on empty space is left to the page, as
+is a menu key press with nothing selected. The tiles carry an
+`aria-label` from `rowLabel`, or by default the name, detail and icon
+label joined with commas.
+
+**Placeholders and taking it down.** While there are no rows, the list
+shows `loadingText` after `setLoading("loading")` and `emptyText` after
+`setLoading("loaded")` (the default); `setEmptyText` and
+`setLoadingText` update a shown placeholder in place, and `""` shows
+none. `contentHeight` and `viewportHeight` give the tiles' height and
+the view's. `focus()` gives the keyboard to the selected tile or the
+grid. `destroy()` removes the tiles, scroll bar and listeners, takes
+out the style sheet it added and restores the host so it can be
+mounted again.
+
+What was measured and what wasn't:
+
+- No Mac OS 8 icon-view capture was measured for this kit. The 112px
+  columns 6px apart, 72px tiles 14px apart, 12px/14px padding, the 32px
+  icon 40px in, the 3px label padding and two-line wrapping with an
+  ellipsis follow the kit's earlier Finder-style icon grid and the
+  Mac OS 8 HIG's icon-view layout; they are this kit's own numbers.
+- The title and detail lines are centred on whole pixels in the caption
+  font (Geneva 9), measured with the font in the tile so weight set on
+  the tile or `.osm-iv-name` by a row class is taken into account.
+- Selection highlights the label's lines in `--osm-highlight` with
+  `--osm-highlight-text` and darkens the icon, also in an inactive
+  window (as the Finder keeps a selection). There is one selection at a
+  time, no drag-marquee or group selection, and no inactive dimming of
+  the whole view.
+- The detail line, placeholders, Home/End/Page keys, type-select from
+  the start of a name, the keyboard menu-key handling, the focus ring
+  and `aria-label` are additions. All tiles are in the DOM at once; the
+  list view is the kit's long-list view.
 
 ### Your own icons
 
