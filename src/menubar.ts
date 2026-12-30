@@ -636,11 +636,21 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
       let focusIndex = before instanceof HTMLElement
         ? titles.indexOf(before as HTMLButtonElement) : -1;
       const menuOpen = open >= 0;
+      const openIndex = open;
+      const menuHadFocus = menu !== null && before instanceof Node &&
+        menu.element.contains(before);
+      const cameFromTitle = menuOpen &&
+        returnFocus instanceof HTMLElement &&
+        titles.indexOf(returnFocus as HTMLButtonElement) >= 0;
       close();
       if (focusIndex < 0 && menuOpen) {
-        const restored = document.activeElement;
-        if (restored instanceof HTMLElement)
-          focusIndex = titles.indexOf(restored as HTMLButtonElement);
+        if (menuHadFocus && cameFromTitle && openIndex >= 0)
+          focusIndex = openIndex;
+        else {
+          const restored = document.activeElement;
+          if (restored instanceof HTMLElement)
+            focusIndex = titles.indexOf(restored as HTMLButtonElement);
+        }
       }
       build(next);
       if (focusIndex >= 0 && titles.length) {
