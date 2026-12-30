@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 // Window boxes and the grow box with the keyboard, focus order and the
 // host's keyboard resize (browser tab and native shell).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hostWindow } from "./host.js";
 import type { HostedWindow, WindowOp } from "./host.js";
@@ -47,6 +49,59 @@ function mount(attrs: Parameters<typeof mountWindow>[1]): {
   windows.push(win);
   return { el, win };
 }
+
+describe("box hit areas and the title region", () => {
+  // The title is kept clear of the boxes: 21px from the left, and 37px
+  // from the right when there is a zoom box (21px without). The larger
+  // transparent button boxes must not reach into that region, or the
+  // last pixels of a long title become part of a box's target.
+  const css = readFileSync(join(process.cwd(), "osmium.css"), "utf8");
+  const rule = (selector: string) => {
+    const body = css.match(
+      new RegExp(`^${selector.replace(/\./g, "\\.")} \\{([^}]*)\\}`, "m"));
+    expect(body, selector).not.toBeNull();
+    const out: Record<string, number> = {};
+    for (const decl of body![1]!.split(";")) {
+      const [name, value] = decl.split(":").map((s) => s.trim());
+      if (name && value) out[name] = parseFloat(value);
+    }
+    return out;
+  };
+  const px = (body: Record<string, number>, key: string) => body[key]!;
+
+  it("keeps the enlarged zoom target out of the last 2px of the title", () => {
+    const zoom = rule(".osm-zoom");
+    const startFromRight = px(zoom, "right") + px(zoom, "width");
+    expect(startFromRight).toBe(37);
+    // The drawn 13px bitmap stays at [W-33, W-20]: 4px into the 17px target.
+    expect(startFromRight - px(zoom, "background-position")).toBe(33);
+  });
+
+  it("keeps the close, collapse and grow targets clear of the title and drawn pixels", () => {
+    const box = rule(".osm-box");
+    const close = rule(".osm-close");
+    const collapse = rule(".osm-collapse");
+    // Close target ends where the title region starts (21px).
+    expect(px(close, "left") + px(close, "width")).toBe(21);
+    // Drawn close bitmap still at [4, 17].
+    expect(px(close, "left") + px(box, "background-position")).toBe(4);
+    expect(px(box, "background-position")).toBe(4);
+    expect(px(box, "background-size")).toBe(13);
+    // Collapse target starts 20px from the right, inside the no-zoom
+    // 21px reserve (1px gap) and ends at the frame edge.
+    const collapseStart = px(collapse, "right") + px(collapse, "width");
+    expect(collapseStart).toBe(20);
+    expect(px(collapse, "right")).toBe(0);
+    // Drawn collapse bitmap still at [W-17, W-4].
+    expect(collapseStart - px(collapse, "background-position")).toBe(17);
+    // Grow target: 23px square at right/bottom 1, bitmap 19px at 3px in,
+    // so drawn [W-21, W-2] x [H-21, H-2] as measured.
+    const grow = css.match(/^\.osm-grow \{([^}]*)\}/m)?.[1] ?? "";
+    expect(grow).toMatch(/right: 1px; bottom: 1px;/);
+    expect(grow).toMatch(/width: 23px; height: 23px;/);
+    expect(grow).toMatch(/var\(--osm-sprite-grow\) 3px 3px \/ 19px 19px no-repeat/);
+  });
+});
 
 describe("window boxes", () => {
   it("are native tabbable buttons and still work from the keyboard", () => {
