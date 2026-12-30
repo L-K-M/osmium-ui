@@ -139,6 +139,10 @@ menu, then rest the pointer on a control, a window's title bar or a
 desktop icon to see its help balloon. The Alerts window and Special >
 Empty Trash… bring up alerts.
 
+On a phone or a narrow window the desktop opens clean and scrolls: tap a
+desktop icon to open its window, and drag the desktop to see the part of a
+window that lies past the screen's edge.
+
 Foolscap (its desktop icon) is a small text editor in the manner of
 TeachText, built on the text view. While its window is in front the
 menu bar shows its own menus, with keyboard equivalents: New, Open…,
