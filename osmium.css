@@ -468,6 +468,9 @@
    element's own background. */
 .osm-bevel::before {
   content: ""; position: absolute; left: calc(50% - 16px); top: 1px;
+  /* Odd widths snap the icon left to a whole pixel (round() where
+     supported, the plain calc() above otherwise). */
+  left: round(down, calc(50% - 16px), 1px);
   width: 32px; height: 32px;
   background: var(--osm-icon, none) 0 0 / 32px 32px no-repeat;
 }

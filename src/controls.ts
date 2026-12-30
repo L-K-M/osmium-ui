@@ -157,8 +157,13 @@ export function fitButton(b: HTMLElement): void {
   const border = 4 + ring; // the 9-slice's fixed end
   b.style.width = `${w + 2 * ring}px`;
   b.style.textAlign = "left";
-  b.style.paddingLeft = `${ring + centeredOffset(w, adv) - border}px`;
+  // The title's inset from the content box; negative when a caller
+  // fixes a data-width narrower than the title, where padding cannot
+  // go below zero: a negative text-indent finishes the shift.
+  const inset = ring + centeredOffset(w, adv) - border;
+  b.style.paddingLeft = `${Math.max(0, inset)}px`;
   b.style.paddingRight = "0";
+  b.style.textIndent = inset < 0 ? `${inset}px` : "0";
 }
 
 /** Show `b` pressed for 8 ticks, then run `action` unless the button
