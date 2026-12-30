@@ -115,6 +115,39 @@ describe("installOsmium under a strict Content-Security-Policy", () => {
     expect(decodeURIComponent(prop("--osm-sprite-t-fixed")))
       .toContain('fill="#ccccff"');
   });
+
+  it("keeps a pre-install accent and inline overrides", async () => {
+    A = await import("./appearance.js");
+    I = await import("./install.js");
+    A.setAppearance({ accent: { release: "8.0", name: "Gold" } });
+    const fill = prop("--osm-sprite-fill");
+    const slider = prop("--osm-sprite-slider-thumb");
+    const scroll = prop("--osm-sprite-scroll-thumb");
+    expect(decodeURIComponent(fill)).toContain('fill="#999900"');
+    // An app's own inline sprite override on the root, too.
+    document.documentElement.style.setProperty("--osm-sprite-close",
+                                               "url(custom.svg)");
+    await I.installOsmium();
+    expect(prop("--osm-sprite-fill")).toBe(fill);
+    expect(prop("--osm-sprite-slider-thumb")).toBe(slider);
+    expect(prop("--osm-sprite-scroll-thumb")).toBe(scroll);
+    expect(prop("--osm-sprite-close")).toBe("url(custom.svg)");
+    expect(prop("--osm-sprite-grow"))
+      .toMatch(/^url\("data:image\/svg\+xml,/);
+    expect(A.getAppearance().accent)
+      .toEqual({ release: "8.0", name: "Gold" });
+  });
+
+  it("still replaces a fixed sprite registered again", async () => {
+    I = await import("./install.js");
+    await I.installOsmium();
+    I.registerSprites({ "t-fixed": ["q"] });
+    expect(decodeURIComponent(prop("--osm-sprite-t-fixed")))
+      .toContain('fill="#ccccff"');
+    I.registerSprites({ "t-fixed": ["p"] });
+    expect(decodeURIComponent(prop("--osm-sprite-t-fixed")))
+      .toContain('fill="#9999ff"');
+  });
 });
 
 describe("a failed install can be tried again", () => {
