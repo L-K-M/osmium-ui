@@ -506,7 +506,10 @@ Command and the key (Control where there is no Command key; pass
 argument to choose) chooses the item and flashes its menu's title. The
 command key symbol is drawn for either modifier; `aria-keyshortcuts`
 names the one that works. Letters match without Shift; another
-character matches as typed. Only an enabled item takes
+character matches as typed. On a layout that types a non-Latin
+character, a letter or digit equivalent also matches its key position
+(`e.code`); Mac OS had no such browser layer, so this is Osmium's.
+Only an enabled item takes
 its key, so a dimmed item, and any key no item claims, leaves the
 keystroke to the browser and to text fields. Keys a control already
 handled (`preventDefault`), keys typed while an alert is up or a pop-up

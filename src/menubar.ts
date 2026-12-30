@@ -135,7 +135,10 @@ function keyTarget(e: KeyboardEvent): Element | null {
 
 /** Whether keydown `e` types key equivalent `key` with `modifier`: that
  * modifier alone (Shift too for a character that needs it, never for a
- * letter), and the key in either case. */
+ * letter), and the key in either case. On a layout that types a
+ * non-Latin character, an ASCII letter or digit key also matches the
+ * physical key position (e.code), as Mac menu shortcuts keep working on
+ * such layouts. */
 export function typesKey(e: KeyboardEvent, key: string,
                          modifier: "meta" | "control"): boolean {
   const meta = modifier === "meta";
@@ -143,7 +146,16 @@ export function typesKey(e: KeyboardEvent, key: string,
   if (e.key.length !== 1) return false;
   const letter = e.key.toLowerCase() !== e.key.toUpperCase();
   if (letter && e.shiftKey) return false;
-  return e.key.toLowerCase() === key.toLowerCase();
+  if (e.key.toLowerCase() === key.toLowerCase()) return true;
+  if (!/^[A-Za-z0-9]$/.test(key)) return false;
+  if (/^[A-Za-z]$/.test(key) && e.shiftKey) return false;
+  // Accented or otherwise Latin characters are the character typed,
+  // not a different script laid over the same key position.
+  if (/^[A-Za-z0-9]$/.test(e.key) || /^\p{Script=Latin}$/u.test(e.key))
+    return false;
+  const code = /^[A-Za-z]$/.test(key)
+    ? `Key${key.toUpperCase()}` : `Digit${key}`;
+  return e.code === code;
 }
 
 /** Make `bar` (styled .osm-menubar, 20px tall; place it along the top
