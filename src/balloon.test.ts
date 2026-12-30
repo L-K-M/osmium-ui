@@ -496,6 +496,40 @@ describe("attachBalloon", () => {
     expect(() => attach(t, { content: "again" })).not.toThrow();
   });
 
+  it("closes and releases an open balloon when its target disappears", async () => {
+    const t = target();
+    const b = attach(t, { content: "Help" });
+    b.show();
+    expect(b.open).toBe(true);
+    t.remove();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(b.open).toBe(false);
+    expect(b.element.isConnected).toBe(false);
+    expect(t.hasAttribute("aria-describedby")).toBe(false);
+    expect(() => attach(t, { content: "again" })).not.toThrow();
+  });
+
+  it("releases a closed attachment when its target disappears", async () => {
+    const t = target();
+    const b = attach(t, { content: "Help" });
+    t.remove();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(b.element.isConnected).toBe(false);
+    expect(t.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("stays attached to a node moved within the page", async () => {
+    const t = target();
+    const b = attach(t, { content: "Help" });
+    document.body.append(t); // removes and re-inserts it in one task
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(b.element.isConnected).toBe(true);
+    expect(t.getAttribute("aria-describedby")).toContain(b.element.id);
+  });
+
   it("re-lays out an open balloon when its content changes", () => {
     const b = attach(target(), { content: "Help" });
     b.show();
