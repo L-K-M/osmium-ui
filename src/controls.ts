@@ -871,7 +871,7 @@ export interface ListOptions {
   rowHeight: number;
   label: string;
   onSelect?(index: number): void;
-  /** Double-click on a row. */
+  /** Double-click on a row, or Return from the keyboard. */
   onOpen?(index: number): void;
   /** Its scroll bars; vertical only by default. */
   scrollbars?: ListScrollbars;
@@ -930,7 +930,8 @@ const SCROLL_SETTLE_MS = 100;
  * options; with a mouse the selection follows the pointer while it's
  * down (List Manager behavior) and is reported on release; a touch
  * selects on a tap and leaves swipes to scrolling. Arrow keys,
- * Home/End, Page keys and typing a name's first letters move it. */
+ * Home/End, Page keys and typing a name's first letters move it;
+ * Return opens the selected row when `onOpen` is given. */
 export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
   const id = `osm-list-${++listSeq}`;
   host.classList.add("osm-list");
@@ -1053,7 +1054,15 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
   });
 
   host.addEventListener("keydown", (e) => {
+    // Safari reports a composition's last keydown as keyCode 229.
+    if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
     if (e.metaKey || e.ctrlKey || e.altKey || !rows.length) return;
+    if (e.key === "Enter") {
+      if (!opts.onOpen || e.repeat || sel < 0 || !rows[sel]) return;
+      e.preventDefault();
+      opts.onOpen(sel);
+      return;
+    }
     const page = Math.max(1, Math.floor(view.clientHeight / opts.rowHeight) - 1);
     const last = rows.length - 1;
     let i: number | null = null;
@@ -1063,7 +1072,7 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
     else if (e.key === "End") i = last;
     else if (e.key === "PageDown") i = Math.min(last, Math.max(0, sel) + page);
     else if (e.key === "PageUp") i = Math.max(0, sel - page);
-    else if (e.key.length === 1 && e.key !== " ") {
+    else if (e.key.length === 1) {
       const now = Date.now();
       typed = (now - typedAt < 1000 ? typed : "") + e.key.toLowerCase();
       typedAt = now;
@@ -1088,6 +1097,8 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
     setRows(next, { keep = -1, scroll = "top" } = {}) {
       alive();
       const top = view.scrollTop;
+      const active = document.activeElement;
+      const hadFocus = active instanceof Node && view.contains(active);
       view.textContent = "";
       rows = next;
       sel = -1;
@@ -1105,6 +1116,14 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
       select(keep, false, scroll === "top");
       sb.update();
       hsb?.update();
+      // Reattaching rows loses focus inside them; a kept row's control
+      // gets it back, and one that left hands focus to the list.
+      if (hadFocus && !view.contains(document.activeElement)) {
+        if (active instanceof HTMLElement && active.isConnected &&
+            view.contains(active))
+          active.focus({ preventScroll: true });
+        else host.focus({ preventScroll: true });
+      }
     },
     select: (i, notify) => { alive(); select(i, notify); },
     setEmpty(text) {

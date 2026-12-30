@@ -538,6 +538,22 @@ describe("keyboard", () => {
     expect(document.activeElement).toBe(grid);
   });
 
+  it("gives focus back to the grid when a focused row control leaves", () => {
+    const rows = hosts(3);
+    const { list, grid, rowEl } = mount({}, rows);
+    const star = rowEl("10.0.0.0").querySelector("button")!;
+    star.focus();
+    expect(document.activeElement).toBe(star);
+    list.setRows(rows.slice(1));
+    expect(document.activeElement).toBe(grid);
+
+    // A control in a kept row keeps its own focus.
+    const kept = rowEl("10.0.0.1").querySelector("button")!;
+    kept.focus();
+    list.setRows(rows.slice(1));
+    expect(document.activeElement).toBe(kept);
+  });
+
   it("type-selects names with spaces", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
     const names = ["Apple Extras", "Apple Menu Items", "Applications",

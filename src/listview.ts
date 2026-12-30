@@ -801,6 +801,8 @@ export function mountListView<T>(host: HTMLElement,
    * the view, the selected row (the grid's active descendant) and,
    * while a press lasts, every row that has elements now. */
   function renderRows(): void {
+    const active = document.activeElement;
+    const hadFocus = active instanceof Node && rowsEl.contains(active);
     let lo = 0;
     let hi = shown.length - 1;
     if (windowed) {
@@ -831,6 +833,7 @@ export function mountListView<T>(host: HTMLElement,
     });
     placeRows(doms);
     rendered = list;
+    restoreRowFocus(active, hadFocus);
   }
 
   function keysOf(rows: readonly T[]): string[] {
@@ -864,6 +867,8 @@ export function mountListView<T>(host: HTMLElement,
 
   function apply(rows: readonly T[], keys: readonly string[],
                  scroll: ListViewScroll, rerender: boolean): void {
+    const active = document.activeElement;
+    const hadFocus = active instanceof Node && rowsEl.contains(active);
     const top = view.scrollTop;
     let anchor: { key: string; offset: number } | null = null;
     if (scroll === "anchor" && top > 0 && shown.length) {
@@ -920,6 +925,7 @@ export function mountListView<T>(host: HTMLElement,
     sb.update();
     hsb?.update();
     heads.scrollLeft = view.scrollLeft;
+    restoreRowFocus(active, hadFocus);
   }
 
   // ---- presses in progress ---------------------------------------------
@@ -974,7 +980,20 @@ export function mountListView<T>(host: HTMLElement,
   }, { capture: true, signal });
 
   function rerenderAll(): void {
+    const active = document.activeElement;
+    const hadFocus = active instanceof Node && rowsEl.contains(active);
     for (const r of shown) renderRow(r);
+    restoreRowFocus(active, hadFocus);
+  }
+
+  /** After rows update, keep focus where it was: on a control that is
+   * still in its row, or on the grid when its row or control left. */
+  function restoreRowFocus(active: Element | null, hadFocus: boolean): void {
+    if (!hadFocus || rowsEl.contains(document.activeElement)) return;
+    if (active instanceof HTMLElement && active.isConnected &&
+        rowsEl.contains(active))
+      active.focus({ preventScroll: true });
+    else grid.focus({ preventScroll: true });
   }
 
   // ---- selection -------------------------------------------------------
