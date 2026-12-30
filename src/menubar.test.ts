@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MENU_SEPARATOR, mountPopup } from "./controls.js";
-import { commandModifier, mountMenuBar } from "./menubar.js";
+import { commandModifier, fitMenuBar, mountMenuBar } from "./menubar.js";
 import type { OsmiumMenuBar } from "./menubar.js";
 
 const key = (el: EventTarget, k: string) =>
@@ -707,6 +707,36 @@ describe("submenu refit on resize", () => {
     expect(row.top).toBeGreaterThanOrEqual(box.top + sub.clientTop);
     expect(row.bottom).toBeLessThanOrEqual(box.top + sub.clientTop + sub.clientHeight);
     key(document, "Escape");
+  });
+});
+
+describe("fitMenuBar", () => {
+  it("keeps exact measured spacing when it fits", () => {
+    const widths = [36, 22, 24, 31, 28];
+    expect(fitMenuBar(widths, 0)).toEqual({ firstPen: 14, gap: 13, pad: 9 });
+    expect(fitMenuBar(widths, 216)).toEqual({ firstPen: 14, gap: 13, pad: 9 });
+    expect(fitMenuBar(widths, 215).gap).toBeLessThan(13);
+  });
+
+  it("closes gaps and padding to fit a narrow bar", () => {
+    const widths = [36, 22, 24, 31, 28];
+    const fit = fitMenuBar(widths, 180);
+    const right = fit.firstPen + 141 + 4 * fit.gap + fit.pad;
+    expect(right).toBeLessThanOrEqual(180);
+    expect(fit.gap).toBeLessThan(13);
+    expect(fit.firstPen - fit.pad).toBeGreaterThanOrEqual(0);
+    const p = fitMenuBar(widths, 160);
+    expect(p.firstPen + 141 + 4 * p.gap + p.pad).toBeLessThanOrEqual(160);
+    const min = fitMenuBar(widths, 120);
+    expect(min.gap).toBe(0);
+    expect(min.pad).toBe(1);
+    expect(min.firstPen + 141 + min.pad).toBeGreaterThan(120);
+  });
+
+  it("uses normal spacing for no titles or an unmeasured bar", () => {
+    expect(fitMenuBar([], 10)).toEqual({ firstPen: 14, gap: 13, pad: 9 });
+    expect(fitMenuBar([40, 40], 0)).toEqual({ firstPen: 14, gap: 13, pad: 9 });
+    expect(fitMenuBar([40, 40], 500)).toEqual({ firstPen: 14, gap: 13, pad: 9 });
   });
 });
 

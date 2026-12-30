@@ -107,6 +107,51 @@ const TITLE_PAD = 9;
 const ICON_W = 16;
 /** The bar's bottom line, where menus hang from. */
 const MENU_TOP = 19;
+/** Narrowest gap between title texts, and narrowest padding beside a
+ * title, when a menu bar has to fit a narrow page. */
+const MIN_GAP = 0;
+const MIN_PAD = 1;
+const MID_PAD = 2;
+
+/** How a menu bar fits its titles into `width` pixels: where the first
+ * text pen starts, the gap after each title's text, and the padding
+ * either side of it. Exact measured spacing (14, 13, 9) when it fits;
+ * otherwise closer together, then closer to the edges. A pure helper
+ * exported for tests; width <= 0 means unmeasured and uses the normal
+ * spacing. */
+export interface MenuBarFit {
+  readonly firstPen: number;
+  readonly gap: number;
+  readonly pad: number;
+}
+
+export function fitMenuBar(widths: readonly number[], width: number):
+    MenuBarFit {
+  const normal = { firstPen: FIRST_PEN, gap: TITLE_GAP, pad: TITLE_PAD };
+  const n = widths.length;
+  if (!n || width <= 0) return normal;
+  const sum = widths.reduce((a, b) => a + b, 0);
+  const total = (f: number, g: number, p: number): number =>
+    f + sum + Math.max(0, n - 1) * g + p;
+  const fits = (f: number, g: number, p: number): boolean =>
+    total(f, g, p) <= width;
+  if (fits(FIRST_PEN, TITLE_GAP, TITLE_PAD)) return normal;
+  for (let g = TITLE_GAP - 1; g >= 4; g--)
+    if (fits(FIRST_PEN, g, TITLE_PAD))
+      return { firstPen: FIRST_PEN, gap: g, pad: TITLE_PAD };
+  for (let p = TITLE_PAD - 1; p >= 5; p--)
+    if (fits(FIRST_PEN, 4, p)) return { firstPen: FIRST_PEN, gap: 4, pad: p };
+  for (let g = 3; g >= MIN_GAP; g--)
+    if (fits(FIRST_PEN, g, 5)) return { firstPen: FIRST_PEN, gap: g, pad: 5 };
+  for (let p = 4; p >= MID_PAD; p--)
+    if (fits(FIRST_PEN, 0, p))
+      return { firstPen: FIRST_PEN, gap: 0, pad: p };
+  for (let f = FIRST_PEN - 1; f >= MID_PAD; f--)
+    if (fits(f, 0, MID_PAD)) return { firstPen: f, gap: 0, pad: MID_PAD };
+  if (fits(MID_PAD, 0, MIN_PAD))
+    return { firstPen: MID_PAD, gap: MIN_GAP, pad: MIN_PAD };
+  return { firstPen: MID_PAD, gap: MIN_GAP, pad: MIN_PAD };
+}
 /** How long a title stays highlighted after its key equivalent. */
 const KEY_FLASH_MS = 100;
 /** KeyboardEvent.keyCode of a keydown an input method is handling. */
@@ -234,15 +279,21 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     layout();
   }
 
-  // Titles sit at measured pens, so the layout waits for the fonts.
+  // Titles sit at measured pens, so the layout waits for the fonts. A
+  // narrow bar closes the gaps and padding, then scrolls sideways.
   function layout(): void {
-    let pen = FIRST_PEN;
-    menus.forEach((m, i) => {
+    const widths = menus.map((m, i) => m.icon ? ICON_W
+      : textWidth(titles[i]!.textContent ?? "", titles[i]!));
+    const width = bar.clientWidth || Math.round(bar.getBoundingClientRect().width);
+    const fit = fitMenuBar(widths, width);
+    let pen = fit.firstPen;
+    menus.forEach((_m, i) => {
       const t = titles[i]!;
-      const w = m.icon ? ICON_W : textWidth(t.textContent ?? "", t);
-      t.style.left = `${pen - TITLE_PAD}px`;
-      t.style.width = `${w + 2 * TITLE_PAD}px`;
-      pen += w + TITLE_GAP;
+      const w = widths[i]!;
+      t.style.left = `${pen - fit.pad}px`;
+      t.style.width = `${w + 2 * fit.pad}px`;
+      t.style.paddingLeft = `${fit.pad}px`;
+      pen += w + fit.gap;
     });
   }
 
@@ -255,6 +306,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
   let unwatchModal: (() => void) | null = null;
 
   build(initial);
+  const resize = new ResizeObserver(layout);
+  resize.observe(bar);
   void installOsmium().catch(() => {}).finally(layout);
 
   function show(i: number): void {
@@ -404,6 +457,15 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
   // the next pointer move or key press, for good. To show a menu bar
   // again, mount a fresh element.
   const gone = new AbortController();
+  // A narrow bar scrolls sideways when a wheel or trackpad gesture runs
+  // over it and some titles still don't fit.
+  bar.addEventListener("wheel", (e) => {
+    if (bar.scrollWidth <= bar.clientWidth) return;
+    const d = e.deltaX || e.deltaY;
+    if (!d) return;
+    bar.scrollLeft += d;
+    e.preventDefault();
+  }, { passive: false, signal: gone.signal });
   function detached(): boolean {
     if (bar.isConnected) return false;
     close();
