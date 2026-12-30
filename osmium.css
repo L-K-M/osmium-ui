@@ -1998,7 +1998,7 @@ label.osm-disabled { color: #888; }
     background: CanvasText;
     clip-path: polygon(50% 100%, 0 0, 100% 0);
   }
-  .osm-popup:disabled::after,
+  .osm-popup:disabled::after, .osm-popup[aria-disabled="true"]::after,
   .osm-inactive .osm-popup::after { background: GrayText; }
   .osm-tab, .osm-tab[aria-selected="true"] {
     outline: 1px solid CanvasText; outline-offset: -2px;
@@ -2029,10 +2029,12 @@ label.osm-disabled { color: #888; }
 
   /* Muted text: disabled buttons, fields, checkboxes, pop-ups, titles
      and placeholders, and the modal menu bar's dimmed titles. */
+  .osm-button[aria-disabled="true"], .osm-popup[aria-disabled="true"],
   .osm-button:disabled, .osm-inactive .osm-button,
   .osm-popup:disabled, .osm-inactive .osm-popup,
   .osm-popup-title.osm-disabled, .osm-inactive .osm-popup-title,
-  .osm-checkbox.osm-disabled, .osm-list-empty, .osm-lv-empty,
+  .osm-checkbox.osm-disabled, .osm-radio.osm-disabled,
+  .osm-list-empty, .osm-lv-empty,
   .osm-menu-item[aria-disabled="true"],
   .osm-edit:disabled, .osm-inactive .osm-edit,
   .osm-edit-area.osm-disabled > textarea,
@@ -2087,6 +2089,7 @@ label.osm-disabled { color: #888; }
 
   /* Selection: rows, labels and menu highlights were CSS gradients or
      transparent; use the system Highlight pair. */
+  .osm-iv-tile.osm-selected .osm-iv-line,
   .osm-row.osm-selected {
     background: Highlight; color: HighlightText; forced-color-adjust: none;
   }
