@@ -1511,9 +1511,14 @@ export function mountListView<T>(host: HTMLElement,
     }
     if (e.key === " " && !typing()) {
       // The keyboard's way to a row's control (a favorite toggle): Space
-      // clicks the selected row's first control, as a click would.
-      const c = selectedRow()?.dom?.el
-        .querySelector<HTMLElement>(CONTROL_SELECTOR);
+      // clicks the selected row's disclosure triangle when it has one,
+      // even if another control sits in an earlier column; a leaf uses
+      // its first control, as a click would.
+      const dom = selectedRow()?.dom;
+      if (!dom) return;
+      const disclosure = dom.disclosure?.parentNode ? dom.disclosure : null;
+      const c = disclosure ?? dom.el.querySelector<HTMLElement>(
+        CONTROL_SELECTOR);
       if (!c) return;
       e.preventDefault();
       if (!e.repeat) c.click();
