@@ -907,7 +907,7 @@ grid is `aria-multiselectable="true"`.
 **Updates.** `setRows` takes the rows in display order. A row whose
 object is the same (`===`) as before keeps its cells untouched, so treat
 rows as immutable values and call `refresh()` when something else that
-`cell` or `rowClass` reads has changed. The selection stays with its key,
+`cell`, `icon`, `disclosure`, `depth` or `rowClass` reads has changed. The selection stays with its key,
 even while the row is filtered out. While the list is scrolled, the row
 at the top of the view stays put as rows arrive above it; at the very
 top, arrivals show. `{ scroll: "top" }` goes back to the top and then to
@@ -943,6 +943,40 @@ after `setLoading("loading")` and `emptyText` after
 `setLoading("loaded")` (the default). `setEmptyText` and
 `setLoadingText` change them later (to show a scan's progress, say),
 updating a shown placeholder in place; `""` shows none.
+
+**Folders in place.** Pass `disclosure` and `onDisclosure` for tree
+rows, and `depth` for each row's indent level (0 at the top level). The
+list draws a disclosure triangle in the primary column, indents by
+`indent` pixels per level (default 12), and makes the grid a
+`treegrid` with `aria-level` and `aria-expanded` rows. The application
+owns the expanded state and which rows are visible: `disclosure(row)`
+returns `"collapsed"`, `"expanded"` or `"none"`, and `onDisclosure(row)`
+asks the application to toggle the state and call `setRows` with the
+new visible rows.
+
+```ts
+list = mountListView(host, {
+  // …
+  depth: (r) => r.depth,
+  disclosure: (r) => !r.children?.length ? "none"
+    : expanded.has(r) ? "expanded" : "collapsed",
+  onDisclosure(r) {
+    if (expanded.has(r)) expanded.delete(r);
+    else expanded.add(r);
+    list.setRows(visibleRows());
+    list.refresh(); // expanded lives outside the row objects
+  },
+});
+```
+
+Clicking a triangle, pressing Space on the selected expandable row, or
+ArrowRight on a collapsed row and ArrowLeft on an expanded one calls
+`onDisclosure`. ArrowRight on an expanded row selects its first child,
+and ArrowLeft on a nested row selects its parent. `disclosure` needs
+`onDisclosure`; depths are whole numbers 0 or more. The triangle is
+drawn in CSS from the Mac OS 8 guidelines' disclosure triangle; its
+exact size and place, and the default 12px indent, were not measured
+from a running system.
 
 **Taking it down.** `destroy()` releases every node from `cell`,
 destroys the scroll bars, disconnects the observers, removes the
@@ -989,6 +1023,12 @@ What differs from Mac OS 8:
   Shift- and Command-click, dragging a range, and Shift with the
   movement keys. A marquee frame and dragging rows themselves are not
   drawn or handled; group selection uses the same highlight color.
+- Folders opening in place (`disclosure`, `depth`) are Osmium's, with
+  the application supplying the visible rows and expanded state. The
+  disclosure triangle is drawn from the guidelines rather than a
+  capture, so its exact size and place are approximations, as is the
+  12px default indent; Left and Right moving between child and parent
+  and Space toggling follow the WAI-ARIA treegrid pattern.
 - Home, End and the Page keys move the selection, like `mountList`;
   the Finder only scrolled. Type-select matches the start of a name
   rather than the List Manager's nearest match, and Tab doesn't move

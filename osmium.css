@@ -989,6 +989,10 @@
 .osm-lv-has-icon .osm-lv-head.osm-lv-primary > .osm-colhead {
   padding-left: var(--osm-lv-label-x, 48px);
 }
+.osm-lv-has-disclosure:not(.osm-lv-has-icon) .osm-lv-head.osm-lv-primary
+  > .osm-colhead {
+  padding-left: 24px;
+}
 .osm-lv-head:last-child { flex: 1 0 auto; }
 /* Divider grip for resize "drag", an approximation: 4px left and 3px
    right of the line between two header cells, and the browser's
@@ -1046,6 +1050,48 @@
   position: absolute; left: var(--osm-lv-icon-x, 26px); top: 1px;
   width: 16px; height: 16px;
   background: 0 0 / 16px 16px no-repeat;
+}
+/* Tree rows (listview.ts: disclosure/depth): indentation in whole pixels
+   through --osm-lv-indent, set per depth by the list's own style sheet.
+   The disclosure triangle is drawn in CSS as the Mac OS 8 guidelines'
+   small right/down triangle (a 1px staircase, not a bitmap capture); its
+   size, place and the default 12px indent have not been measured. */
+.osm-lv-tree .osm-lv-cell.osm-lv-primary {
+  padding-left: calc(var(--osm-lv-label-x, 48px) + var(--osm-lv-indent, 0px));
+}
+.osm-lv-has-disclosure:not(.osm-lv-has-icon) .osm-lv-cell.osm-lv-primary {
+  padding-left: calc(24px + var(--osm-lv-indent, 0px));
+}
+.osm-lv-tree:not(.osm-lv-has-icon):not(.osm-lv-has-disclosure)
+  .osm-lv-cell.osm-lv-primary {
+  padding-left: calc(4px + var(--osm-lv-indent, 0px));
+}
+.osm-lv-tree .osm-lv-icon {
+  left: calc(var(--osm-lv-icon-x, 26px) + var(--osm-lv-indent, 0px));
+}
+.osm-lv-disclosure {
+  position: absolute; left: calc(10px + var(--osm-lv-indent, 0px)); top: 0;
+  width: 11px; height: 18px;
+  margin: 0; padding: 0; border: 0;
+  appearance: none; -webkit-appearance: none;
+  background: transparent; color: inherit; outline: none;
+  cursor: default;
+}
+.osm-lv-disclosure::before {
+  content: ""; position: absolute; left: 3px; top: 4px;
+  width: 5px; height: 9px; background: currentColor;
+  clip-path: polygon(0 0, 1px 0, 1px 1px, 2px 1px, 2px 2px, 3px 2px,
+    3px 3px, 4px 3px, 4px 4px, 5px 4px, 5px 5px, 4px 5px, 4px 6px,
+    3px 6px, 3px 7px, 2px 7px, 2px 8px, 1px 8px, 1px 9px, 0 9px);
+}
+.osm-lv-disclosure[data-state="expanded"]::before {
+  left: 1px; top: 6px; width: 9px; height: 5px;
+  clip-path: polygon(0 0, 9px 0, 9px 1px, 8px 1px, 8px 2px, 7px 2px,
+    7px 3px, 6px 3px, 6px 4px, 5px 4px, 5px 5px, 4px 5px, 4px 4px,
+    3px 4px, 3px 3px, 2px 3px, 2px 2px, 1px 2px, 1px 1px, 0 1px);
+}
+.osm-kbd .osm-lv-disclosure:focus-visible {
+  outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
 }
 /* The label truncates itself, so a selected label's ellipsis stays on
    the highlight. */

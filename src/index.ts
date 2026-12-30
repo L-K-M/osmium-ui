@@ -30,9 +30,9 @@ export type {
 } from "./controls.js";
 export { mountListView } from "./listview.js";
 export type {
-  ColumnAlign, ColumnResize, ListLoadState, ListRowIcon, ListViewColumn,
-  ListViewOptions, ListViewScroll, ListViewSelection, ListViewSort,
-  OsmiumListView, RowHighlight, RowRendering, SelectMode,
+  ColumnAlign, ColumnResize, DisclosureState, ListLoadState, ListRowIcon,
+  ListViewColumn, ListViewOptions, ListViewScroll, ListViewSelection,
+  ListViewSort, OsmiumListView, RowHighlight, RowRendering, SelectMode,
   SetListViewRowsOptions, SortDirection, SortOrder, SortOrderButton,
 } from "./listview.js";
 export { mountMenuBar } from "./menubar.js";
