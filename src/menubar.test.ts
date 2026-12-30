@@ -32,7 +32,8 @@ describe("mountMenuBar", () => {
     ]);
   });
 
-  const titles = () => Array.from(bar.querySelectorAll(".osm-menubar-title"));
+  const titles = () =>
+    Array.from(bar.querySelectorAll<HTMLElement>(".osm-menubar-title"));
   const menu = () => document.querySelector(".osm-menu");
   const lit = () => menu()?.querySelector(".osm-highlight")?.textContent;
 
@@ -75,6 +76,23 @@ describe("mountMenuBar", () => {
     document.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(false);
     expect(menu()).toBeNull();
+  });
+
+  it("moves between closed titles with the arrow keys, Home and End", () => {
+    const [file, edit] = titles();
+    file!.focus();
+    expect(titles().map((t) => t.tabIndex)).toEqual([0, -1]);
+    key(file!, "ArrowRight");
+    expect(document.activeElement).toBe(edit);
+    expect(titles().map((t) => t.tabIndex)).toEqual([-1, 0]);
+    key(edit!, "ArrowRight");
+    expect(document.activeElement).toBe(file);
+    key(file!, "ArrowLeft");
+    expect(document.activeElement).toBe(edit);
+    key(edit!, "Home");
+    expect(document.activeElement).toBe(file);
+    key(file!, "End");
+    expect(document.activeElement).toBe(edit);
   });
 
   it("switches menus with the side arrows and closes on Escape", () => {
