@@ -245,7 +245,10 @@ window.
 | Alert | built for you | `showAlert({ kind, message, explanation, buttons })`, see [Alerts](#alerts) |
 
 Disable a checkbox, slider or edit text with `setEnabled(input, false)`
-so the whole control dims. The fonts are available as `osm-system` (Charcoal
+so the whole control dims. A slider's title label dims with it; wrap a
+slider and its captions in `.osm-slider-group` (or mark the captions
+`.osm-disabled`) so the end labels dim too. The dimmed tick marks are
+derived from the measured dimmed palette, not captured. The fonts are available as `osm-system` (Charcoal
 12), `osm-small` (Geneva 10), `osm-caption` (Geneva 9) and `osm-document`
 (Geneva 12 on 16px lines, the document font), or as the `--osm-font-*`
 custom properties.

@@ -344,6 +344,20 @@ const SLIDER_TICK = [
   ".88",
 ];
 
+// Dimmed ticks: the measured tick's white/black/88 remapped to the
+// dimmed palette (dd highlight, 88 line) of the measured dimmed
+// checkbox, track and thumb. Derived, not captured.
+const SLIDER_TICK_DIMMED = [
+  "dd.",
+  "d88",
+  "d88",
+  "d88",
+  "d88",
+  "d88",
+  "d88",
+  ".88",
+];
+
 // ---- vertical scroll bar, 16 columns ---------------------------------
 // Arrows are 16 rows including the bar's end line and the separator
 // they share with the track. The thumb is 17 rows: its black top and
@@ -1187,6 +1201,7 @@ export const CONTROL_SPRITES: Record<string, readonly string[]> = {
   "slider-thumb-dimmed": SLIDER_THUMB_DIMMED,
   // One tick per 25px tile: the ticks under a 100-step slider.
   "slider-ticks": SLIDER_TICK.map((r) => r.padEnd(25, ".")),
+  "slider-ticks-dimmed": SLIDER_TICK_DIMMED.map((r) => r.padEnd(25, ".")),
   "scroll-up": SCROLL_UP,
   "scroll-up-pressed": SCROLL_UP_PRESSED,
   "scroll-up-dimmed": SCROLL_UP_DIMMED,

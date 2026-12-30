@@ -172,16 +172,28 @@ export function flashButton(b: HTMLButtonElement, action: () => void): void {
   }, FLASH_MS);
 }
 
-/** Enable or disable a checkbox, slider or edit text, dimming its
- * whole control: osmium.css reads :disabled on a bare input.osm-edit
- * and .osm-disabled on the wrapper of the others (.osm-checkbox,
- * .osm-slider, and a text area's .osm-edit-area). A field's label is
- * ordinary text; dim it yourself. */
+/** Enable or disable a checkbox, radio button, slider or edit text,
+ * dimming its whole control: osmium.css reads :disabled on a bare
+ * input.osm-edit and .osm-disabled on the wrapper of the others
+ * (.osm-checkbox, .osm-radio, .osm-slider, and a text area's
+ * .osm-edit-area). A slider's caption labels dim too: its
+ * <label for> elements and an optional .osm-slider-group wrapper get
+ * .osm-disabled. A field's ordinary label is dimmed by the caller. */
 export function setEnabled(input: HTMLInputElement | HTMLTextAreaElement,
                            on: boolean): void {
   input.disabled = !on;
-  input.closest(".osm-checkbox, .osm-slider, .osm-edit-area")
-    ?.classList.toggle("osm-disabled", !on);
+  const off = !on;
+  input.closest(".osm-checkbox, .osm-radio, .osm-slider, .osm-edit-area")
+    ?.classList.toggle("osm-disabled", off);
+  input.closest(".osm-slider")
+    ?.closest(".osm-slider-group")
+    ?.classList.toggle("osm-disabled", off);
+  // A slider's title is usually a <label for=...>, outside the
+  // .osm-slider box; dim it with the control.
+  const labels = (input as HTMLInputElement).labels;
+  if (labels)
+    for (const label of Array.from(labels))
+      label.classList.toggle("osm-disabled", off);
 }
 
 /** Wire a push button: press tracking, title layout (now and once the
