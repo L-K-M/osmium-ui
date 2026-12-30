@@ -37,7 +37,7 @@ const sortedNotes = (): Note[] => {
   const sign = sort.order === "reversed" ? -1 : 1;
   return [...notes].sort((a, b) => {
     const order = sort.column === "chars"
-      ? a.text.length - b.text.length || a.text.localeCompare(b.text)
+      ? b.text.length - a.text.length || b.text.localeCompare(a.text)
       : a.text.localeCompare(b.text);
     return sign * order;
   });
@@ -47,7 +47,7 @@ let list: OsmiumListView<Note>;
 list = mountListView<Note>(listHost, {
   label: "Notes",
   columns: [
-    { id: "note", title: "Note", width: 230, grow: 1, sort: "ascending" },
+    { id: "note", title: "Note", width: 120, grow: 1, sort: "ascending" },
     { id: "chars", title: "Characters", width: 90, align: "right",
       sort: "descending" },
   ],
@@ -67,14 +67,45 @@ list = mountListView<Note>(listHost, {
   },
   onOpen(key) {
     const note = notes.find((n) => n.id === key);
-    if (!note) return;
-    void showAlert({
-      kind: "note",
-      message: note.text,
-      parent: win,
-    }).result;
+    if (note) readNote(note);
   },
 });
+
+/** Open a note in an alert; long notes scroll inside the message with
+ * Page Up/Down and Home/End, while Return still presses OK. */
+function readNote(note: Note): void {
+  const alert = showAlert({
+    kind: "note",
+    message: note.text,
+    parent: win,
+  });
+  const message = alert.element.querySelector<HTMLElement>(
+    ".osm-alert-message");
+  // Let the message keep its own wheel and touch scrolling; the alert's
+  // box and layer otherwise cancel those for the whole page.
+  message?.addEventListener("wheel", (e) => e.stopPropagation(),
+                            { passive: true });
+  message?.addEventListener("touchmove", (e) => e.stopPropagation(),
+                            { passive: true });
+  // A window capture listener runs before modal.ts's document capture
+  // listener, and only while this alert is the top one takes keys.
+  const onKey = (e: KeyboardEvent) => {
+    if (!alert.element.classList.contains("osm-top") || !message) return;
+    if (e.key !== "PageDown" && e.key !== "PageUp" &&
+        e.key !== "Home" && e.key !== "End") return;
+    const page = Math.max(16, message.clientHeight - 16);
+    if (e.key === "PageDown") message.scrollTop += page;
+    else if (e.key === "PageUp") message.scrollTop -= page;
+    else if (e.key === "Home") message.scrollTop = 0;
+    else message.scrollTop = message.scrollHeight;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener("keydown", onKey, true);
+  void alert.result.finally(() => {
+    window.removeEventListener("keydown", onKey, true);
+  });
+}
 
 function updateDelete(): void {
   deleteButton.disabled = selectedKey === null;
@@ -102,12 +133,18 @@ function addNote(): void {
   updateDelete();
 }
 
+/** A short one-line version of a note for the delete confirmation. */
+function preview(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > 72 ? `${line.slice(0, 72)}…` : line;
+}
+
 function deleteSelected(): void {
   const note = notes.find((n) => n.id === selectedKey);
   if (!note) return;
   void showAlert({
     kind: "caution",
-    message: `Delete “${note.text}”?`,
+    message: `Delete “${preview(note.text)}”?`,
     explanation: "This can’t be undone.",
     buttons: { ok: "Delete", cancel: "Cancel" },
     defaultButton: "cancel",
@@ -157,7 +194,16 @@ attachBalloon(deleteButton, { content: () => deleteButton.disabled
   ? "Delete button\n\nSelect a note in the list first."
   : "Delete button\n\nRemoves the selected note after asking." });
 attachBalloon(listHost, { content: "Notes list\n\nClick a heading to " +
-  "sort, double-click a row to read it, or select a row and press Delete." });
+  "sort, double-click a row to read it, or select a row and press " +
+  "Delete or click Delete…." });
+
+// Delete works while the list has the keyboard, as its balloon says.
+listHost.addEventListener("keydown", (e) => {
+  if (e.key !== "Delete" && e.key !== "Backspace") return;
+  if (e.metaKey || e.ctrlKey || e.altKey || !selectedKey) return;
+  e.preventDefault();
+  deleteSelected();
+});
 
 list.setRows(sortedNotes());
 updateCount();
