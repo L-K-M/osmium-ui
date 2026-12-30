@@ -174,6 +174,44 @@ describe("menu bar keyboard equivalents", () => {
     expect(done).toEqual([]);
   });
 
+  it("matches Caps Lock and shifted letters by case without Shift", () => {
+    press("S", { ctrlKey: true }); // Caps Lock on: uppercase key, no Shift
+    expect(done).toEqual(["save"]);
+    expect(press("S", { ctrlKey: true, shiftKey: true }).defaultPrevented)
+      .toBe(false);
+    expect(done).toEqual(["save"]);
+  });
+
+  it("matches a non-Latin layout by key position, not accented Latin", () => {
+    mb.setMenus([{ title: "File", items: () => [
+      { title: "Save", key: "S", action: () => done.push("save") },
+      { title: "Export", key: "E", action: () => done.push("export") },
+    ] }]);
+    expect(press("ы", { ctrlKey: true, code: "KeyS" }).defaultPrevented)
+      .toBe(true);
+    expect(done).toEqual(["save"]);
+    // An accented Latin character is the character typed, not E.
+    expect(press("é", { ctrlKey: true, code: "KeyE" }).defaultPrevented)
+      .toBe(false);
+    expect(press("e", { ctrlKey: true, code: "KeyE" }).defaultPrevented)
+      .toBe(true);
+    expect(done).toEqual(["save", "export"]);
+    // Shift still rejects letters; AltGr/Option and the other modifier too.
+    expect(press("Ы", { ctrlKey: true, code: "KeyS", shiftKey: true })
+      .defaultPrevented).toBe(false);
+    expect(press("ы", { ctrlKey: true, code: "KeyS", altKey: true })
+      .defaultPrevented).toBe(false);
+    expect(press("ы", { metaKey: true, code: "KeyS" }).defaultPrevented)
+      .toBe(false);
+    expect(done).toEqual(["save", "export"]);
+    // A menu key that is itself a Cyrillic letter matches it directly.
+    mb.setMenus([{ title: "File", items: () => [
+      { title: "Cyrillic", key: "Ы", action: () => done.push("cyr") },
+    ] }]);
+    press("ы", { ctrlKey: true, code: "KeyS" });
+    expect(done).toEqual(["save", "export", "cyr"]);
+  });
+
   it("leaves a dimmed browser-dispatched key alone, unflashed", () => {
     pasteOn = false;
     expect(press("v").defaultPrevented).toBe(false);
