@@ -70,12 +70,25 @@ grep -Fq "<!-- version -->$version<!-- /version -->" "$REPOSITORY_ROOT/README.md
   exit 1
 }
 
+# The native demo app shows its own version, in the Finder's Get Info.
+# It has no source but this file, so it moves with the package's.
+readonly plist="$REPOSITORY_ROOT/demo/macos/Info.plist"
+awk -v v="$version" '
+  { print }
+  /<key>CFBundleShortVersionString<\/key>/ { getline; print "\t<string>" v "</string>" }
+' "$plist" > "$plist.new" && mv "$plist.new" "$plist"
+plist_version="$(sed -n '/<key>CFBundleShortVersionString<\/key>/{n;s/.*<string>\([^<]*\)<\/string>.*/\1/p;}' "$plist")"
+if [[ "$plist_version" != "$version" ]]; then
+  echo "error: the demo app's Info.plist was not updated to $version; found '$plist_version'" >&2
+  exit 1
+fi
+
 # package.json is the version consumers resolve; the tag must agree with it.
 npm version "$version" --no-git-tag-version --allow-same-version
 
 "$SCRIPT_DIR/build.sh" --clean
 
-git add package.json package-lock.json "$REPOSITORY_ROOT/README.md"
+git add package.json package-lock.json "$REPOSITORY_ROOT/README.md" "$plist"
 git commit -s -m "Release osmium-ui $version" \
   -m "Bump the package version and publish the release tag."
 git tag -a "$tag" -m "osmium-ui $version"
