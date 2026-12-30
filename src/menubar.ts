@@ -28,6 +28,7 @@ import type { MenuSeparator } from "./controls.js";
 import { installOsmium } from "./install.js";
 import { openMenuList } from "./menu.js";
 import type { MenuList } from "./menu.js";
+import { clampMenuLeft, fitMenuHeight, menuViewport } from "./menuplace.js";
 import { closeWhenModal, isMenuOpen, isModal } from "./modal.js";
 
 /** What a keyboard equivalent does to the browser's own handling of the
@@ -231,14 +232,48 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     t.setAttribute("aria-expanded", "true");
     menu = openMenuList(menus[i]!.items(), menus[i]!.title, "osm-pulldown",
                         modifier);
+    placeOpenMenu();
+    menu.element.focus({ preventScroll: true });
+  }
+
+  /** Place the open menu under its title, clamped to the viewport, and
+   * scroll it when it is taller than the space left. */
+  function placeOpenMenu(): void {
+    if (open < 0 || !menu) return;
     const list = menu.element;
-    // Hung from the title's highlight, kept on screen with its shadow.
-    const r = t.getBoundingClientRect();
-    const left = Math.max(0, Math.min(Math.round(r.left),
-                                      window.innerWidth - list.offsetWidth - 2));
+    const r = titles[open]!.getBoundingClientRect();
+    const barTop = Math.round(bar.getBoundingClientRect().top);
+    const vp = menuViewport();
+    const top = Math.max(0, barTop + MENU_TOP);
+    const left = clampMenuLeft(r.left, list.offsetWidth, vp.w);
     list.style.left = `${left}px`;
-    list.style.top = `${Math.round(bar.getBoundingClientRect().top) + MENU_TOP}px`;
-    list.focus({ preventScroll: true });
+    list.style.top = `${top}px`;
+    if (fitMenuHeight(list, top, vp.h) && menu.highlighted >= 0)
+      menu.highlight(menu.highlighted);
+  }
+
+  /** Whether the bar or its open title has scrolled out of view. */
+  function barGone(): boolean {
+    if (open < 0 || !bar.isConnected) return true;
+    const t = titles[open];
+    if (!t || !t.isConnected) return true;
+    const vp = menuViewport();
+    const b = bar.getBoundingClientRect();
+    const r = t.getBoundingClientRect();
+    return b.bottom <= 0 || b.top >= vp.h || r.right <= 0 || r.left >= vp.w;
+  }
+
+  function onMenuScroll(e: Event): void {
+    if (open < 0 || !menu) return;
+    if (e.target instanceof Node && menu.element.contains(e.target)) return;
+    if (barGone()) { close(); return; }
+    placeOpenMenu();
+  }
+
+  function onMenuResize(): void {
+    if (open < 0 || !menu) return;
+    if (barGone()) { close(); return; }
+    placeOpenMenu();
   }
 
   function hide(): void {
@@ -254,6 +289,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     const hadFocus = menu?.element.contains(document.activeElement) ?? false;
     hide();
     document.removeEventListener("pointerdown", onOutside, true);
+    document.removeEventListener("scroll", onMenuScroll, true);
+    window.removeEventListener("resize", onMenuResize);
     window.removeEventListener("blur", close);
     unwatchModal?.();
     unwatchModal = null;
@@ -266,6 +303,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     returnFocus = document.activeElement;
     show(i);
     document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("scroll", onMenuScroll, true);
+    window.addEventListener("resize", onMenuResize);
     window.addEventListener("blur", close);
     unwatchModal ??= closeWhenModal(close);
   }

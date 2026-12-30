@@ -280,3 +280,60 @@ describe("destroy", () => {
     expect(left).toEqual([]);
   });
 });
+
+describe("popup menus and the viewport", () => {
+  let btn: HTMLButtonElement;
+  let popup: Popup;
+  let btnTop = 100;
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    Object.defineProperty(window, "innerWidth", { value: 640, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 480, configurable: true });
+    btn = document.createElement("button");
+    document.body.append(btn);
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement) { return this.classList.contains("osm-menu") ? 162 : 0; });
+    vi.spyOn(proto, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement) { return this.classList.contains("osm-menu") ? 100 : 0; });
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement) {
+      if (this === btn) return new DOMRect(20, btnTop, 80, 19);
+      if (this.classList.contains("osm-menu")) return new DOMRect(
+        parseFloat(this.style.left) || 0, parseFloat(this.style.top) || 0,
+        100, 162);
+      return new DOMRect(0, 0, 0, 0);
+    });
+    popup = mountPopup(btn, {
+      items: Array.from({ length: 10 }, (_, i) => `Item ${i + 1}`),
+      selected: 0, onChange: () => {},
+    });
+  });
+
+  afterEach(() => {
+    popup.destroy();
+    vi.restoreAllMocks();
+  });
+
+  it("caps a tall menu to the viewport", () => {
+    Object.defineProperty(window, "innerHeight", { value: 100, configurable: true });
+    key(btn, "ArrowDown");
+    const m = menu() as HTMLElement;
+    expect(m.style.top).toBe("0px");
+    expect(m.style.maxHeight).toBe("98px");
+    expect(m.style.overflowY).toBe("auto");
+    key(m, "Escape");
+  });
+
+  it("follows its button on scroll and closes when the button is gone", () => {
+    key(btn, "ArrowDown");
+    expect((menu() as HTMLElement).style.top).toBe("100px");
+    btnTop = 50;
+    document.dispatchEvent(new Event("scroll"));
+    expect((menu() as HTMLElement).style.top).toBe("50px");
+    btn.remove();
+    document.dispatchEvent(new Event("scroll"));
+    expect(document.querySelector(".osm-menu")).toBeNull();
+  });
+});
