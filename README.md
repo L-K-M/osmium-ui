@@ -964,8 +964,9 @@ The balloon is the target's `aria-describedby` description, so screen
 readers read it whether or not Balloon Help is on. Attach it to the
 focusable control itself or to its `<label>`. In either case the
 description goes on the control, whether nested or named with `for`.
-Pointing at the label opens the balloon too. It also opens when a
-control receives keyboard focus. Escape closes it without cancelling
+Pointing at either the label or the control opens its balloon. So does
+moving keyboard focus to the control. Help attached directly to the
+control takes precedence. Escape closes the balloon without cancelling
 the dialog around it.
 When its target leaves the page, the balloon closes and its attachment
 is released. Call `detach()` to remove the help while the target stays.
