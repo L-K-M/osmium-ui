@@ -27,7 +27,7 @@ import {
 import type { MenuSeparator } from "./controls.js";
 import { installOsmium } from "./install.js";
 import { openMenuList } from "./menu.js";
-import type { MenuList } from "./menu.js";
+import type { MenuHit, MenuList } from "./menu.js";
 import { closeWhenModal, isMenuOpen, isModal } from "./modal.js";
 
 /** What a keyboard equivalent does to the browser's own handling of the
@@ -55,6 +55,11 @@ export interface MenuItem {
   readonly keyDispatch?: KeyDispatch;
   /** Drawn with a check mark (a Font menu's current font, say). */
   readonly checked?: boolean;
+  /** Submenu entries, shown beside this item with a right-pointing
+   * triangle. The item has no action of its own and is enabled when at
+   * least one submenu entry is enabled. A function is called once per
+   * open menu. */
+  readonly submenu?: readonly MenuEntry[] | (() => readonly MenuEntry[]);
 }
 
 /** An item, or MENU_SEPARATOR for a dividing line. */
@@ -251,7 +256,7 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
   }
 
   function close(): void {
-    const hadFocus = menu?.element.contains(document.activeElement) ?? false;
+    const hadFocus = menu?.contains(document.activeElement as Node) ?? false;
     hide();
     document.removeEventListener("pointerdown", onOutside, true);
     window.removeEventListener("blur", close);
@@ -278,24 +283,24 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     });
   }
 
+  function chooseHit(hit: MenuHit): void {
+    menu?.chooseHit(hit, (action) => {
+      close();
+      action();
+    });
+  }
+
   function titleAt(x: number, y: number): number {
     return titles.findIndex((t) => inside(t, x, y));
   }
 
-  function itemAt(x: number, y: number): number {
-    return menu?.itemAt(x, y) ?? -1;
-  }
-
-  function enabled(i: number): boolean {
-    return menu?.enabled(i) ?? false;
-  }
-
   // Pointer tracking while a menu is open: over the bar, the title
-  // under the pointer takes over; over the menu, items highlight.
+  // under the pointer takes over; over the menu, items highlight and
+  // submenus open.
   function track(x: number, y: number): void {
     const t = titleAt(x, y);
     if (t >= 0 && t !== open) show(t);
-    menu?.highlight(itemAt(x, y));
+    menu?.pointerMove(x, y);
   }
 
   bar.addEventListener("pointerdown", (e) => {
@@ -314,8 +319,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
       // A click leaves the menu open; a drag chooses where it ends.
       const moved = Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 3;
       if (!moved || titleAt(ev.clientX, ev.clientY) >= 0) return;
-      const k = itemAt(ev.clientX, ev.clientY);
-      if (enabled(k)) choose(k); else close();
+      const hit = menu?.hitAt(ev.clientX, ev.clientY);
+      if (hit?.enabled) chooseHit(hit); else close();
     };
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", up, true);
@@ -342,12 +347,12 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
   // does nothing else; one inside the menu chooses on release.
   function onOutside(e: PointerEvent): void {
     if (titleAt(e.clientX, e.clientY) >= 0) return; // the bar's own
-    if (menu?.element.contains(e.target as Node)) {
+    if (menu?.contains(e.target as Node)) {
       e.preventDefault();
       const up = (ev: PointerEvent) => {
         window.removeEventListener("pointerup", up, true);
-        const k = itemAt(ev.clientX, ev.clientY);
-        if (enabled(k)) choose(k);
+        const hit = menu?.hitAt(ev.clientX, ev.clientY);
+        if (hit?.enabled) chooseHit(hit);
       };
       window.addEventListener("pointerup", up, true);
       return;
@@ -358,16 +363,22 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     swallowClick();
   }
 
-  // Keyboard, while a menu is open: arrows move through items and
-  // menus, Return chooses, Escape closes.
+  // Keyboard, while a menu is open: arrows move through items,
+  // submenus and menus, Return chooses, Escape closes.
   document.addEventListener("keydown", (e) => {
     if (detached() || open < 0 || !menu) return;
     if (e.key === "ArrowDown") menu.step(1);
     else if (e.key === "ArrowUp") menu.step(-1);
     else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       const d = e.key === "ArrowLeft" ? -1 : 1;
-      show((open + d + menus.length) % menus.length);
-      menu.step(1);
+      if (d < 0 && menu.closeSubmenu()) {
+        // back to the parent item
+      } else if (d > 0 && menu.openSubmenu()) {
+        menu.step(1);
+      } else if (!menu.inSubmenu) {
+        show((open + d + menus.length) % menus.length);
+        menu.step(1);
+      }
     } else if (e.key === "Enter" || e.key === " ") {
       if (menu.highlighted >= 0 && !e.repeat) choose(menu.highlighted);
     } else if (e.key === "Escape" || e.key === "Tab") close();

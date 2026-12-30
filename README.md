@@ -226,7 +226,7 @@ window.
 | Checkbox | `<label class="osm-checkbox"><input type="checkbox"> Title</label>` | `trackHighlight(label)` |
 | Slider | `<div class="osm-slider"><input type="range" min="0" max="100"></div>` (125px wide, 100 steps) | native input |
 | Pop-up button | `<button class="osm-popup">`, with an optional `<label class="osm-popup-title">` | `mountPopup(el, { items, selected, onChange })`; put `MENU_SEPARATOR` among the items for a dividing line, and `{ title, disabled: true }` for a dimmed item that can't be chosen. `destroy()` closes its menu and removes its listeners |
-| Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, and `icon` names a 16x16 sprite to show instead of a title; see [Menu bar](#menu-bar) |
+| Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` or `submenu` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, `submenu` gives it a submenu, and `icon` names a 16x16 sprite to show instead of a title; see [Menu bar](#menu-bar) |
 | List box | `<div>` with a height | `mountList(el, { rowHeight, label, onSelect })`, then `setRows(rows)`. `scrollbars: "both"` adds a horizontal bar (give the rows a `min-width`), and `header` keeps a list view's column headers scrolled with the rows. `destroy()` takes it out of the element again |
 | Scroll bar | a positioned `host` with a scrolling child `view` that leaves 15px on the right (or, for a horizontal bar, at the bottom) and hides its native scroll bars (as `mountList` sets up) | `attachScrollbar(host, view, lineHeight)`, or `attachScrollbar(host, view, step, "horizontal")` |
 | Bevel button | `<button class="osm-bevel">`, a 32x32 icon in `--osm-icon`, `osm-selected` for pushed in, a `.osm-bevel-caption` below. 40x40 as in Monitors & Sound; set an even `width` for wider ones, such as Desktop Pictures' 54px | `trackPress(el, action)` |
@@ -522,6 +522,18 @@ Menu bar menus leave 9px after an item without a key and fit a key
 equivalent in 32px more, as SimpleText's File, Edit and Help menus do;
 rendered, they match those menus with 0 differing pixels.
 
+An item can take a `submenu` instead of an `action`: an array of entries
+or a function returning one, called once per open menu. It gets a
+right-pointing triangle and is dimmed when none of its entries is
+enabled. Hovering it, clicking it, pressing Return or pressing the Right
+Arrow opens the submenu beside the menu; the Left Arrow closes it and
+returns to the parent item. Selecting a submenu item runs its action and
+closes every panel; an open pop-up menu and an alert clear them as
+usual. The submenu's triangle is drawn from the Mac OS 8 HIG's submenu
+indicator (4 x 8 pixels, white on a highlight), not measured; its
+side placement, flip to the left at the right edge and hover opening are
+Osmium's, not captured from Mac OS 8.
+
 ### Contextual menus
 
 `showContextMenu` shows a Mac OS 8 contextual menu at a point in client
@@ -546,8 +558,11 @@ const list = mountListView(el, {
 ```
 
 The Mac OS 8 guidelines make the first item Help, and put every item in
-the menu bar too. `onClose(chosen)` is called once, after a chosen
-item's action. The returned handle has the menu's `element`, `open` and
+the menu bar too. Items can have `submenu` entries like the menu bar's
+(see [Menu bar](#menu-bar)); the drawn triangle, side placement and
+hover opening are Osmium's, not measured. `onClose(chosen)` is called
+once, after a chosen item's action; selecting a submenu item closes all
+its panels. The returned handle has the menu's `element`, `open` and
 `close()`. One contextual menu is open at a time; an alert
 (`showAlert`) closes it like other menus, and while one is up nothing
 opens (`open` is false and `onClose(false)` comes in a microtask). The
@@ -575,8 +590,10 @@ Measured in Mac OS 8.0 with Finder 8.0 (in an emulator, 640 x 480):
   five captured menus (a list-view row, an icon, empty window space,
   the desktop and the Trash, two of them flipped and two pushed back)
   and five highlights (first, middle and last items) match with 0
-  differing pixels, with the submenu triangles Osmium doesn't draw and
-  the emulator's pointer masked out.
+  differing pixels, with the captured submenu triangles and the
+  emulator's pointer masked out. Osmium draws a submenu triangle of its
+  own from the Mac OS 8 HIG's indicator (see Menu bar); it is not
+  measured.
 
 Not measured, or not Mac OS 8.0:
 - The Finder's contextual menus have no dimmed items or check marks.

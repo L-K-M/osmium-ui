@@ -666,7 +666,24 @@
       right 0 top 1px / 1px calc(100% - 1px) no-repeat,
     var(--osm-accent-4);
 }
-.osm-menu-item[aria-disabled="true"] { color: #888; }
+/* A submenu's right-pointing triangle, drawn from the Mac OS 8 HIG's
+   submenu indicator (not measured): 4 x 8 px, two pixels in from the
+   right edge, dimmed with a dimmed item and white on the accent. */
+.osm-menu-item[aria-haspopup="menu"]::after {
+  content: ""; position: absolute; top: 4px; right: 2px;
+  width: 4px; height: 8px;
+  background:
+    linear-gradient(var(--osm-menu-arrow, #000), var(--osm-menu-arrow, #000))
+      0 0 / 1px 8px no-repeat,
+    linear-gradient(var(--osm-menu-arrow, #000), var(--osm-menu-arrow, #000))
+      1px 1px / 1px 6px no-repeat,
+    linear-gradient(var(--osm-menu-arrow, #000), var(--osm-menu-arrow, #000))
+      2px 2px / 1px 4px no-repeat,
+    linear-gradient(var(--osm-menu-arrow, #000), var(--osm-menu-arrow, #000))
+      3px 3px / 1px 2px no-repeat;
+}
+.osm-menu-item.osm-highlight[aria-haspopup="menu"] { --osm-menu-arrow: #fff; }
+.osm-menu-item[aria-disabled="true"] { color: #888; --osm-menu-arrow: #888; }
 /* A separator (MENU_SEPARATOR): 6px, an engraved line on rows 2 and 3
    across the whole menu, bevel included (Mac OS 8.0's Apple menu). */
 .osm-menu-separator {

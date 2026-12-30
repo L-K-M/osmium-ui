@@ -153,7 +153,7 @@ export function showContextMenu(at: MenuPoint,
   function close(chosen: boolean, action?: () => void): void {
     if (!open) return;
     open = false;
-    const hadFocus = el.contains(document.activeElement);
+    const hadFocus = menu.contains(document.activeElement as Node);
     menu.remove();
     unwatchModal();
     document.removeEventListener("pointerdown", onDown, true);
@@ -181,9 +181,10 @@ export function showContextMenu(at: MenuPoint,
     menu.choose(i, (action) => close(true, action));
   }
 
-  // The pointer highlights the item under it, pressed or not.
+  // The pointer highlights the item under it, pressed or not; a
+  // hovered submenu opens.
   function onMove(e: PointerEvent): void {
-    menu.highlight(menu.itemAt(e.clientX, e.clientY));
+    menu.pointerMove(e.clientX, e.clientY);
   }
 
   // A press outside closes the menu and does nothing else (the page
@@ -193,7 +194,7 @@ export function showContextMenu(at: MenuPoint,
     opening = false;
     e.preventDefault();
     e.stopPropagation();
-    if (el.contains(e.target as Node)) return;
+    if (menu.contains(e.target as Node)) return;
     close(false);
     swallowClick();
     // Only a right-click or Control-click has a contextmenu event to
@@ -202,11 +203,11 @@ export function showContextMenu(at: MenuPoint,
   }
 
   function onUp(e: PointerEvent): void {
-    const i = menu.itemAt(e.clientX, e.clientY);
+    const hit = menu.hitAt(e.clientX, e.clientY);
     const first = opening;
     opening = false;
     swallowClick();
-    if (menu.enabled(i)) { choose(i); return; }
+    if (hit?.enabled) { menu.chooseHit(hit, (action) => close(true, action)); return; }
     // The opening press, released off the items: a click (or a touch)
     // leaves the menu open, a longer press closes it.
     if (first && (e.pointerType !== "mouse" ||
@@ -217,7 +218,7 @@ export function showContextMenu(at: MenuPoint,
   // Right-clicks on the menu bring up neither the browser's own menu
   // nor, through the page's listeners, a new contextual menu.
   function onContextMenu(e: Event): void {
-    if (!el.contains(e.target as Node)) return;
+    if (!menu.contains(e.target as Node)) return;
     e.preventDefault();
     e.stopPropagation();
   }
@@ -226,33 +227,18 @@ export function showContextMenu(at: MenuPoint,
   function onKey(e: KeyboardEvent): void {
     if (e.key === "ArrowDown") menu.step(1);
     else if (e.key === "ArrowUp") menu.step(-1);
-    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      // No submenus: nothing to move to, and nothing under the menu
-      // may take the key.
+    else if (e.key === "ArrowRight") {
+      if (menu.openSubmenu()) menu.step(1);
+    } else if (e.key === "ArrowLeft") {
+      menu.closeSubmenu();
     } else if (e.key === "Enter" || e.key === " ") {
       if (menu.highlighted >= 0 && !e.repeat) choose(menu.highlighted);
     } else if (e.key === "Escape" || e.key === "Tab") close(false);
     else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey)
-      typeSelect(e.key);
+      menu.typeSelect(e.key);
     else return;
     e.preventDefault();
     e.stopPropagation();
-  }
-
-  /** Highlight the next item that can be chosen whose title starts with
-   * `ch`, after the highlighted one, wrapping. */
-  function typeSelect(ch: string): void {
-    const n = entries.length;
-    const k = ch.toLowerCase();
-    for (let d = 1; d <= n; d++) {
-      const i = (menu.highlighted + d + n) % n;
-      const entry = entries[i];
-      if (!menu.enabled(i) || typeof entry !== "object") continue;
-      if (entry.title.toLowerCase().startsWith(k)) {
-        menu.highlight(i);
-        return;
-      }
-    }
   }
 
   document.addEventListener("pointerdown", onDown, true);
