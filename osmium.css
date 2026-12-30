@@ -1714,9 +1714,16 @@ label.osm-disabled { color: #888; }
   }
 }
 
-/* Under each alert, a transparent layer over the whole page, menu bar
-   included, takes every press outside the alert. */
+/* Under each alert or movable modal dialog, a transparent layer over
+   the whole page, menu bar included, takes every press outside it. */
 .osm-modal-layer { position: fixed; inset: 0; touch-action: none; }
+
+/* A movable modal dialog (modaldialog.ts): a document window's frame
+   and title bar without boxes, its content on the dialog face. Its
+   frame was not measured from an animated Mac OS 8 capture; it uses the
+   document window's measured frame, as the demo's dialog did. */
+.osm-modal-dialog { position: fixed; }
+.osm-modal-dialog > .osm-content { background: var(--osm-dialog); }
 /* While an alert is up (html.osm-modal) the menu bar's titles dim, 88
    as in Mac OS 8.0's Finder. Icon titles keep their colors. */
 .osm-modal .osm-menubar-title { color: #888; }
