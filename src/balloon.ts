@@ -523,28 +523,64 @@ let current: OpenBalloon | null = null;
 let dismissed: Attachment | null = null;
 let seq = 0;
 
+/** The <label>s a labelable control reports through the DOM's `labels`
+ * property (no document query is made on pointer or focus events). */
+function labelsOf(el: Element): HTMLLabelElement[] {
+  if (!("labels" in el)) return [];
+  return Array.from((el as HTMLInputElement).labels ?? []);
+}
+
+/** Help attached to a label, indexed by the control that label belongs
+ * to: pointer and focus on an outside (`for`) control find the label's
+ * balloon without a document query. Nested controls are found through
+ * their ancestors too. */
+const labelAttachments = new WeakMap<Element, Attachment[]>();
+
 /** The attachment of `node` or its nearest attached ancestor: the
  * innermost wins, like the most specific hot rectangle. A <label>
  * counts as part of the control it labels, as a click on it does, so a
- * balloon attached to a checkbox's <input> also opens over its title. */
+ * balloon attached to a checkbox's <input> also opens over its title;
+ * a balloon attached to the label opens over the control too, nested
+ * or named with `for`. Direct help on the control wins over its
+ * label's. */
 function attachmentFor(node: EventTarget | null): Attachment | null {
   let e: Element | null = node instanceof Element ? node
     : node instanceof Node ? node.parentElement : null;
   for (; e; e = e.parentElement) {
-    const a = attached.get(e) ??
-      (e instanceof HTMLLabelElement && e.control
-        ? attached.get(e.control) : undefined);
-    if (a) return a;
+    const own = attached.get(e);
+    if (own) return own;
+    const onLabel = labelAttachments.get(e)?.[0];
+    if (onLabel) return onLabel;
+    if (e instanceof HTMLLabelElement && e.control) {
+      const a = attached.get(e.control);
+      if (a) return a;
+    }
+    for (const label of labelsOf(e)) {
+      const a = attached.get(label);
+      if (a) return a;
+    }
   }
   return null;
 }
 
-/** Whether (x, y) is on the target or one of its <label>s. */
+/** Whether an element is the target, inside it, or its label's control
+ * (or one of a control target's labels). */
+function containsTarget(target: HTMLElement, el: Element | null): boolean {
+  if (!el) return false;
+  if (target.contains(el)) return true;
+  if (target instanceof HTMLLabelElement &&
+      (target.control === el || target.control?.contains(el)))
+    return true;
+  return labelsOf(target).some((label) => label === el || label.contains(el));
+}
+
+/** Whether (x, y) is on the target, its control (for a label), or one
+ * of its <label>s. */
 function onTarget(att: Attachment, x: number, y: number): boolean {
   if (inside(att.target, x, y)) return true;
-  const labels = "labels" in att.target
-    ? (att.target as HTMLInputElement).labels : null;
-  return Array.from(labels ?? []).some((l) => inside(l, x, y));
+  if (att.target instanceof HTMLLabelElement && att.target.control &&
+      inside(att.target.control, x, y)) return true;
+  return labelsOf(att.target).some((l) => inside(l, x, y));
 }
 
 /** Give `target` a help balloon. Throws if the target already has one
@@ -619,6 +655,11 @@ export function attachBalloon(target: HTMLElement,
     detach,
   };
   attached.set(target, att);
+  if (describedBy !== target) {
+    const list = labelAttachments.get(describedBy);
+    if (list) list.push(att);
+    else labelAttachments.set(describedBy, [att]);
+  }
   count++;
   if (trigger === "hover") hoverCount++;
   fill(att, resolve(att));
@@ -634,17 +675,31 @@ export function attachBalloon(target: HTMLElement,
   observer.observe(target, { attributes: true });
   if (describedBy !== target)
     observer.observe(describedBy, { attributes: true });
-  for (const type of FOLLOW_EVENTS) target.addEventListener(type, follow);
+  // Events from a nested control bubble to the label; an outside
+  // (`for`) control needs its own listeners, removed on detach.
+  const followTargets = describedBy === target || target.contains(describedBy)
+    ? [target] : [target, describedBy];
+  for (const t of followTargets)
+    for (const type of FOLLOW_EVENTS) t.addEventListener(type, follow);
 
   function detach(): void {
     if (!live) return;
     live = false;
     observer.disconnect();
-    for (const type of FOLLOW_EVENTS) target.removeEventListener(type, follow);
+    for (const t of followTargets)
+      for (const type of FOLLOW_EVENTS) t.removeEventListener(type, follow);
     if (current?.att === att) close();
     if (dismissed === att) dismissed = null;
     if (hovered === att) hovered = null;
     attached.delete(target);
+    if (describedBy !== target) {
+      const list = labelAttachments.get(describedBy);
+      if (list) {
+        const i = list.indexOf(att);
+        if (i >= 0) list.splice(i, 1);
+        if (!list.length) labelAttachments.delete(describedBy);
+      }
+    }
     count--;
     if (trigger === "hover") hoverCount--;
     el.remove();
@@ -1008,7 +1063,7 @@ function onFocusIn(e: FocusEvent): void {
   focusTimer = setTimeout(() => {
     // Not if the help was detached meanwhile, focus still inside.
     if (attached.get(a.target) === a &&
-        a.target.contains(document.activeElement)) open(a, "focus", null);
+        containsTarget(a.target, document.activeElement)) open(a, "focus", null);
   }, restFor(a));
 }
 

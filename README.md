@@ -662,7 +662,9 @@ description on a wrapper reaches no screen reader; pointing at the
 control's `<label>` opens the balloon too. Attaching to a `<label>`
 instead makes the whole title part of the hot area, and the
 description still goes on the control the label belongs to (nested or
-named with `for`). It also opens when a control gets keyboard focus
+named with `for`); pointing at or focusing that control opens the
+balloon too, and help attached directly to the control takes
+precedence. It also opens when a control gets keyboard focus
 while the keyboard is driving, and Escape closes it without cancelling
 the dialog around it. Call `detach()` when you remove the target:
 until then its balloon element stays in the page, and detaching takes
