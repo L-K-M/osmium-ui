@@ -1308,6 +1308,17 @@ Osmium UI runs in current Chromium, Safari and Firefox, and in
 WKWebView on macOS 12 and later. It relies on the FontFace API,
 ResizeObserver and CSS `border-image`.
 
+Strict Content-Security-Policy: the sprite bitmaps are `data:` image URLs
+used as CSS backgrounds, so the policy must allow them (`img-src data:`,
+or `data:` in `default-src`). The fonts are built from bytes in memory,
+not fetched. When `style-src` refuses an inline stylesheet,
+`installOsmium()` and `registerSprites()` set the same custom properties
+inline on `<html>` through the CSSOM instead, so `'unsafe-inline'` is not
+needed for them; the browser still reports the refused `<style>` as a
+violation. Verified in Chromium, WebKit and Firefox with `style-src
+'self'; script-src 'self'; img-src 'self' data:`: all built-in sprites and 8
+fonts load and a window's close box draws.
+
 ## Development
 
 ```sh
