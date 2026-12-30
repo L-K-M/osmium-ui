@@ -389,6 +389,10 @@ export function mountPopup(btn: HTMLButtonElement,
   // Watches the page while a menu is open, to close it if the button
   // leaves the document or is disabled.
   let observeButton: MutationObserver | null = null;
+  // Detaches the window listeners of a press on the button, so a menu
+  // closed and reopened before the pointer is released cannot be
+  // chosen by the old press.
+  let endButtonPress: (() => void) | null = null;
   const previousLabel = btn.getAttribute("aria-label");
   const id = `osm-popup-${++popupSeq}`;
   btn.setAttribute("aria-haspopup", "listbox");
@@ -578,6 +582,7 @@ export function mountPopup(btn: HTMLButtonElement,
 
   function close(): void {
     if (!menu) return;
+    endButtonPress?.();
     unwatchModal?.();
     unwatchModal = null;
     observeButton?.disconnect();
@@ -668,12 +673,16 @@ export function mountPopup(btn: HTMLButtonElement,
     if (menu) { close(); return; }
     open(false);
     const x0 = e.clientX, y0 = e.clientY;
-    // Press-drag-release chooses; a plain click leaves the menu open.
-    const up = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
+    const detach = () => {
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);
       window.removeEventListener("pointermove", move, true);
+      if (endButtonPress === detach) endButtonPress = null;
+    };
+    // Press-drag-release chooses; a plain click leaves the menu open.
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      detach();
       if (ev.type === "pointercancel") return;
       const i = itemAt(ev.clientX, ev.clientY);
       const moved = Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 3;
@@ -688,6 +697,7 @@ export function mountPopup(btn: HTMLButtonElement,
       if (ev.pointerId === e.pointerId)
         highlight(itemAt(ev.clientX, ev.clientY));
     };
+    endButtonPress = detach;
     const capture = { capture: true, signal };
     window.addEventListener("pointerup", up, capture);
     window.addEventListener("pointercancel", up, capture);
