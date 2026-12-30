@@ -1042,11 +1042,15 @@ hostWindow(document.getElementById("win")!, {
 
 On the Swift side, `OsmiumWindowHost` opens the pages and applies what
 their boxes ask for. Keep the host for as long as its windows are open;
-the windows only reference it weakly:
+the windows only reference it weakly. The host belongs to the main
+actor, so keep it in a class that is `@MainActor` too, as this app
+delegate is:
 
 ```swift
+import Cocoa
 import OsmiumUI // with Swift Package Manager
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let host = OsmiumWindowHost(frames: OsmiumFrameStore(prefix: "MyAppFrame."))
 
