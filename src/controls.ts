@@ -204,9 +204,10 @@ export function setButtonTitle(b: HTMLElement, text: string): void {
  * so they work while a single-line edit text (input.osm-edit) has the
  * keyboard, unless the field's own keydown handler calls
  * preventDefault (to save on Return, say). Other text fields, text
- * areas, menus and focused buttons (which have their own Return
- * handling) keep their keys, and so does the Return that ends an input
- * method's composition. With several windows in one page, `active`
+ * areas and menus keep their keys; a focused button keeps Return for
+ * its native activation but Escape and Command-period still press
+ * Cancel. The Return that ends an input method's composition is left
+ * alone too. With several windows in one page, `active`
  * says whether the buttons' window is the one the keys are for. While
  * an alert is up (showAlert) the keys are the alert's, and these do
  * nothing. Returns a function that removes the key handling. */
@@ -226,9 +227,12 @@ export function bindDialogKeys(ok: HTMLButtonElement | null,
       "input:not([type=checkbox]):not([type=range]), textarea, " +
       "[contenteditable]");
     if (field && !field.matches("input.osm-edit")) return;
-    if (t?.closest("button, .osm-menu")) return;
+    if (t?.closest(".osm-menu")) return;
     const isOk = e.key === "Enter";
     const isCancel = e.key === "Escape" || (e.metaKey && e.key === ".");
+    // A focused button keeps Return for its native activation, but
+    // Escape still cancels from it.
+    if (isOk && t?.closest("button")) return;
     const b = isOk ? ok : isCancel ? cancel : null;
     const act = isOk ? actions.ok : actions.cancel;
     // Hidden buttons (display: none anywhere up the tree) have no boxes.
