@@ -93,3 +93,31 @@ body {
   .gal-row { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .gal-code { max-width: 100%; }
 }
+
+/* On narrow screens an alert's measured 374px box cannot fit 320px.
+   This gallery-only adaptation flows the icon, text and buttons inside
+   the viewport; the library's alerts keep their measured layout
+   everywhere else. */
+@media (max-width: 380px) {
+  html.gallery .osm-alert {
+    left: 8px !important; right: 8px !important;
+    width: auto !important; height: auto !important;
+  }
+  html.gallery .osm-alert-port {
+    position: relative; left: auto; top: auto; right: auto; bottom: auto;
+    box-sizing: border-box; padding: 8px 7px 7px;
+  }
+  html.gallery .osm-alert-icon {
+    left: 10px; top: 8px;
+  }
+  html.gallery .osm-alert-message,
+  html.gallery .osm-alert-explanation {
+    position: static !important; left: auto !important; top: auto !important;
+    width: auto !important; margin-left: 42px;
+  }
+  html.gallery .osm-alert-explanation { margin-top: 6px; }
+  html.gallery .osm-alert .osm-button {
+    position: static !important; left: auto !important; top: auto !important;
+    margin: 10px 8px 0 0; vertical-align: middle;
+  }
+}

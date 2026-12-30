@@ -171,7 +171,8 @@ section({
   id: "menu-bar",
   title: "Menu bar",
   note: "A menu bar with pull-down menus, a separator, a dimmed item " +
-    "and keyboard equivalents. Its menus open below the bar.",
+    "and keyboard equivalents. Copy leaves Command-C to the browser so " +
+    "selected text still copies.",
   code: `
 mountMenuBar(document.getElementById("menu")!, [
   { title: "File", items: () => [
@@ -181,7 +182,7 @@ mountMenuBar(document.getElementById("menu")!, [
   ] },
   { title: "Edit", items: () => [
     { title: "Undo", key: "Z" }, // no action: dimmed
-    { title: "Copy", key: "C", action: copy },
+    { title: "Copy", key: "C", keyDispatch: "browser", action: copy },
   ] },
 ]);
 `,
@@ -202,7 +203,7 @@ mountMenuBar(document.getElementById("menu")!, [
       ] },
       { title: "Edit", items: () => [
         { title: "Undo", key: "Z" },
-        { title: "Copy", key: "C", action: () => {
+        { title: "Copy", key: "C", keyDispatch: "browser", action: () => {
           line.textContent = "Edit > Copy chosen.";
         } },
       ] },
@@ -420,7 +421,7 @@ const list = mountListView<Row>(host, {
   label: "Items",
   columns: [
     { id: "name", title: "Name", width: 150, sort: "ascending" },
-    { id: "kind", title: "Kind", width: 100 },
+    { id: "kind", title: "Kind", width: 100, sort: "ascending" },
   ],
   sort: { column: "name", order: "normal" },
   key: (row) => row.id,
@@ -434,7 +435,7 @@ list.setRows(sortRows({ column: "name", order: "normal" }));
     const rows: DemoRow[] = [
       { id: "notes", name: "Notes", kind: "document" },
       { id: "readme", name: "Read Me", kind: "document" },
-      { id: "app", name: "Foosball", kind: "application" },
+      { id: "app", name: "Solitaire", kind: "application" },
     ];
     const host = el("div");
     host.style.cssText = "width: 100%; max-width: 320px; height: 120px";
@@ -450,7 +451,7 @@ list.setRows(sortRows({ column: "name", order: "normal" }));
       label: "Items",
       columns: [
         { id: "name", title: "Name", width: 150, sort: "ascending" },
-        { id: "kind", title: "Kind", width: 100 },
+        { id: "kind", title: "Kind", width: 100, sort: "ascending" },
       ],
       sort: { column: "name", order: "normal" },
       key: (row) => row.id,
