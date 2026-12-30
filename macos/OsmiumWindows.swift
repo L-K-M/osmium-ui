@@ -30,14 +30,14 @@ public final class OsmiumWindow: NSWindow {
     /// The zoom box's frame toggle; nil for a fixed-size window.
     public var zoomAction: (@MainActor () -> Void)?
     /// The shell's Close command (Command-W, the Window menu). When
-    /// set it runs instead of closing immediately; OsmiumWindowHost
+    /// set, this runs after the delegate allows the close. The host
     /// uses it to ask the page whether the window may close.
     public var closeRequest: (@MainActor () -> Void)?
     public override var canBecomeKey: Bool { true }
     public override var canBecomeMain: Bool { true }
     public override func performClose(_ sender: Any?) {
-        if let request = closeRequest { request(); return }
         if delegate?.windowShouldClose?(self) == false { return }
+        if let request = closeRequest { request(); return }
         close()
     }
     public override func performZoom(_ sender: Any?) { zoomAction?() }
