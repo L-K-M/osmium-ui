@@ -610,7 +610,13 @@ describe("bidi highlight geometry", () => {
         bottom: BOX.top + 80, width: 275, height: 80 } as DOMRect);
     vi.spyOn(Range.prototype, "getClientRects").mockImplementation(
       function (this: Range) {
-        if (this.collapsed) return [] as unknown as DOMRectList;
+        if (this.collapsed) {
+          const c = chars[this.startOffset];
+          if (!c) return [] as unknown as DOMRectList;
+          const line = c.line ?? 0;
+          return [new DOMRect(BOX.left + c.x0, BOX.top + line * LH,
+                              0, LH)] as unknown as DOMRectList;
+        }
         const rects: DOMRect[] = [];
         for (let i = this.startOffset;
              i < this.endOffset && i < chars.length; i++) {
@@ -678,6 +684,62 @@ describe("bidi highlight geometry", () => {
       { x: 1, y: 0, w: 25, h: 16 },
       { x: 45, y: 0, w: 8, h: 16 },
     ]);
+  });
+
+  it("lights only the trailing margin for a selected newline", () => {
+    const chars = [
+      { x0: 1, x1: 8 }, { x0: 8, x1: 15 }, { x0: 15, x1: 22 },
+      { x0: 22, x1: 26 }, { x0: 45, x1: 53 }, { x0: 38, x1: 45 },
+      { x0: 34, x1: 38 }, { x0: 26, x1: 34 },
+      { x0: 53, x1: 53 }, // newline, at the line's right text edge
+      { x0: 1, x1: 8, line: 1 }, { x0: 8, x1: 15, line: 1 },
+      { x0: 15, x1: 22, line: 1 }, { x0: 22, x1: 29, line: 1 },
+    ];
+    const { ta, view, rects } = layout("abc שלום\nnext", "ltr", chars);
+    ta.setSelectionRange(8, 9);
+    view.update();
+    expect(rects()).toEqual([{ x: 53, y: 0, w: 222, h: 16 }]);
+    ta.setSelectionRange(8, 10); // the newline and the next line's n
+    view.update();
+    expect(rects()).toEqual([
+      { x: 53, y: 0, w: 222, h: 16 },
+      { x: 0, y: 16, w: 8, h: 16 },
+    ]);
+  });
+
+  // The RTL version of "שלום ABC" followed by a second line.
+  const RTL_LINES = [
+    { x0: 266, x1: 275 }, { x0: 260, x1: 266 },
+    { x0: 256, x1: 260 }, { x0: 248, x1: 256 },
+    { x0: 244, x1: 248 }, { x0: 219, x1: 228 },
+    { x0: 228, x1: 236 }, { x0: 236, x1: 244 },
+    { x0: 244, x1: 244 }, // newline
+    { x0: 250, x1: 259, line: 1 }, { x0: 240, x1: 250, line: 1 },
+    { x0: 230, x1: 240, line: 1 }, { x0: 220, x1: 230, line: 1 },
+  ];
+
+  it("lights the left margin for a selected newline in RTL", () => {
+    const { ta, view, rects } =
+      layout("שלום ABC\nעולם", "rtl", RTL_LINES);
+    ta.setSelectionRange(8, 9);
+    view.update();
+    expect(rects()).toEqual([{ x: 0, y: 0, w: 219, h: 16 }]);
+  });
+
+  it("keeps a whole band for a truly empty line", () => {
+    const chars = [
+      { x0: 1, x1: 8 }, { x0: 8, x1: 15 },
+      { x0: 15, x1: 15 }, // newline ending line 0
+      { x0: 0, x1: 0, line: 1 }, // newline making line 1 empty
+      { x0: 1, x1: 8, line: 2 },
+    ];
+    const { ta, view, rects } = layout("ab\n\nש", "ltr", chars);
+    ta.setSelectionRange(2, 3); // the newline ending the text line
+    view.update();
+    expect(rects()).toEqual([{ x: 15, y: 0, w: 260, h: 16 }]);
+    ta.setSelectionRange(3, 4); // the newline on the truly empty line
+    view.update();
+    expect(rects()).toEqual([{ x: 0, y: 16, w: 275, h: 16 }]);
   });
 
   it("matches plain LTR bands without bidi characters", () => {
