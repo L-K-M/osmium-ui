@@ -113,17 +113,19 @@ const ICON_W = 16;
 /** The bar's bottom line, where menus hang from. */
 const MENU_TOP = 19;
 /** Narrowest gap between title texts, and narrowest padding beside a
- * title, when a menu bar has to fit a narrow page. */
-const MIN_GAP = 0;
-const MIN_PAD = 1;
-const MID_PAD = 2;
+ * title, when a menu bar has to fit a narrow page. A title's box is
+ * its text plus `pad` either side, so `gap` must stay at least `pad`
+ * or the box would cover the neighbour's letters and take its clicks. */
+const MIN_GAP = 4;
+const MIN_PAD = 2;
 
 /** How a menu bar fits its titles into `width` pixels: where the first
  * text pen starts, the gap after each title's text, and the padding
  * either side of it. Exact measured spacing (14, 13, 9) when it fits;
- * otherwise closer together, then closer to the edges. A pure helper
- * exported for tests; width <= 0 means unmeasured and uses the normal
- * spacing. */
+ * otherwise the gap closes first, with the padding no wider than the
+ * gap, then the first pen moves in; if even the minimum spacing does
+ * not fit the bar scrolls sideways. A pure helper exported for tests;
+ * width <= 0 means unmeasured and uses the normal spacing. */
 export interface MenuBarFit {
   readonly firstPen: number;
   readonly gap: number;
@@ -141,21 +143,19 @@ export function fitMenuBar(widths: readonly number[], width: number):
   const fits = (f: number, g: number, p: number): boolean =>
     total(f, g, p) <= width;
   if (fits(FIRST_PEN, TITLE_GAP, TITLE_PAD)) return normal;
-  for (let g = TITLE_GAP - 1; g >= 4; g--)
-    if (fits(FIRST_PEN, g, TITLE_PAD))
-      return { firstPen: FIRST_PEN, gap: g, pad: TITLE_PAD };
-  for (let p = TITLE_PAD - 1; p >= 5; p--)
-    if (fits(FIRST_PEN, 4, p)) return { firstPen: FIRST_PEN, gap: 4, pad: p };
-  for (let g = 3; g >= MIN_GAP; g--)
-    if (fits(FIRST_PEN, g, 5)) return { firstPen: FIRST_PEN, gap: g, pad: 5 };
-  for (let p = 4; p >= MID_PAD; p--)
-    if (fits(FIRST_PEN, 0, p))
-      return { firstPen: FIRST_PEN, gap: 0, pad: p };
-  for (let f = FIRST_PEN - 1; f >= MID_PAD; f--)
-    if (fits(f, 0, MID_PAD)) return { firstPen: f, gap: 0, pad: MID_PAD };
-  if (fits(MID_PAD, 0, MIN_PAD))
-    return { firstPen: MID_PAD, gap: MIN_GAP, pad: MIN_PAD };
-  return { firstPen: MID_PAD, gap: MIN_GAP, pad: MIN_PAD };
+  // Close the gap first, keeping the padding no larger than the gap.
+  for (let g = TITLE_GAP - 1; g >= MIN_GAP; g--) {
+    const p = Math.min(TITLE_PAD, g);
+    if (fits(FIRST_PEN, g, p)) return { firstPen: FIRST_PEN, gap: g, pad: p };
+  }
+  // At the minimum gap, tighten the padding before moving inward.
+  for (let p = MIN_GAP - 1; p >= MIN_PAD; p--)
+    if (fits(FIRST_PEN, MIN_GAP, p))
+      return { firstPen: FIRST_PEN, gap: MIN_GAP, pad: p };
+  for (let f = FIRST_PEN - 1; f >= MIN_PAD; f--)
+    if (fits(f, MIN_GAP, MIN_PAD))
+      return { firstPen: f, gap: MIN_GAP, pad: MIN_PAD };
+  return { firstPen: MIN_PAD, gap: MIN_GAP, pad: MIN_PAD };
 }
 /** How long a title stays highlighted after its key equivalent. */
 const KEY_FLASH_MS = 100;
@@ -311,6 +311,7 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
       t.style.paddingLeft = `${fit.pad}px`;
       pen += w + fit.gap;
     });
+    placeOpenMenu();
   }
 
   // ---- the open menu ----------------------------------------------------
@@ -322,7 +323,10 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
   let unwatchModal: (() => void) | null = null;
 
   build(initial);
-  const resize = new ResizeObserver(layout);
+  const resize = new ResizeObserver(() => {
+    if (!bar.isConnected) { resize.disconnect(); return; }
+    layout();
+  });
   resize.observe(bar);
   gone.signal.addEventListener("abort", () => resize.disconnect(), { once: true });
   void installOsmium().catch(() => {}).finally(layout);
@@ -484,6 +488,7 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
   }, { passive: false, signal: gone.signal });
   function detached(): boolean {
     if (bar.isConnected) return false;
+    resize.disconnect();
     close();
     gone.abort();
     return true;

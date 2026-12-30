@@ -724,19 +724,125 @@ describe("fitMenuBar", () => {
     const right = fit.firstPen + 141 + 4 * fit.gap + fit.pad;
     expect(right).toBeLessThanOrEqual(180);
     expect(fit.gap).toBeLessThan(13);
+    expect(fit.pad).toBeLessThanOrEqual(fit.gap);
     expect(fit.firstPen - fit.pad).toBeGreaterThanOrEqual(0);
-    const p = fitMenuBar(widths, 160);
-    expect(p.firstPen + 141 + 4 * p.gap + p.pad).toBeLessThanOrEqual(160);
-    const min = fitMenuBar(widths, 120);
-    expect(min.gap).toBe(0);
-    expect(min.pad).toBe(1);
-    expect(min.firstPen + 141 + min.pad).toBeGreaterThan(120);
+    const p = fitMenuBar(widths, 170);
+    expect(p.firstPen + 141 + 4 * p.gap + p.pad).toBeLessThanOrEqual(170);
+    const min = fitMenuBar(widths, 160);
+    expect(min.gap).toBe(4);
+    expect(min.pad).toBe(2);
+    expect(min.firstPen + 141 + 4 * min.gap + min.pad).toBeGreaterThan(160);
+    const tiny = fitMenuBar(widths, 120);
+    expect(tiny).toEqual(min);
+  });
+
+  it("never lets a title box cover its neighbour's letters", () => {
+    const widths = [24, 14, 16, 38, 43, 20];
+    for (const width of [300, 256, 240, 220, 200, 160, 120, 80]) {
+      const f = fitMenuBar(widths, width);
+      expect(f.gap).toBeGreaterThanOrEqual(4);
+      expect(f.pad).toBeGreaterThanOrEqual(2);
+      expect(f.gap).toBeGreaterThanOrEqual(f.pad);
+      let pen = f.firstPen;
+      let total = 0;
+      for (const w of widths) {
+        const left = pen - f.pad;
+        const right = pen + w + f.pad;
+        const nextText = pen + w + f.gap;
+        expect(left).toBeGreaterThanOrEqual(0);
+        // The box ends before the next title's text and the next box
+        // starts after this title's text.
+        expect(right).toBeLessThanOrEqual(nextText);
+        expect(nextText - f.pad).toBeGreaterThanOrEqual(pen + w);
+        pen = nextText;
+        total = right;
+      }
+      if (f.firstPen === 14 && f.gap === 13 && f.pad === 9)
+        expect(total).toBeGreaterThan(0);
+    }
   });
 
   it("uses normal spacing for no titles or an unmeasured bar", () => {
     expect(fitMenuBar([], 10)).toEqual({ firstPen: 14, gap: 13, pad: 9 });
     expect(fitMenuBar([40, 40], 0)).toEqual({ firstPen: 14, gap: 13, pad: 9 });
     expect(fitMenuBar([40, 40], 500)).toEqual({ firstPen: 14, gap: 13, pad: 9 });
+  });
+
+  it("disconnects its ResizeObserver when the bar leaves the page", () => {
+    const disconnect = vi.fn();
+    class RO {
+      observe() {}
+      unobserve() {}
+      disconnect() { disconnect(); }
+    }
+    vi.stubGlobal("ResizeObserver", RO);
+    try {
+      const bar = document.createElement("div");
+      document.body.append(bar);
+      mountMenuBar(bar, [{ title: "File", items: () => [] }]);
+      bar.remove();
+      document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("menu bar layout repositions an open menu", () => {
+  it("moves the menu with its title when a resize relayouts the bar", () => {
+    let roCb: (() => void) | null = null;
+    class RO {
+      constructor(cb: ResizeObserverCallback) {
+        roCb = () => cb([], this as unknown as ResizeObserver);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", RO);
+    const ctx = vi.spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({
+        font: "",
+        measureText: (text: string) => ({ width: [...text].length * 8 }),
+      } as unknown as CanvasRenderingContext2D);
+    try {
+      let barW = 480;
+      const bar = document.createElement("div");
+      bar.style.cssText = "position:fixed;left:0;top:0;right:0";
+      document.body.append(bar);
+      Object.defineProperty(bar, "clientWidth", {
+        get: () => barW, configurable: true,
+      });
+      bar.getBoundingClientRect = () => new DOMRect(0, 0, barW, 20);
+      mountMenuBar(bar, ["File", "Edit", "View", "Organize", "Window", "Help"]
+        .map((title) => ({ title, items: () => [] })));
+      const titles = Array.from(
+        bar.querySelectorAll<HTMLElement>(".osm-menubar-title"));
+      for (const t of titles)
+        t.getBoundingClientRect = () => new DOMRect(
+          parseFloat(t.style.left) || 0, 0,
+          parseFloat(t.style.width) || 0, 19);
+      key(titles[2]!, "Enter");
+      const menu = document.querySelector<HTMLElement>(".osm-menu")!;
+      expect(menu.style.left).toBe(`${parseFloat(titles[2]!.style.left)}px`);
+      const wideLeft = menu.style.left;
+
+      barW = 300; roCb!();
+      const at300 = menu.style.left;
+      expect(at300).toBe(`${parseFloat(titles[2]!.style.left)}px`);
+      expect(at300).not.toBe(wideLeft);
+      barW = 280; roCb!();
+      const at280 = menu.style.left;
+      expect(at280).toBe(`${parseFloat(titles[2]!.style.left)}px`);
+      expect(at280).not.toBe(at300);
+      barW = 480; roCb!();
+      expect(menu.style.left).toBe(wideLeft);
+      key(document, "Escape");
+    } finally {
+      ctx.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

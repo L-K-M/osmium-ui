@@ -613,11 +613,13 @@ Osmium's, not captured from Mac OS 8. When the window resizes, an open
 submenu refits into the viewport and keeps its highlighted row visible,
 or closes if its parent item leaves view.
 
-On a page too narrow for the measured title spacing, the bar first
-closes the gaps between titles and their padding, then scrolls sideways
-(wheel or trackpad over the bar) when they still do not fit; the bar
-never widens the page. The exact spacing is kept whenever it fits. This
-narrow-page rule is Osmium's, not Mac OS 8's.
+On a page too narrow for the measured title spacing, the bar closes
+the gaps between titles and their padding while keeping a readable gap
+and never letting one title's box cover its neighbour's letters, then
+scrolls sideways (wheel or trackpad over the bar) when even the minimum
+spacing does not fit; the bar never widens the page. An open menu
+follows its title when the bar relayouts. The exact spacing is kept
+whenever it fits. This narrow-page rule is Osmium's, not Mac OS 8's.
 
 ### Contextual menus
 
