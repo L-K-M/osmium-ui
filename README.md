@@ -1734,6 +1734,23 @@ npm test
 npm run demo:build
 ```
 
+The pictures in `docs/` are made from the demo by `scripts/docs.mjs`.
+Playwright is not a package dependency; install it temporarily, then
+run the script:
+
+```sh
+npm install --no-save playwright
+npx playwright install chromium
+node scripts/docs.mjs
+```
+
+It builds the demo, opens it in Chromium at 1024 x 720 with a device
+scale factor of 2, sets the states the pictures show (Diamonds
+selected in the Control Panel, Control Panel selected in the Finder,
+"read-only documents" selected in the Read Me), and writes
+`docs/demo@2x.png` plus each window cropped with 16px of desktop around
+it, its icon column hidden.
+
 ## Origin
 
 Osmium UI started as the window kit of
