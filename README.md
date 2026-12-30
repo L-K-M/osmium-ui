@@ -233,6 +233,17 @@ and 50px tall (22px while shaded) so its boxes and grow box fit. The
 centered title is measured; the truncation, the empty-title stripes and
 the minimum size are Osmium's, not measured from Mac OS 8.
 
+A window's close, zoom and collapse boxes are native buttons in the tab
+order with the kit's keyboard focus ring (the box still takes no focus
+from a mouse click). With the grow box focused, the arrow keys resize
+the window by 1px (10px with Shift): `hostWindow` and the native host
+do this, and `mountWindow` takes an `onResize(dw, dh)` option for it;
+the grow box joins the tab order only when that handler is given. Touch
+screens get larger invisible hit areas around the 13px boxes and the
+grow box, and a touch drag on a box doesn't pan the page, while the
+drawn pixels stay as measured. Mac OS 8 boxes took no keyboard focus;
+Tab focus, the focus ring and keyboard resizing are Osmium additions.
+
 ### Controls at a glance
 
 | Control | Markup | Behavior |
@@ -1317,6 +1328,7 @@ these ops:
 | `winZoom` | Toggle between the user size and the standard size. |
 | `winShade` `{on}` | Fold the window to its titlebar and back. |
 | `winGrow` | Track the grow box. |
+| `winResize` `{dw, dh}` | Keyboard resize from the focused grow box (1px, or 10px with Shift); the host clamps to `minSize` with the top-left corner pinned. |
 | `dragWindow` | Move the window with the mouse. |
 
 If your app already relays page messages, pass

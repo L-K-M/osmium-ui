@@ -8,6 +8,7 @@
 //   winZoom             toggle between the user and standard frames
 //   winShade {on}       fold to the titlebar (windowshade) and back
 //   winGrow             track the grow box (bottom-right resize)
+//   winResize {dw,dh}   keyboard resize from the focused grow box
 //   dragWindow          move the window with the mouse
 //
 // By default the ops go to the "osmium" script message handler; an app
@@ -26,6 +27,7 @@ export interface Size { w: number; h: number }
 /** A window gesture for the native shell (see the table above). */
 export type WindowOp =
   | { op: "winClose" } | { op: "winZoom" } | { op: "winGrow" }
+  | { op: "winResize"; dw: number; dh: number }
   | { op: "dragWindow" } | { op: "winShade"; on: boolean };
 
 export interface HostOptions {
@@ -34,7 +36,8 @@ export interface HostOptions {
    * a native window zooms to its OsmiumWindowSpec size instead. */
   zoom?: { standard: Size };
   /** Show the grow box. `min` bounds the resize in a browser tab; a
-   * native window uses its OsmiumWindowSpec minSize. */
+   * native window uses its OsmiumWindowSpec minSize. The focused grow
+   * box also resizes with the arrow keys (1px, Shift 10px). */
   grow?: { min: Size };
   /** Send a window op to the native shell. Defaults to the "osmium"
    * WKScriptMessageHandler (a no-op when there is none). */
@@ -156,13 +159,25 @@ export function hostWindow(el: HTMLElement,
     window.addEventListener("pointercancel", up);
   };
 
+  const resize = (dw: number, dh: number) => {
+    if (shaded || destroyed) return;
+    if (native) { post({ op: "winResize", dw, dh }); return; }
+    // In a tab: change the drawn window's size, top-left pinned.
+    const min = opts.grow!.min;
+    const r = el.getBoundingClientRect();
+    el.style.left = `${r.left}px`; el.style.top = `${r.top}px`;
+    el.style.right = "auto"; el.style.bottom = "auto";
+    el.style.width = `${Math.max(min.w, Math.round(r.width) + dw)}px`;
+    el.style.height = `${Math.max(min.h, Math.round(r.height) + dh)}px`;
+  };
+
   const win = mountWindow(el, {
     title: opts.title,
     ...(opts.activation ? { activation: opts.activation } : {}),
     onClose: close,
     ...(opts.zoom ? { onZoom: zoom } : {}),
     onCollapse: () => setShade(!shaded),
-    ...(opts.grow ? { onGrow: grow } : {}),
+    ...(opts.grow ? { onGrow: grow, onResize: resize } : {}),
     onDrag: (e) => {
       e.preventDefault();
       post({ op: "dragWindow" });
