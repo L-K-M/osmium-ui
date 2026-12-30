@@ -65,10 +65,15 @@ export function trackPress(el: HTMLElement,
   const onClick = (e: MouseEvent) => {
     if (e.detail === 0 && !isDisabled(el)) action();
   };
+  const onRepeat = (e: KeyboardEvent) => {
+    if (e.key === "Enter" && e.repeat && e.target === el) e.preventDefault();
+  };
+  el.addEventListener("keydown", onRepeat);
   el.addEventListener("pointerdown", onDown);
   el.addEventListener("click", onClick);
   return () => {
     endPress?.();
+    el.removeEventListener("keydown", onRepeat);
     el.removeEventListener("pointerdown", onDown);
     el.removeEventListener("click", onClick);
   };
@@ -99,6 +104,7 @@ export function trackHighlight(el: HTMLElement): void {
 
 function isDisabled(el: Element): boolean {
   return (el as HTMLButtonElement).disabled === true ||
+    el.getAttribute("aria-disabled") === "true" ||
     el.querySelector("input:disabled") !== null;
 }
 
@@ -192,19 +198,81 @@ export function flashButton(b: HTMLButtonElement, action: () => void): void {
   b.classList.add("osm-pressed");
   setTimeout(() => {
     b.classList.remove("osm-pressed");
-    if (!b.disabled) action();
+    if (!isDisabled(b)) action();
   }, FLASH_MS);
 }
 
-/** Enable or disable a checkbox, radio button, slider or edit text,
- * dimming its whole control: osmium.css reads :disabled on a bare
- * input.osm-edit and .osm-disabled on the wrapper of the others
- * (.osm-checkbox, .osm-radio, .osm-slider, and a text area's
- * .osm-edit-area). A slider's caption labels dim too: its
- * <label for> elements and an optional .osm-slider-group wrapper get
- * .osm-disabled. A field's ordinary label is dimmed by the caller. */
-export function setEnabled(input: HTMLInputElement | HTMLTextAreaElement,
-                           on: boolean): void {
+/** Enable or disable a checkbox, radio button, slider, edit text, push button or
+ * pop-up, dimming its whole control: osmium.css reads :disabled on a
+ * bare input.osm-edit and [aria-disabled="true"], or .osm-disabled on
+ * the wrapper of the others (.osm-checkbox, .osm-radio, and a text
+ * area's .osm-edit-area). A field's label is ordinary text; dim it
+ * yourself. A button that dims while it has the keyboard keeps the
+ * focus: it is marked aria-disabled (and ignored by trackPress,
+ * mountPopup, bindDialogKeys and flashButton) until the focus leaves,
+ * then disabled as usual, as the WAI-ARIA practices do for a control
+ * that becomes unavailable. */
+type ButtonEnableState = {
+  disabled: boolean;
+  listener: (() => void) | null;
+  timer: ReturnType<typeof setTimeout> | null;
+};
+const buttonEnableState = new WeakMap<HTMLButtonElement, ButtonEnableState>();
+
+function setButtonEnabled(btn: HTMLButtonElement, on: boolean): void {
+  let found = buttonEnableState.get(btn);
+  if (!found) {
+    found = { disabled: false, listener: null, timer: null };
+    buttonEnableState.set(btn, found);
+  }
+  const state = found;
+  state.disabled = !on;
+  const stop = () => {
+    if (state.timer !== null) { clearTimeout(state.timer); state.timer = null; }
+    if (state.listener) {
+      btn.removeEventListener("focusout", state.listener);
+      state.listener = null;
+    }
+  };
+  if (on || document.activeElement !== btn) {
+    stop();
+    btn.disabled = !on;
+    btn.removeAttribute("aria-disabled");
+    return;
+  }
+  // Keep DOM focus while the reader is on it; presses and keys are
+  // ignored through aria-disabled until focus leaves.
+  btn.disabled = false;
+  btn.setAttribute("aria-disabled", "true");
+  if (state.listener) return;
+  const listener = () => {
+    if (state.timer !== null) clearTimeout(state.timer);
+    // After the move: some browsers leave focus on <body> until Tab
+    // finishes, and a true blur (the window losing focus) keeps focus
+    // on the button.
+    state.timer = setTimeout(() => {
+      state.timer = null;
+      if (!state.disabled || document.activeElement === btn) {
+        if (!state.disabled) stop();
+        return;
+      }
+      btn.disabled = true;
+      btn.removeAttribute("aria-disabled");
+      stop();
+    }, 0);
+  };
+  state.listener = listener;
+  btn.addEventListener("focusout", listener);
+}
+
+/** Disable the whole control, including a slider's labels and group.
+ * A focused button stays focused until the reader leaves it. */
+export function setEnabled(input: HTMLInputElement | HTMLTextAreaElement |
+                            HTMLButtonElement, on: boolean): void {
+  if (input instanceof HTMLButtonElement) {
+    setButtonEnabled(input, on);
+    return;
+  }
   input.disabled = !on;
   const off = !on;
   input.closest(".osm-checkbox, .osm-radio, .osm-slider, .osm-edit-area")
@@ -278,7 +346,7 @@ export function handleDialogKey(e: KeyboardEvent,
   const b = isOk ? ok : isCancel ? cancel : null;
   const act = isOk ? actions.ok : actions.cancel;
   // Hidden buttons (display: none anywhere up the tree) have no boxes.
-  if (!b || !act || b.disabled || !b.isConnected ||
+  if (!b || !act || isDisabled(b) || !b.isConnected ||
       b.getClientRects().length === 0) return;
   if (actions.active && !actions.active()) return;
   e.preventDefault();
@@ -556,7 +624,7 @@ export function mountPopup(btn: HTMLButtonElement,
   }
 
   function open(byKey: boolean): void {
-    if (menu || btn.disabled) return;
+    if (menu || isDisabled(btn)) return;
     const active = document.activeElement;
     returnFocus = byKey ? btn
       : active instanceof HTMLElement && active !== document.body ? active
@@ -611,7 +679,7 @@ export function mountPopup(btn: HTMLButtonElement,
     window.addEventListener("blur", close);
     unwatchModal = closeWhenModal(close);
     observeButton = new MutationObserver(() => {
-      if (!btn.isConnected || btn.disabled) close();
+      if (!btn.isConnected || isDisabled(btn)) close();
     });
     observeButton.observe(document.body, {
       childList: true, subtree: true,
@@ -708,7 +776,7 @@ export function mountPopup(btn: HTMLButtonElement,
   }
 
   btn.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || btn.disabled) return;
+    if (e.button !== 0 || isDisabled(btn)) return;
     e.preventDefault();
     if (menu) { close(); return; }
     open(false);

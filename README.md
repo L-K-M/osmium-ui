@@ -282,11 +282,15 @@ Tab focus, the focus ring and keyboard resizing are Osmium additions.
 | Alert | built for you | `showAlert({ kind, message, explanation, buttons })`, see [Alerts](#alerts) |
 | Movable modal dialog | built for you | `showModalDialog({ title, width, height, parent?, position?, onBeep? })`, fill `.content`, `bindKeys(ok, cancel, actions)`, `close()`, see [Movable modal dialogs](#movable-modal-dialogs) |
 
-Disable a checkbox, radio button, slider or edit text with
-`setEnabled(input, false)` so the whole control dims. A slider's title label dims with it; wrap a
+Disable a checkbox, radio button, slider, edit text, push button or pop-up with
+`setEnabled(control, false)` so the whole control dims. A slider's title label dims with it; wrap a
 slider and its captions in `.osm-slider-group` (or mark the captions
 `.osm-disabled`) so the end labels dim too. The dimmed tick marks are
 derived from the measured dimmed palette.
+
+Dimming a focused push button or pop-up keeps the keyboard there.
+While marked `aria-disabled` it ignores presses. It becomes disabled
+when the keyboard leaves. Holding Return activates a tracked button once.
 
 The radio buttons follow figures 2-4, 2-5 and 3-21/3-22 of the Mac OS 8 Human Interface Guidelines. The 12px circle is an estimate. It contains a dot when selected and a bar for the mixed state (`osm-mixed` on the input). Native radio inputs support Tab, arrow keys within the group and screen readers.
 
