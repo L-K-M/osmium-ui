@@ -18,13 +18,17 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./osmium.css": "./osmium.css"
+    "./osmium.css": {
+      "types": "./osmium.css.d.ts",
+      "default": "./osmium.css"
+    }
   },
   "types": "./src/index.ts",
   "files": [
     "src",
     "!src/**/*.test.ts",
     "osmium.css",
+    "osmium.css.d.ts",
     "macos",
     "Package.swift",
     "NOTICE"
