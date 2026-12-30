@@ -64,6 +64,9 @@ the top, drawn from the Mac OS 8 HIG.
   come from the Mac OS 8 HIG's figures.
 - Movable modal dialogs with content of your own, sharing the alerts'
   modal page blocking, stacking, focus return and parent handling.
+- Small status icons: 16 x 16 stop, caution and note icons for a header
+  or status line, drawn in code from the Mac OS 8 HIG's alert-icon
+  figures (not measured).
 
 **Colors.** The Appearance control panel's accent and highlight
 colors, from Apple's own tables for Mac OS 8.0 and 8.5, or any color
@@ -284,6 +287,7 @@ Tab focus, the focus ring and keyboard resizing are Osmium additions.
 | Help balloon | none: attach it to any element | `attachBalloon(el, { content })`, and `balloonMenuItem()` in a Help menu; see [Balloon Help](#balloon-help) |
 | Alert | built for you | `showAlert({ kind, message, explanation, buttons })`, see [Alerts](#alerts) |
 | Movable modal dialog | built for you | `showModalDialog({ title, width, height, parent?, position?, onBeep? })`, fill `.content`, `bindKeys(ok, cancel, actions)`, `close()`, see [Movable modal dialogs](#movable-modal-dialogs) |
+| Status icon | `<span class="osm-status-icon" data-kind="stop" role="img" aria-label="Stop"></span>` (16 x 16), `data-kind` `stop`, `caution` or `note` | `mountStatusIcon(el, kind)` sets the kind and label, `set(kind)` changes it; see [Small status icons](#small-status-icons) |
 
 Disable a checkbox, radio button, slider, edit text, push button or pop-up with
 `setEnabled(control, false)` so the whole control dims. A slider's title label dims with it; wrap a
@@ -1021,6 +1025,36 @@ modal dialog frame (kWindowMovableModalDialogProc) was not captured from
 a running system. The modal behaviour, placement and drag are derived
 from the alerts' rules, not a new measurement.
 
+### Small status icons
+
+For a window header or status line that needs a small alert icon, a
+16 x 16 sprite shows a stop octagon, a caution triangle or a note speech
+balloon. Use the markup with `role="img"` and a label, or let
+`mountStatusIcon` add the class, `data-kind`, `role` and label:
+
+```html
+<span class="osm-status-icon" data-kind="caution" role="img"
+      aria-label="Caution"></span>
+```
+
+```ts
+import { mountStatusIcon } from "osmium-ui";
+
+const icon = mountStatusIcon(element, "stop");
+icon.set("caution"); // updates data-kind and the label
+// icon.destroy() removes the class, data-kind, role and label it added
+// (restoring any they had before).
+```
+
+The stop, caution and note icons are drawn in code for Osmium UI in
+`src/statusiconsprites.ts`, at 16 x 16, using the kit's palette. They
+follow the Mac OS 8 HIG's alert-icon figures and are not copied or
+captured from Mac OS 8, and were not measured: their size and pixel
+layout are this kit's own. They are not dimmed in an inactive window,
+and there are no other sizes or disabled variants. For a decorative
+icon, use the markup without `role`/`aria-label` and add
+`aria-hidden="true"`.
+
 ### Accent and highlight colors
 
 Mac OS 8's Appearance control panel has two color settings. The
@@ -1501,15 +1535,17 @@ font encoding, the four arrow glyphs (U+2190..2193) added to Charcoal
 12 and Geneva 10, and the demo. The package bundles no third-party
 libraries.
 
-The Unlicense does not cover the Mac OS 8 bitmaps that Osmium UI
-reproduces: the Charcoal 12 and Geneva 12, 10 and 9 strikes in
+The Unlicense does not cover the Mac OS 8 bitmaps and icon figures that
+Osmium UI reproduces: the Charcoal 12 and Geneva 12, 10 and 9 strikes in
 `src/fonts/` (every glyph but those four arrows), from which
-`installOsmium()` builds browser fonts, and the alert icons, control
-bitmaps and window sprites in `src/alertsprites.ts`,
-`src/controlsprites.ts` and `src/sprites.ts`. They were captured or
-redrawn pixel for pixel from Apple's Mac OS 8.0, 8.5 and 9.0 screen
-output, the Mac OS 8 Human Interface Guidelines and Mac OS 8.0's
-Appearance Extension. This project does not dedicate them to the
+`installOsmium()` builds browser fonts, the alert icons and the small
+status icons in `src/alertsprites.ts` and `src/statusiconsprites.ts`
+(the status icons are drawn in code from the HIG's alert-icon figures,
+not captured), and the control bitmaps and window sprites in
+`src/controlsprites.ts` and `src/sprites.ts`. They were captured,
+redrawn or drawn from Apple's Mac OS 8.0, 8.5 and 9.0 screen output, the
+Mac OS 8 Human Interface Guidelines and Mac OS 8.0's Appearance
+Extension. This project does not dedicate them to the
 public domain and grants no rights in them; Apple keeps whatever
 rights it holds. The screenshots in `docs/` contain them as well.
 `NOTICE` says the same and ships in the package, so apps that bundle

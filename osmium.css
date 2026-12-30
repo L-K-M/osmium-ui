@@ -1093,6 +1093,19 @@ label.osm-disabled { color: #888; }
 /* Chasing arrows (mountChasingArrows): one of eight 16x16 frames, the
    set bits black, 88 in an inactive window, over whatever is behind;
    blank while stopped (no data-frame). */
+.osm-status-icon {
+  display: inline-block; width: 16px; height: 16px; vertical-align: top;
+  background: 0 0 / 16px 16px no-repeat;
+}
+.osm-status-icon[data-kind="stop"] {
+  background-image: var(--osm-sprite-status-stop);
+}
+.osm-status-icon[data-kind="caution"] {
+  background-image: var(--osm-sprite-status-caution);
+}
+.osm-status-icon[data-kind="note"] {
+  background-image: var(--osm-sprite-status-note);
+}
 .osm-arrows {
   display: inline-block; width: 16px; height: 16px; vertical-align: top;
 }
