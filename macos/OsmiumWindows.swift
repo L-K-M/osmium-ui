@@ -360,6 +360,9 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         case "winShade": shade(hw, msg["on"] as? Bool == true)
         case "winZoom": zoom(hw)
         case "winGrow": grow(hw)
+        case "winResize":
+            resize(hw, dw: CGFloat((msg["dw"] as? NSNumber)?.doubleValue ?? 0),
+                   dh: CGFloat((msg["dh"] as? NSNumber)?.doubleValue ?? 0))
         case "dragWindow": OsmiumWindowHost.drag(w, firstResponder: hw.webView)
         default: return false
         }
@@ -471,6 +474,20 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         r.origin.x = max(vis.minX, min(r.minX, vis.maxX - r.width))
         r.origin.y = min(vis.maxY - r.height, max(r.minY, vis.minY))
         return r
+    }
+
+    /// Keyboard resize from the focused grow box: arrow-key steps adjust
+    /// width and height with the top-left corner pinned, clamped to the
+    /// minimum size.
+    private func resize(_ hw: OsmiumHostedWindow, dw: CGFloat, dh: CGFloat) {
+        guard let w = hw.window, let min = hw.spec.minSize,
+              hw.preShadeH == nil, dw.isFinite, dh.isFinite else { return }
+        let f = w.frame
+        let nw = max(min.width, f.width + dw)
+        let nh = max(min.height, f.height + dh)
+        if nw == f.width && nh == f.height { return }
+        w.setFrame(NSRect(x: f.minX, y: f.maxY - nh, width: nw, height: nh),
+                   display: true)
     }
 
     /// Grow box: a modal mouse-tracking loop like AppKit's own resize —

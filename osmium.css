@@ -83,19 +83,33 @@
 }
 .osm-title, .osm-stripes { pointer-events: none; }
 
+/* The buttons are larger invisible hit areas around the 13px drawn
+   boxes: 22px tall, with the box bitmap at its measured place inside,
+   so touch and pointer targets are bigger without moving a pixel. */
 .osm-box {
-  position: absolute; top: 4px;
-  width: 13px; height: 13px;
+  position: absolute; top: 0;
+  height: 22px;
   margin: 0; padding: 0; border: 0;
-  background: var(--osm-sprite-close);
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-size: 13px 13px;
+  background-position: 4px 4px;
+  background-image: var(--osm-sprite-close);
   appearance: none; -webkit-appearance: none;
   outline: none;
+  touch-action: none;
 }
-.osm-close { left: 4px; }
+.osm-close { left: 0; width: 21px; }
 .osm-close.osm-pressed { background-image: var(--osm-sprite-close-pressed); }
-.osm-zoom { right: 20px; background-image: var(--osm-sprite-zoom); }
+.osm-zoom {
+  right: 20px; width: 19px;
+  background-image: var(--osm-sprite-zoom); background-position: 6px 4px;
+}
 .osm-zoom.osm-pressed { background-image: var(--osm-sprite-zoom-pressed); }
-.osm-collapse { right: 4px; background-image: var(--osm-sprite-collapse); }
+.osm-collapse {
+  right: 0; width: 20px;
+  background-image: var(--osm-sprite-collapse); background-position: 3px 4px;
+}
 .osm-collapse.osm-pressed {
   background-image: var(--osm-sprite-collapse-pressed);
 }
@@ -137,10 +151,11 @@
 }
 /* Grow box notched into the content's bottom-right corner. */
 .osm-grow {
-  position: absolute; right: 2px; bottom: 2px;
-  width: 19px; height: 19px;
-  background: var(--osm-sprite-grow);
+  position: absolute; right: 1px; bottom: 1px;
+  width: 23px; height: 23px;
+  background: var(--osm-sprite-grow) 3px 3px / 19px 19px no-repeat;
   touch-action: none;
+  outline: none;
 }
 
 /* Inactive: flat dd frame, 55 lines, no stripes or boxes, 66 title. */
@@ -1097,7 +1112,8 @@
 .osm-kbd .osm-button:focus-visible, .osm-kbd .osm-popup:focus-visible,
 .osm-kbd .osm-bevel:focus-visible, .osm-kbd .osm-checkbox input:focus-visible,
 .osm-kbd .osm-slider input:focus-visible, .osm-kbd .osm-list:focus-visible,
-.osm-kbd .osm-colhead:focus-visible {
+.osm-kbd .osm-colhead:focus-visible, .osm-kbd .osm-box:focus-visible,
+.osm-kbd .osm-grow:focus-visible {
   outline: 2px solid var(--osm-focus-ring); outline-offset: 1px;
 }
 /* Headers run edge to edge under the placard: ring them inside. */

@@ -27,6 +27,11 @@ export interface WindowOptions {
   onCollapse?: () => void;
   /** pointerdown on the grow box; omit for a fixed-size window. */
   onGrow?: (e: PointerEvent) => void;
+  /** Keyboard resize from the focused grow box: arrow keys pass the
+   * width and height change (1px, or 10px with Shift); positive widens
+   * and heightens. Clamp the result yourself. Without it the grow box
+   * stays out of the tab order. */
+  onResize?: (dw: number, dh: number) => void;
   /** pointerdown on the titlebar outside the boxes. */
   onDrag?: (e: PointerEvent) => void;
 }
@@ -90,15 +95,17 @@ export function mountWindow(el: HTMLElement,
   for (const [cls, label, action] of boxes) {
     if (!action) continue;
     const box = part("button", `osm-box ${cls}`);
+    box.setAttribute("type", "button");
     box.setAttribute("aria-label", label);
-    box.tabIndex = -1; // OS 8 boxes take no keyboard focus
+    // Mac OS 8 boxes took no keyboard focus; Osmium leaves these native
+    // buttons in the tab order so the keyboard can reach them.
     trackPress(box, () => { if (!destroyed) action(); });
     chrome.push(box);
   }
   el.classList.toggle("osm-no-zoom", !opts.onZoom);
   el.prepend(...chrome);
 
-  const { onDrag, onGrow } = opts;
+  const { onDrag, onGrow, onResize } = opts;
   if (onDrag) {
     bar.addEventListener("pointerdown", (e) => {
       if (e.button === 0 && !destroyed) onDrag(e);
@@ -111,6 +118,21 @@ export function mountWindow(el: HTMLElement,
     grow.addEventListener("pointerdown", (e) => {
       if (e.button === 0 && !destroyed) onGrow(e);
     });
+    if (onResize) {
+      grow.tabIndex = 0;
+      grow.addEventListener("keydown", (e) => {
+        if (destroyed || e.altKey || e.ctrlKey || e.metaKey) return;
+        const step = e.shiftKey ? 10 : 1;
+        let dw = 0, dh = 0;
+        if (e.key === "ArrowLeft") dw = -step;
+        else if (e.key === "ArrowRight") dw = step;
+        else if (e.key === "ArrowUp") dh = -step;
+        else if (e.key === "ArrowDown") dh = step;
+        else return;
+        e.preventDefault();
+        onResize(dw, dh);
+      });
+    }
     el.append(grow);
   }
 

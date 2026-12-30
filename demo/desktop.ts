@@ -219,6 +219,15 @@ function grow(w: DeskWindow, e: PointerEvent): void {
   });
 }
 
+/** Keyboard resize: the focused grow box's arrow keys. */
+function resizeBy(w: DeskWindow, dw: number, dh: number): void {
+  const min = noShadow(w.spec.min ?? w.spec.size);
+  const f = frameOf(w);
+  setFrame(w, { ...f,
+    w: Math.max(min.w, f.w + dw),
+    h: Math.max(min.h, f.h + dh) });
+}
+
 /** The zoomed frame: the content's standard size, kept on screen. */
 function standardFrame(w: DeskWindow, f: Frame): Frame {
   const s = w.content.standardSize?.(f) ?? noShadow(w.spec.size);
@@ -280,7 +289,10 @@ for (const spec of WINDOWS) {
     onCollapse: () => shade(self()),
     onDrag: (e) => drag(self(), e),
     ...(spec.zoom ? { onZoom: () => zoom(self()) } : {}),
-    ...(spec.min ? { onGrow: (e: PointerEvent) => grow(self(), e) } : {}),
+    ...(spec.min ? {
+      onGrow: (e: PointerEvent) => grow(self(), e),
+      onResize: (dw: number, dh: number) => resizeBy(self(), dw, dh),
+    } : {}),
   });
   win.setActive(false);
   const w: DeskWindow = {
