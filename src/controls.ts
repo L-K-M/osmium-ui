@@ -754,28 +754,44 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
                   step: (x: number, y: number) => void,
                   still: (x: number, y: number) => boolean): void {
     e.preventDefault();
-    el.setPointerCapture(e.pointerId);
+    el.setPointerCapture?.(e.pointerId);
     let x = e.clientX, y = e.clientY;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let active = true;
     const tick = () => {
+      if (!active) return;
+      if (!el.isConnected) { stop(); return; }
       if (still(x, y)) step(x, y);
-      timer = setTimeout(tick, REPEAT_MS);
+      if (active) timer = setTimeout(tick, REPEAT_MS);
     };
-    const move = (ev: PointerEvent) => { x = ev.clientX; y = ev.clientY; };
-    const end = () => {
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      x = ev.clientX; y = ev.clientY;
+    };
+    const end = (ev: Event) => {
+      const pe = ev as PointerEvent;
+      if (pe.pointerId !== undefined && pe.pointerId !== e.pointerId)
+        return;
+      stop();
+    };
+    const stop = () => {
+      active = false;
       clearTimeout(timer);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", end);
       el.removeEventListener("pointercancel", end);
+      el.removeEventListener("lostpointercapture", end);
       el.classList.remove("osm-pressed");
-      if (endPress === end) endPress = null;
+      if (endPress === stop) endPress = null;
     };
-    endPress = end;
+    endPress?.();
+    endPress = stop;
     step(x, y);
-    timer = setTimeout(tick, REPEAT_DELAY_MS);
+    if (active) timer = setTimeout(tick, REPEAT_DELAY_MS);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
+    el.addEventListener("lostpointercapture", end);
   }
 
   for (const [arrow, dir] of [[back, -1], [forward, 1]] as const) {
@@ -811,11 +827,13 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    thumb.setPointerCapture(e.pointerId);
+    thumb.setPointerCapture?.(e.pointerId);
     dragging = true;
     thumb.classList.add("osm-pressed");
     const grab = ax.along(e.clientX, e.clientY) - ax.thumb();
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!thumb.isConnected) { end(ev); return; }
       const t0 = ARROW_LEN - 1;
       const t1 = thumbStart(ax.length(), 1);
       const t = Math.min(t1, Math.max(t0,
@@ -823,17 +841,21 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
       ax.placeThumb(t);
       ax.scrollTo(t1 > t0 ? (t - t0) / (t1 - t0) * ax.max() : 0);
     };
-    const end = () => {
+    const end = (ev?: Event) => {
+      const pe = ev as PointerEvent | undefined;
+      if (pe?.pointerId !== undefined && pe.pointerId !== e.pointerId) return;
       dragging = false;
       thumb.classList.remove("osm-pressed");
       thumb.removeEventListener("pointermove", move);
       thumb.removeEventListener("pointerup", end);
       thumb.removeEventListener("pointercancel", end);
+      thumb.removeEventListener("lostpointercapture", end);
       update();
     };
     thumb.addEventListener("pointermove", move);
     thumb.addEventListener("pointerup", end);
     thumb.addEventListener("pointercancel", end);
+    thumb.addEventListener("lostpointercapture", end);
   });
 
   // Wheel and trackpad scrolling over the bar scroll the view, as a
