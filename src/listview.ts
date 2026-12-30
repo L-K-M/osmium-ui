@@ -1136,7 +1136,7 @@ export function mountListView<T>(host: HTMLElement,
       return;
     }
     const before = snapshotSelection();
-    const lead = unique.at(-1)!;
+    const lead = unique[unique.length - 1]!;
     if (lead === selectedKey && sameKeys(selectedSet, unique)) {
       reveal(lead);
       return;
