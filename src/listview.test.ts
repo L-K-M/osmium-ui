@@ -9,7 +9,7 @@ import {
   growWidths, mountListView, sortDirection, stayingRows,
 } from "./listview.js";
 import type {
-  ListViewColumn, ListViewOptions, OsmiumListView,
+  DisclosureState, ListViewColumn, ListViewOptions, OsmiumListView,
 } from "./listview.js";
 import { trackPress } from "./controls.js";
 
@@ -727,5 +727,190 @@ describe("window rendering", () => {
     expect(q(".osm-lv-rows").children.length).toBe(20);
     expect(Array.from(q(".osm-lv-rows").children)
       .some((r) => r.hasAttribute("aria-rowindex"))).toBe(false);
+  });
+});
+
+describe("tree rows and disclosure", () => {
+  interface Node { id: string; name: string; depth: number }
+
+  function mountTree(rows: Node[], states: Map<string, DisclosureState>,
+                     extra: Partial<ListViewOptions<Node>> = {}) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const opened: Node[] = [];
+    const selected: (string | null)[] = [];
+    const list = mountListView<Node>(host, {
+      label: "Tree",
+      columns: [
+        { id: "name", title: "Name", width: 160, sort: "ascending" },
+        { id: "size", title: "Size", width: 60 },
+      ],
+      key: (n) => n.id,
+      cell: (n) => n.name,
+      depth: (n) => n.depth,
+      disclosure: (n) => states.get(n.id) ?? "none",
+      onDisclosure: (n) => opened.push(n),
+      onSelect: (k) => selected.push(k),
+      indent: 16,
+      ...extra,
+    });
+    list.setRows(rows);
+    const q = <E extends Element = HTMLElement>(sel: string) =>
+      host.querySelector<E>(sel)!;
+    const names = new Map(rows.map((n) => [n.id, n.name]));
+    const row = (id: string) => Array.from(
+      host.querySelectorAll<HTMLElement>(".osm-lv-row")).find((r) =>
+        r.querySelector(".osm-lv-label")!.textContent ===
+          (names.get(id) ?? id))!;
+    return { host, list, opened, selected, q, row };
+  }
+
+  const nodes: Node[] = [
+    { id: "a", name: "Folder A", depth: 0 },
+    { id: "a1", name: "Child A1", depth: 1 },
+    { id: "b", name: "Folder B", depth: 0 },
+    { id: "b1", name: "Child B1", depth: 1 },
+  ];
+
+  it("rejects bad tree options and row states", () => {
+    const host = document.createElement("div");
+    const base = {
+      label: "x", columns: COLUMNS, key: (h: Host) => h.ip,
+      cell: () => "",
+    };
+    expect(() => mountListView(host, { ...base,
+      disclosure: () => "collapsed" })).toThrow(/onDisclosure/);
+    expect(() => mountListView(host, { ...base, indent: -1 }))
+      .toThrow(/indent/);
+    expect(() => mountListView(host, { ...base, indent: 1.5 }))
+      .toThrow(/indent/);
+    const { list } = mountTree([{ id: "a", name: "A", depth: 0 }], new Map());
+    expect(() => list.setRows([{ id: "a", name: "A", depth: -1 }]))
+      .toThrow(/depth/);
+    expect(() => list.setRows([{ id: "a", name: "A", depth: 0.5 }]))
+      .toThrow(/depth/);
+    const bad = mountTree([], new Map([["a", "open" as never]]));
+    expect(() => bad.list.setRows([{ id: "a", name: "A", depth: 0 }]))
+      .toThrow(/disclosure/);
+  });
+
+  it("makes a treegrid with levels, expanded rows and drawn triangles", () => {
+    const states = new Map<string, DisclosureState>([
+      ["a", "collapsed"], ["b", "expanded"]]);
+    const { host, q, row } = mountTree(nodes, states);
+    expect(q(".osm-lv-grid").getAttribute("role")).toBe("treegrid");
+    expect(host.classList.contains("osm-lv-tree")).toBe(true);
+    expect(host.classList.contains("osm-lv-has-disclosure")).toBe(true);
+    expect(row("a").getAttribute("aria-level")).toBe("1");
+    expect(row("a1").getAttribute("aria-level")).toBe("2");
+    expect(row("a").getAttribute("aria-expanded")).toBe("false");
+    expect(row("b").getAttribute("aria-expanded")).toBe("true");
+    expect(row("a1").hasAttribute("aria-expanded")).toBe(false);
+    const ta = row("a").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    const tb = row("b").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    expect(ta.dataset["state"]).toBe("collapsed");
+    expect(ta.getAttribute("aria-label")).toBe("Expand");
+    expect(tb.dataset["state"]).toBe("expanded");
+    expect(tb.getAttribute("aria-label")).toBe("Collapse");
+    // Leaves have no button, so Space reaches their own controls.
+    expect(row("a1").querySelector(".osm-lv-disclosure")).toBeNull();
+    // The primary cell holds the triangle before the label.
+    expect(row("a").querySelector(".osm-lv-primary")!.firstElementChild)
+      .toBe(ta);
+    // A depth class sets its whole-pixel indent in the list's own sheet.
+    expect(row("a1").classList.contains("osm-lv-d1")).toBe(true);
+    expect(row("a").classList.contains("osm-lv-d1")).toBe(false);
+    const at = host.dataset["osmLv"];
+    const style = document.querySelector<HTMLStyleElement>(
+      `style[data-osmium-list-view="osm-lv-${at}"]`)!;
+    const rules = Array.from(style.sheet!.cssRules) as CSSStyleRule[];
+    const depthRule = rules.find((r) => r.selectorText.endsWith(".osm-lv-d1"))!;
+    expect(depthRule.style.getPropertyValue("--osm-lv-indent"))
+      .toBe("16px");
+    // A list without tree options stays a plain grid.
+    const plain = mount();
+    expect(plain.grid.getAttribute("role")).toBe("grid");
+    expect(plain.host.classList.contains("osm-lv-tree")).toBe(false);
+  });
+
+  it("toggles on a triangle click or Space without selecting the row", () => {
+    const states = new Map<string, DisclosureState>([["a", "collapsed"]]);
+    const { list, opened, selected, row, q, host } = mountTree(
+      nodes.slice(0, 1), states);
+    const ta = row("a").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    pointer(ta, "pointerdown", 4);
+    pointer(ta, "pointerup", 4);
+    ta.click();
+    expect(opened.map((n) => n.id)).toEqual(["a"]);
+    expect(list.selected).toBeNull();
+    expect(selected).toEqual([]);
+    // Space on the selected row activates its first control, the triangle.
+    list.select("a", "silent");
+    key(q(".osm-lv-grid"), " ");
+    expect(opened.map((n) => n.id)).toEqual(["a", "a"]);
+    expect(list.selected).toBe("a");
+    expect(host.querySelector(".osm-lv-row.osm-selected")).toBe(row("a"));
+  });
+
+  it("uses Left/Right to collapse, expand and move by depth", () => {
+    const states = new Map<string, DisclosureState>([
+      ["a", "collapsed"], ["b", "expanded"]]);
+    const { list, opened, q } = mountTree(nodes, states);
+    list.select("a", "silent");
+    let e = key(q(".osm-lv-grid"), "ArrowRight");
+    expect(e.defaultPrevented).toBe(true);
+    expect(opened.map((n) => n.id)).toEqual(["a"]);
+    list.select("b", "silent");
+    key(q(".osm-lv-grid"), "ArrowLeft");
+    expect(opened.map((n) => n.id)).toEqual(["a", "b"]);
+    // Right on an expanded row moves to its first child.
+    list.select("b", "silent");
+    key(q(".osm-lv-grid"), "ArrowRight");
+    expect(list.selected).toBe("b1");
+    expect(opened.length).toBe(2);
+    // Left on a child selects its parent row.
+    key(q(".osm-lv-grid"), "ArrowLeft");
+    expect(list.selected).toBe("b");
+    // A leaf at the root has nowhere to go and reports nothing.
+    list.select("b1", "silent");
+    e = key(q(".osm-lv-grid"), "ArrowRight");
+    expect(e.defaultPrevented).toBe(false);
+    // A closed folder's Right is the toggle; nothing changes yet in states.
+    list.select("a", "silent");
+    e = key(q(".osm-lv-grid"), "ArrowRight");
+    expect(e.defaultPrevented).toBe(true);
+    expect(opened.map((n) => n.id)).toEqual(["a", "b", "a"]);
+  });
+
+  it("re-renders triangles on refresh and passes current row data", () => {
+    const states = new Map<string, DisclosureState>([["a", "collapsed"]]);
+    const rows = [{ id: "a", name: "Folder A", depth: 0 }];
+    const { list, opened, row, q } = mountTree(rows, states);
+    const ta = row("a").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    ta.click();
+    expect(opened[0]).toBe(rows[0]);
+    // Same key, new row object, state expanded in the app: refresh shows it.
+    const next = [{ id: "a", name: "Folder A", depth: 0 }];
+    states.set("a", "expanded");
+    list.setRows(next);
+    const tb = row("a").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    expect(tb.dataset["state"]).toBe("expanded");
+    expect(row("a").getAttribute("aria-expanded")).toBe("true");
+    tb.click();
+    expect(opened[1]).toBe(next[0]);
+    // refresh() also picks up a state changed outside the row object.
+    states.set("a", "none");
+    list.refresh();
+    expect(row("a").querySelector(".osm-lv-disclosure")).toBeNull();
+    expect(row("a").hasAttribute("aria-expanded")).toBe(false);
+    // The grid keeps its role and depth attributes on the updated row.
+    expect(q(".osm-lv-grid").getAttribute("role")).toBe("treegrid");
+    expect(row("a").getAttribute("aria-level")).toBe("1");
+  });
+
+  it("keeps tree classes off a destroyed list", () => {
+    const { host, list } = mountTree(nodes, new Map());
+    list.destroy();
+    expect(host.className).toBe("");
   });
 });

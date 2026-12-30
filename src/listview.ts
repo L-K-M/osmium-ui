@@ -71,6 +71,9 @@ export type RowHighlight =
 /** Whether select() reports the change to onSelect. */
 export type SelectMode = "notify" | "silent";
 
+/** A tree row's disclosure triangle: absent, pointing right, or down. */
+export type DisclosureState = "none" | "collapsed" | "expanded";
+
 /** Where the scroll position lands when setRows replaces the rows. */
 export type ListViewScroll =
   /** While the list is scrolled, the row at the top of the view stays
@@ -164,6 +167,22 @@ export interface ListViewOptions<T> {
   rowClass?(row: T): readonly string[];
   /** The text type-select matches. Default: the primary column's text. */
   typeSelect?(row: T): string;
+  /** The row's disclosure triangle: "none" (default), "collapsed" or
+   * "expanded". Turning it on makes the grid a treegrid with aria-level
+   * and aria-expanded rows; the app keeps the state and passes the
+   * visible rows to setRows. The triangle is drawn in CSS (the Mac OS 8
+   * guidelines' disclosure triangle, not measured from a capture). */
+  disclosure?(row: T): DisclosureState;
+  /** The reader activated `row`'s disclosure triangle (clicked it,
+   * pressed Space on the row, or used Left/Right): toggle the state and
+   * call setRows. Required with `disclosure`. */
+  onDisclosure?(row: T): void;
+  /** The row's indent level, a whole number 0 or more (default 0). Rows
+   * with a depth below a parent are its children for Left/Right. */
+  depth?(row: T): number;
+  /** Pixels per indent level, a whole number 0 or more (default 12, not
+   * measured from Mac OS 8). */
+  readonly indent?: number;
   /** Default "row". */
   readonly highlight?: RowHighlight;
   /** The sort shown at first; default none. */
@@ -309,11 +328,15 @@ interface RowDom {
   /** Where the primary column's content and the "label" highlight go. */
   readonly label: HTMLElement;
   readonly icon: HTMLElement | null;
+  /** The disclosure button, or null when the list has no `disclosure`. */
+  readonly disclosure: HTMLButtonElement | null;
   /** What each cell holds, as `cell` returned it. */
   readonly content: (string | Node | null)[];
   classes: readonly string[];
   /** The icon's image class, or "". */
   iconClass: string;
+  /** The row's depth class, or "". */
+  depthClass: string;
 }
 
 interface Row<T> {
@@ -417,6 +440,12 @@ export function mountListView<T>(host: HTMLElement,
   const primaryId = opts.primary ?? columns[0]!.id;
   const primary = columns.findIndex((c) => c.id === primaryId);
   if (primary < 0) throw new Error(`no column "${primaryId}" to be primary`);
+  if (opts.disclosure && !opts.onDisclosure)
+    throw new Error("disclosure needs onDisclosure");
+  const indent = opts.indent ?? 12;
+  if (!Number.isInteger(indent) || indent < 0)
+    throw new RangeError("indent must be a whole number, 0 or more");
+  const tree = opts.disclosure !== undefined || opts.depth !== undefined;
   let sort = opts.sort ?? null;
   if (sort) sortDirection(sort, columns);
   void installOsmium().catch(() => {}); // the sort order button's sprites
@@ -427,6 +456,8 @@ export function mountListView<T>(host: HTMLElement,
   const id = `osm-lv-${seq}`;
   host.classList.add("osm-listview");
   host.classList.toggle("osm-lv-has-icon", !!opts.icon);
+  host.classList.toggle("osm-lv-tree", tree);
+  host.classList.toggle("osm-lv-has-disclosure", opts.disclosure !== undefined);
   host.dataset["highlight"] = opts.highlight ?? "row";
   host.dataset["osmLv"] = String(seq);
 
@@ -466,9 +497,38 @@ export function mountListView<T>(host: HTMLElement,
     iconClasses.set(image, cls);
     return cls;
   };
+  const depthRules = new Map<number, string>();
+  /** The class that sets a whole-pixel indent for `depth`. */
+  const depthClass = (depth: number): string => {
+    if (!depth) return "";
+    let cls = depthRules.get(depth);
+    if (cls) return cls;
+    cls = `osm-lv-d${depth}`;
+    rule(`.${cls}`).style.setProperty("--osm-lv-indent",
+                                      `${depth * indent}px`);
+    depthRules.set(depth, cls);
+    return cls;
+  };
+  function depthOf(row: T): number {
+    const d = opts.depth?.(row) ?? 0;
+    if (!Number.isInteger(d) || d < 0)
+      throw new RangeError("row depth must be a whole number, 0 or more");
+    return d;
+  }
+  function disclosureOf(row: T): DisclosureState {
+    const state = opts.disclosure?.(row) ?? "none";
+    if (state !== "none" && state !== "collapsed" && state !== "expanded")
+      throw new RangeError(
+        'disclosure must be "none", "collapsed" or "expanded"');
+    return state;
+  }
+  function toggleDisclosure(r: Row<T>): void {
+    if (disclosureOf(r.data) === "none") return;
+    opts.onDisclosure?.(r.data);
+  }
 
   const grid = part("div", "osm-lv-grid");
-  grid.setAttribute("role", "grid");
+  grid.setAttribute("role", tree ? "treegrid" : "grid");
   grid.setAttribute("aria-label", opts.label);
   grid.tabIndex = 0;
   const heads = part("div", "osm-colheads osm-lv-heads");
@@ -678,6 +738,18 @@ export function mountListView<T>(host: HTMLElement,
     const label = part("span", "osm-lv-label");
     const icon = opts.icon ? part("span", "osm-lv-icon") : null;
     icon?.setAttribute("role", "img");
+    const disclosure = opts.disclosure
+      ? part("button", "osm-lv-disclosure") as HTMLButtonElement : null;
+    if (disclosure) {
+      disclosure.type = "button";
+      disclosure.tabIndex = -1;
+      // Keep focus on the grid when the pointer clicks the triangle.
+      disclosure.addEventListener("mousedown", (e) => e.preventDefault());
+      disclosure.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleDisclosure(r);
+      });
+    }
     const cells = columns.map((c, i) => {
       const cell = part("div", `osm-lv-cell osm-lv-c${i}`);
       cell.setAttribute("role", "gridcell");
@@ -685,6 +757,7 @@ export function mountListView<T>(host: HTMLElement,
       if (i === sortedIndex) cell.classList.add("osm-lv-sorted");
       if (i === primary) {
         cell.classList.add("osm-lv-primary");
+        if (disclosure) cell.append(disclosure);
         if (icon) cell.append(icon);
         cell.append(label);
       }
@@ -692,8 +765,8 @@ export function mountListView<T>(host: HTMLElement,
       return cell;
     });
     const dom: RowDom = {
-      el, cells, label, icon, content: columns.map(() => null), classes: [],
-      iconClass: "",
+      el, cells, label, icon, disclosure, content: columns.map(() => null),
+      classes: [], iconClass: "", depthClass: "",
     };
     byElement.set(el, r);
     r.dom = dom;
@@ -736,6 +809,34 @@ export function mountListView<T>(host: HTMLElement,
       }
       if (ic) dom.icon.setAttribute("aria-label", ic.label);
       else dom.icon.removeAttribute("aria-label");
+    }
+    if (tree) {
+      const d = depthOf(r.data);
+      const cls = depthClass(d);
+      if (cls !== dom.depthClass) {
+        if (dom.depthClass) dom.el.classList.remove(dom.depthClass);
+        if (cls) dom.el.classList.add(cls);
+        dom.depthClass = cls;
+      }
+      dom.el.setAttribute("aria-level", String(d + 1));
+    }
+    if (dom.disclosure) {
+      const state = disclosureOf(r.data);
+      const b = dom.disclosure;
+      if (state === "none") {
+        b.remove();
+        b.removeAttribute("data-state");
+        b.removeAttribute("aria-label");
+        dom.el.removeAttribute("aria-expanded");
+      } else {
+        const cell = dom.cells[primary]!;
+        if (b.parentNode !== cell) cell.prepend(b);
+        b.dataset["state"] = state;
+        b.setAttribute("aria-label",
+                       state === "expanded" ? "Collapse" : "Expand");
+        dom.el.setAttribute("aria-expanded",
+                            String(state === "expanded"));
+      }
     }
     const classes = opts.rowClass?.(r.data) ?? [];
     for (const c of dom.classes)
@@ -1157,6 +1258,40 @@ export function mountListView<T>(host: HTMLElement,
       select(shown[i]!.key, "notify");
       return;
     }
+    if (tree && fromGrid &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      const r = selectedRow();
+      if (!r) return;
+      const state = disclosureOf(r.data);
+      if (e.key === "ArrowRight") {
+        if (state === "collapsed") {
+          e.preventDefault();
+          opts.onDisclosure?.(r.data);
+        } else if (state === "expanded") {
+          const next = shown[r.index + 1];
+          if (next && depthOf(next.data) > depthOf(r.data)) {
+            e.preventDefault();
+            select(next.key, "notify");
+          }
+        }
+        return;
+      }
+      if (state === "expanded") {
+        e.preventDefault();
+        opts.onDisclosure?.(r.data);
+        return;
+      }
+      const d = depthOf(r.data);
+      for (let i = r.index - 1; i >= 0 && d > 0; i--) {
+        const p = shown[i]!;
+        if (depthOf(p.data) < d) {
+          e.preventDefault();
+          select(p.key, "notify");
+          break;
+        }
+      }
+      return;
+    }
     if (e.key === "Enter") {
       const r = selectedRow();
       if (!r || e.repeat) return;
@@ -1273,7 +1408,8 @@ export function mountListView<T>(host: HTMLElement,
       rendered = [];
       byKey.clear();
       host.replaceChildren();
-      host.classList.remove("osm-listview", "osm-lv-has-icon");
+      host.classList.remove("osm-listview", "osm-lv-has-icon",
+                            "osm-lv-tree", "osm-lv-has-disclosure");
       delete host.dataset["highlight"];
       delete host.dataset["osmLv"];
       sheetEl.remove();
