@@ -331,10 +331,13 @@ for (const spec of WINDOWS) {
   frameBalloons(w);
 
   // Double-clicking the title bar folds or unfolds the window, when
-  // the Appearance window's option is on. Boxes keep their own clicks.
+  // the Appearance window's option is on. Boxes keep their own clicks,
+  // and content keeps its word selection.
   node.addEventListener("dblclick", (e) => {
     if (!desktopOptions.doubleClickShade) return;
-    if ((e.target as Element).closest(".osm-box")) return;
+    const target = e.target as Element;
+    if (!target.closest(".osm-titlebar") || target.closest(".osm-box"))
+      return;
     shade(self());
   });
   // A press in a window behind brings it forward. In its content the
