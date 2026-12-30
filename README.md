@@ -307,10 +307,11 @@ const items: Item[] = [
 const list = mountListView<Item>(document.getElementById("items")!, {
   label: "Items",
   columns: [
-    { id: "name", title: "Name", width: 140, sort: "ascending" },
+    { id: "name", title: "Name", width: 140 },
     { id: "size", title: "Size", width: 60, align: "right" },
     { id: "kind", title: "Kind", width: 80 },
   ],
+  sortOrderButton: "none", // a static list; see List view for sorting
   key: (item) => item.id,
   cell: (item, column) =>
     column.id === "size" ? String(item.size) :
