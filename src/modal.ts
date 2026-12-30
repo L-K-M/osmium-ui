@@ -48,21 +48,38 @@ export function onModalChange(listener: (modal: boolean) => void): () => void {
   return () => window.removeEventListener(MODAL_CHANGE, changed);
 }
 
-// Open pop-up and menu bar menus register here, so an alert can close
-// them as it opens: a menu left open under it would keep taking Return
-// and Escape (menus listen in the capture phase).
-const menuClosers = new Set<() => void>();
+// Open pop-up, menu bar and contextual menus register here, so an alert
+// can close them as it opens: a menu left open under it would keep
+// taking Return and Escape (menus listen in the capture phase). The
+// registry lives on the current document under a versioned Symbol, so
+// two independently loaded copies of this module in one page see the
+// same menus. A fresh document starts with an empty registry.
+const MENU_CLOSERS_KEY = Symbol.for("osmium-ui.menu-closers.v1");
+
+function menuClosers(): Set<() => void> {
+  const store = document as unknown as Record<symbol, Set<() => void> | undefined>;
+  let set = store[MENU_CLOSERS_KEY];
+  if (!set) {
+    set = new Set();
+    Object.defineProperty(document, MENU_CLOSERS_KEY, {
+      value: set, configurable: true,
+    });
+  }
+  return set;
+}
 
 /** Have `close` called when a modal opens; the returned function
  * unregisters it (call it when the menu closes). */
 export function closeWhenModal(close: () => void): () => void {
-  menuClosers.add(close);
-  return () => { menuClosers.delete(close); };
+  const set = menuClosers();
+  set.add(close);
+  return () => { set.delete(close); };
 }
 
-/** Whether a pop-up or menu bar menu is open (registered above). */
+/** Whether any pop-up, menu bar or contextual menu is open (registered
+ * above; shared with other copies of the library in the page). */
 export function isMenuOpen(): boolean {
-  return menuClosers.size > 0;
+  return menuClosers().size > 0;
 }
 
 export interface ModalSession {
@@ -111,7 +128,7 @@ const supportsInert = () => "inert" in HTMLElement.prototype;
 export function openModal(box: HTMLElement, layer: HTMLElement,
                           parent?: OsmiumWindow,
                           kind: "alert" | "dialog" = "alert"): ModalSession {
-  for (const close of [...menuClosers]) close();
+  for (const close of [...menuClosers()]) close();
   const active = document.activeElement;
   const entry: Entry = {
     box, layer, parent, kind, keys: null, cleanup: null,

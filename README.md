@@ -742,9 +742,12 @@ rendered, they match those menus with 0 differing pixels.
 
 `isMenuOpen()` says whether a pop-up menu, a menu bar menu or a
 contextual menu is open, so a page can stand its own shortcuts and
-focus tracking down while one is. A checked or current menu item's
-accessible name is its title: `aria-checked` or `aria-selected`
-announces the state, and the drawn check mark is kept out of the name.
+focus tracking down while one is. The open-menu registry lives on the
+current document, so two independently bundled copies of the library in
+one page see each other's open menus and either copy's alert closes
+them. A checked or current menu item's accessible name is its title:
+`aria-checked` or `aria-selected` announces the state, and the drawn
+check mark is kept out of the name.
 
 An open menu stays inside the viewport: pushed left off the right edge,
 and scrolling vertically when it is taller than the space below the bar.
