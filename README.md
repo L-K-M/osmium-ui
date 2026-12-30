@@ -216,7 +216,10 @@ bindDialogKeys(ok, null, {
 `mountWindow`, `pushButton` and `centerText` call `installOsmium()` for
 you. It registers the bitmap fonts and the sprites the stylesheet
 draws with. Call it yourself if you use other controls without a
-window.
+window. If two copies of the library end up in one page (two bundles,
+say), they share one installation, one appearance setting and one
+registry of accent-following sprites, so `setAppearance` from either is
+seen by both and the sprites and fonts are added only once.
 
 ### Controls at a glance
 
