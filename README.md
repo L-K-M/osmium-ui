@@ -550,11 +550,12 @@ Command and the key (Control where there is no Command key; pass
 argument to choose) chooses the item and flashes its menu's title. The
 command key symbol is drawn for either modifier; `aria-keyshortcuts`
 names the one that works. Letters match without Shift; another
-character matches as typed. On a layout that types a non-Latin
-letter or number, a letter or digit equivalent also matches its key
-position (`e.code`); exact enabled matches across all menus take
-priority over that fallback, and punctuation never matches a digit's
-key position. Mac OS had no such browser layer, so this is Osmium's.
+character matches as typed; on a layout that types a non-Latin letter
+or number, an ASCII letter or digit also matches its key position
+(`e.code`), and an exact enabled match across every menu (submenus
+included) takes priority over that fallback. Punctuation never matches a digit's key position. Each menu's items and each
+submenu's list are built once per keystroke. An enabled nested item
+takes its key and keeps its `keyDispatch`; a dimmed item does not.
 Only an enabled item takes
 its key, so a dimmed item, and any key no item claims, leaves the
 keystroke to the browser and to text fields. Keys a control already
@@ -589,9 +590,12 @@ Arrow opens the submenu beside the menu; the Left Arrow closes it and
 returns to the parent item. Selecting a submenu item runs its action and
 closes every panel; an open pop-up menu and an alert clear them as
 usual. The submenu's triangle is drawn from the Mac OS 8 HIG's submenu
-indicator (4 x 8 pixels, white on a highlight), not measured; its
+indicator (4 x 8 pixels, white on a highlight or
+`--osm-menu-highlight-text` when a page sets it), not measured; its
 side placement, flip to the left at the right edge and hover opening are
-Osmium's, not captured from Mac OS 8.
+Osmium's, not captured from Mac OS 8. When the window resizes, an open
+submenu refits into the viewport and keeps its highlighted row visible,
+or closes if its parent item leaves view.
 
 ### Contextual menus
 
@@ -673,9 +677,9 @@ Not measured, or not Mac OS 8.0:
 - Menus taller than the window (not captured; Mac OS presumably
   scrolls them with scroll arrows): here the menu scrolls with a scroll
   bar, and has no shadow while it does. A scroll of the page or a
-  container around it and a window resize close the menu, since the
-  thing it was asked for may have moved; scrolling the menu itself
-  keeps it open.
+  container around it closes the menu. Scrolling the menu or a submenu
+  keeps it open. On a window resize a single menu closes. An open
+  submenu and its parent are fitted to the new window size.
 - Keys: Mac OS 8.0 ignores the keyboard while a menu is open. Here the
   menu bar menus' keys work (the arrow keys, Return, Space, Escape and
   Tab), and typing an item's first letter highlights it, which only

@@ -125,6 +125,7 @@ export function showContextMenu(at: MenuPoint,
   el.style.left = "0px";
   el.style.top = "0px";
   const w = el.offsetWidth, h = el.offsetHeight;
+  const naturalH = h;
   // The fixed-position viewport, without the page's scroll bars.
   const vp = menuViewport();
   const pos = placeContextMenu(at, w, h, vp.w, vp.h);
@@ -213,15 +214,36 @@ export function showContextMenu(at: MenuPoint,
   }
 
   // A scroll outside the menu (the page or a container moving the
-  // thing it was asked for) or a window resize takes it down; the
+  // thing it was asked for) takes it down; the
   // menu's own scroll keeps it open.
   function onScroll(e: Event): void {
-    if (e.target instanceof Node && el.contains(e.target)) return;
+    if (e.target instanceof Node && menu.contains(e.target)) return;
     close(false);
   }
 
+  // Refit the menu and any submenus to the viewport on resize; a
+  // submenu whose parent item leaves view closes in menu.refit().
   function onResize(): void {
-    close(false);
+    if (!open) return;
+    if (!menu.inSubmenu) { close(false); return; }
+    const root = document.documentElement;
+    const vw = root.clientWidth || window.innerWidth;
+    const vh = root.clientHeight || window.innerHeight;
+    const pos = placeContextMenu(at, w, naturalH, vw, vh);
+    const scrolled = el.scrollTop;
+    el.style.left = `${pos.x}px`;
+    el.style.top = `${pos.y}px`;
+    el.style.maxHeight = "";
+    el.style.overflowX = "";
+    el.style.overflowY = "";
+    const avail = Math.max(0, vh - EDGE_BOTTOM - pos.y);
+    if (naturalH > avail) {
+      el.style.maxHeight = `${avail}px`;
+      el.style.overflowX = "hidden";
+      el.style.overflowY = "auto";
+      el.scrollTop = scrolled;
+    }
+    menu.refit();
   }
 
   // Right-clicks on the menu bring up neither the browser's own menu

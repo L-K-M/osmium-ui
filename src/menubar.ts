@@ -270,8 +270,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     menu.element.focus({ preventScroll: true });
   }
 
-  /** Place the open menu under its title, clamped to the viewport, and
-   * scroll it when it is taller than the space left. */
+  /** Place the open root menu under its title, clamped to the viewport
+   * and capped when taller than the space left, then refit any submenus. */
   function placeOpenMenu(): void {
     if (open < 0 || !menu) return;
     const list = menu.element;
@@ -287,7 +287,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     fitMenuHeight(list, top, vp.h);
     const after = `${list.style.left}|${list.style.top}|` +
       `${list.style.maxHeight}|${list.style.overflowX}|${list.style.overflowY}`;
-    if (before !== after && menu.highlighted >= 0) menu.reveal();
+    if (menu.inSubmenu) menu.refit();
+    else if (before !== after && menu.highlighted >= 0) menu.reveal();
   }
 
   /** Whether the bar or its open title has scrolled out of view. */
@@ -303,7 +304,7 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
 
   function onMenuScroll(e: Event): void {
     if (open < 0 || !menu) return;
-    if (e.target instanceof Node && menu.element.contains(e.target)) return;
+    if (e.target instanceof Node && menu.contains(e.target)) return;
     if (barGone()) { close(); return; }
     placeOpenMenu();
   }
@@ -497,31 +498,40 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     // equivalents, as Mac OS menus don't while tracking: an action
     // could hide the menu's window and leave the menu behind.
     if (isMenuOpen() || keyTarget(e)?.closest(".osm-menu")) return;
-    // Build every menu once: exact matches across all menus take
-    // priority over a layout key-position match.
-    const lists = menus.map((m, i) => ({ i, entries: m.items() }));
-    const take = (i: number, entry: MenuItem): void => {
-      flash(i);
-      if ((entry.keyDispatch ?? "action") === "browser") return;
-      e.preventDefault();
-      entry.action!();
+    // Evaluate each menu and submenu provider once, flattening enabled
+    // leaf commands. Exact matches across all menus take priority over
+    // the non-Latin key-position fallback.
+    const commands: { menu: number; entry: MenuItem }[] = [];
+    const subCache = new Map<
+      readonly MenuEntry[] | (() => readonly MenuEntry[]),
+      readonly MenuEntry[]>();
+    const collect = (entries: readonly MenuEntry[], menu: number): void => {
+      for (const entry of entries) {
+        if (entry === MENU_SEPARATOR) continue;
+        if (entry.submenu !== undefined) {
+          let subs = subCache.get(entry.submenu);
+          if (!subs) {
+            subs = typeof entry.submenu === "function"
+              ? entry.submenu() : entry.submenu;
+            subCache.set(entry.submenu, subs);
+          }
+          collect(subs, menu);
+        } else if (entry.action && entry.key) {
+          commands.push({ menu, entry });
+        }
+      }
     };
-    for (const { i, entries } of lists) {
-      for (const entry of entries) {
-        if (entry === MENU_SEPARATOR || !entry.key || !entry.action) continue;
-        if (!isExactKey(e, entry.key)) continue;
-        take(i, entry);
-        return;
-      }
-    }
-    for (const { i, entries } of lists) {
-      for (const entry of entries) {
-        if (entry === MENU_SEPARATOR || !entry.key || !entry.action) continue;
-        if (!isKeyPosition(e, entry.key)) continue;
-        take(i, entry);
-        return;
-      }
-    }
+    menus.forEach((m, i) => collect(m.items(), i));
+    const take = (c: { menu: number; entry: MenuItem }): void => {
+      flash(c.menu);
+      if ((c.entry.keyDispatch ?? "action") === "browser") return;
+      e.preventDefault();
+      c.entry.action!();
+    };
+    const exact = commands.find((c) => isExactKey(e, c.entry.key!));
+    if (exact) { take(exact); return; }
+    const positioned = commands.find((c) => isKeyPosition(e, c.entry.key!));
+    if (positioned) take(positioned);
   }, { signal: gone.signal });
 
   return {

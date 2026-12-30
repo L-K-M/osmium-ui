@@ -535,6 +535,181 @@ describe("menu bar submenus", () => {
   });
 });
 
+describe("submenu key equivalents", () => {
+  let bar: HTMLElement;
+  let done: string[];
+  let rootCalls: number[];
+  let subCalls: number;
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    bar = document.createElement("div");
+    document.body.append(bar);
+    done = [];
+    rootCalls = [0, 0];
+    subCalls = 0;
+    mountMenuBar(bar, [
+      { title: "File", items: () => {
+        rootCalls[0]!++;
+        return [
+          { title: "Move to Folder", submenu: () => {
+            subCalls++;
+            return [
+              { title: "Destination 1", key: "D",
+                action: () => done.push("dest1") },
+              { title: "Browser", key: "V", keyDispatch: "browser",
+                action: () => done.push("browser") },
+              { title: "Dim", key: "X" },
+            ];
+          } },
+          { title: "Save", key: "S", action: () => done.push("topS") },
+        ];
+      } },
+      { title: "Edit", items: () => {
+        rootCalls[1]!++;
+        return [{ title: "More", submenu: [
+          { title: "Cyr", key: "Ы", action: () => done.push("cyr") },
+        ] }];
+      } },
+    ], { commandKey: "control" });
+  });
+
+  const press = (k: string, code: string, extra: KeyboardEventInit = {}) => {
+    const e = new KeyboardEvent("keydown", {
+      key: k, code, ctrlKey: true, bubbles: true, cancelable: true, ...extra,
+    });
+    document.body.dispatchEvent(e);
+    return e;
+  };
+
+  it("runs enabled nested keys once per provider and keeps keyDispatch", () => {
+    expect(press("d", "KeyD").defaultPrevented).toBe(true);
+    expect(done).toEqual(["dest1"]);
+    expect(rootCalls).toEqual([1, 1]);
+    expect(subCalls).toBe(1);
+    press("d", "KeyD");
+    expect(rootCalls).toEqual([2, 2]);
+    expect(subCalls).toBe(2);
+    const browser = press("v", "KeyV");
+    expect(browser.defaultPrevented).toBe(false);
+    expect(done).toEqual(["dest1", "dest1"]);
+    expect(rootCalls).toEqual([3, 3]);
+    expect(subCalls).toBe(3);
+    expect(press("x", "KeyX").defaultPrevented).toBe(false);
+    expect(rootCalls).toEqual([4, 4]);
+    expect(subCalls).toBe(4);
+  });
+
+  it("prefers a nested exact match to a top-level position fallback", () => {
+    expect(press("ы", "KeyS").defaultPrevented).toBe(true);
+    expect(done).toEqual(["cyr"]);
+    expect(rootCalls).toEqual([1, 1]);
+    expect(subCalls).toBe(1);
+  });
+});
+
+describe("submenu refit on resize", () => {
+  let bar: HTMLElement;
+  let vw = 545;
+  let vh = 400;
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    Object.defineProperty(window, "innerWidth", { value: 545, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 400, configurable: true });
+    bar = document.createElement("div");
+    document.body.append(bar);
+    mountMenuBar(bar, [{ title: "File", items: () => [
+      { title: "Move to Folder", submenu: () =>
+        Array.from({ length: 18 }, (_, i) => ({
+          title: `Destination ${i + 1}`, action: () => {},
+        })) },
+    ] }]);
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement) {
+      if (this.classList.contains("osm-submenu")) return 144;
+      if (this.classList.contains("osm-menu")) return 122;
+      return 0;
+    });
+    vi.spyOn(proto, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement) {
+      if (this.classList.contains("osm-submenu")) return 290;
+      if (this.classList.contains("osm-menu")) return 34;
+      return 0;
+    });
+    vi.spyOn(proto, "clientHeight", "get").mockImplementation(function (
+      this: HTMLElement) {
+      if (!this.classList.contains("osm-menu")) return 0;
+      const natural = this.classList.contains("osm-submenu") ? 290 : 34;
+      return (parseFloat(this.style.maxHeight) || natural) - 2;
+    });
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(function (
+      this: HTMLElement) {
+      if (!this.classList.contains("osm-menu")) return 0;
+      return this.classList.contains("osm-submenu") ? 288 : 32;
+    });
+    vi.spyOn(proto, "clientTop", "get").mockImplementation(function (
+      this: HTMLElement) {
+      return this.classList.contains("osm-menu") ? 1 : 0;
+    });
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement) {
+      if (this === bar) return new DOMRect(0, 0, vw, 20);
+      if (this.classList.contains("osm-menubar-title"))
+        return new DOMRect(5, 0, 40, 19);
+      if (this.classList.contains("osm-menu")) {
+        const sub = this.classList.contains("osm-submenu");
+        const h = parseFloat(this.style.maxHeight) || (sub ? 290 : 34);
+        return new DOMRect(parseFloat(this.style.left) || 0,
+                           parseFloat(this.style.top) || 0,
+                           sub ? 144 : 122, h);
+      }
+      if (this.parentElement?.classList.contains("osm-menu")) {
+        const menu = this.parentElement;
+        const row = Array.from(menu.children).indexOf(this);
+        const sub = menu.classList.contains("osm-submenu");
+        return new DOMRect(
+          (parseFloat(menu.style.left) || 0) + 1,
+          (parseFloat(menu.style.top) || 0) + 1 + row * 16 - menu.scrollTop,
+          (sub ? 144 : 122) - 2, 16);
+      }
+      return new DOMRect(0, 0, 0, 0);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(window, "innerWidth", { value: 545, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 400, configurable: true });
+  });
+
+  it("refits the submenu into a shrunk viewport and keeps its row visible", () => {
+    key(bar.querySelector(".osm-menubar-title")!, "Enter");
+    key(document, "ArrowRight");
+    key(document, "ArrowUp");
+    const sub = document.querySelector<HTMLElement>(".osm-submenu")!;
+    expect(sub).not.toBeNull();
+    expect(parseFloat(sub.style.left)).toBe(127);
+    expect(sub.querySelector(".osm-highlight")!.textContent)
+      .toBe("Destination 18");
+
+    vw = 224; vh = 150;
+    Object.defineProperty(window, "innerWidth", { value: 224, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 150, configurable: true });
+    window.dispatchEvent(new Event("resize"));
+    expect(parseFloat(sub.style.left)).toBe(0);
+    expect(parseFloat(sub.style.left) + 144).toBeLessThanOrEqual(224);
+    expect(parseFloat(sub.style.top)).toBe(0);
+    expect(sub.style.maxHeight).toBe("148px");
+    const box = sub.getBoundingClientRect();
+    const row = sub.querySelector(".osm-highlight")!.getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(box.top + sub.clientTop);
+    expect(row.bottom).toBeLessThanOrEqual(box.top + sub.clientTop + sub.clientHeight);
+    key(document, "Escape");
+  });
+});
+
 describe("commandModifier", () => {
   it("is Command on Apple platforms and Control elsewhere", () => {
     expect(commandModifier("MacIntel")).toBe("meta");
