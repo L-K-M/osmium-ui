@@ -211,7 +211,8 @@ export function alertLayout(m: AlertMetrics): AlertLayout {
 
   const messageBottom = MESSAGE_TOP + MESSAGE_LINE * m.messageLines;
   const explanation = m.explanationLines > 0
-    ? { y: messageBottom + EXPLANATION_GAP } : null;
+    ? { y: m.messageLines > 0 ? messageBottom + EXPLANATION_GAP : MESSAGE_TOP }
+    : null;
   const textBottom = explanation
     ? explanation.y + EXPLANATION_LINE * m.explanationLines : messageBottom;
   const buttonY = Math.max(MIN_BUTTON_TOP, textBottom + TEXT_TO_BUTTONS);
@@ -355,17 +356,29 @@ export function showAlert(opts: AlertOptions): OsmiumAlert {
   const bar = modality === "movable" ? titleBar(opts.title ?? "") : null;
   const port = part("div", "osm-alert-port");
   const icon = alertIcon(opts);
+  const messageText = typeof opts.message === "string" ? opts.message : "";
+  const explanationText = typeof opts.explanation === "string" ? opts.explanation : "";
+  const hasMessage = messageText.length > 0;
   const message = part("div", "osm-alert-message");
   message.id = `${id}-message`;
-  message.textContent = opts.message;
-  box.setAttribute("aria-labelledby", message.id);
+  message.textContent = messageText;
   let explanation: HTMLElement | null = null;
-  if (opts.explanation) {
+  if (explanationText) {
     explanation = part("div", "osm-alert-explanation");
     explanation.id = `${id}-explanation`;
-    explanation.textContent = opts.explanation;
-    box.setAttribute("aria-describedby", explanation.id);
+    explanation.textContent = explanationText;
   }
+  // Name the alert by its message, else by its explanation, else by its
+  // title or kind; an empty message is no message at all.
+  if (hasMessage) box.setAttribute("aria-labelledby", message.id);
+  else if (explanation) box.setAttribute("aria-labelledby", explanation.id);
+  else {
+    const title = modality === "movable" ? opts.title?.trim() : "";
+    box.setAttribute("aria-label", title || (opts.kind === "plain"
+      ? "Alert" : `${ICON_LABEL[opts.kind]} alert`));
+  }
+  if (hasMessage && explanation)
+    box.setAttribute("aria-describedby", explanation.id);
   const buttons = new Map<AlertButton, HTMLButtonElement>();
   for (const which of present) {
     const b = part("button", "osm-button") as HTMLButtonElement;
@@ -438,7 +451,7 @@ export function showAlert(opts: AlertOptions): OsmiumAlert {
       return { which, width };
     });
     const metrics: AlertMetrics = {
-      messageLines: 1,
+      messageLines: hasMessage ? 1 : 0,
       explanationLines: explanation ? 1 : 0,
       buttons: widths,
       modality,
@@ -453,7 +466,7 @@ export function showAlert(opts: AlertOptions): OsmiumAlert {
     }
     const l = alertLayout({
       ...metrics,
-      messageLines: lines(message, MESSAGE_LINE),
+      messageLines: hasMessage ? lines(message, MESSAGE_LINE) : 0,
       explanationLines: explanation ? lines(explanation, EXPLANATION_LINE) : 0,
     });
     size = { w: l.width, h: l.height };
