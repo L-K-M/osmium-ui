@@ -210,6 +210,38 @@ export function setButtonTitle(b: HTMLElement, text: string): void {
  * says whether the buttons' window is the one the keys are for. While
  * an alert is up (showAlert) the keys are the alert's, and these do
  * nothing. Returns a function that removes the key handling. */
+/** The Dialog Manager key handling shared by bindDialogKeys and modal
+ * dialogs: Return/Enter press `ok`, Escape and Command-period `cancel`,
+ * with one-line edit text fields passing them on unless their own
+ * handler prevented them. Does not check isModal(). */
+export function handleDialogKey(e: KeyboardEvent,
+                                ok: HTMLButtonElement | null,
+                                cancel: HTMLButtonElement | null,
+                                actions: { ok?: () => void;
+                                           cancel?: () => void;
+                                           active?: () => boolean }): void {
+  if (e.defaultPrevented || e.repeat) return;
+  // Safari reports the composition's last keydown as keyCode 229
+  // with isComposing false.
+  if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
+  const t = e.target as HTMLElement | null;
+  const field = t?.closest(
+    "input:not([type=checkbox]):not([type=range]), textarea, " +
+    "[contenteditable]");
+  if (field && !field.matches("input.osm-edit")) return;
+  if (t?.closest("button, .osm-menu")) return;
+  const isOk = e.key === "Enter";
+  const isCancel = e.key === "Escape" || (e.metaKey && e.key === ".");
+  const b = isOk ? ok : isCancel ? cancel : null;
+  const act = isOk ? actions.ok : actions.cancel;
+  // Hidden buttons (display: none anywhere up the tree) have no boxes.
+  if (!b || !act || b.disabled || !b.isConnected ||
+      b.getClientRects().length === 0) return;
+  if (actions.active && !actions.active()) return;
+  e.preventDefault();
+  flashButton(b, act);
+}
+
 export function bindDialogKeys(ok: HTMLButtonElement | null,
                                cancel: HTMLButtonElement | null,
                                actions: { ok?: () => void;
@@ -217,26 +249,8 @@ export function bindDialogKeys(ok: HTMLButtonElement | null,
                                           active?: () => boolean }
                                ): () => void {
   const onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.repeat || isModal()) return;
-    // Safari reports the composition's last keydown as keyCode 229
-    // with isComposing false.
-    if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
-    const t = e.target as HTMLElement | null;
-    const field = t?.closest(
-      "input:not([type=checkbox]):not([type=range]), textarea, " +
-      "[contenteditable]");
-    if (field && !field.matches("input.osm-edit")) return;
-    if (t?.closest("button, .osm-menu")) return;
-    const isOk = e.key === "Enter";
-    const isCancel = e.key === "Escape" || (e.metaKey && e.key === ".");
-    const b = isOk ? ok : isCancel ? cancel : null;
-    const act = isOk ? actions.ok : actions.cancel;
-    // Hidden buttons (display: none anywhere up the tree) have no boxes.
-    if (!b || !act || b.disabled || !b.isConnected ||
-        b.getClientRects().length === 0) return;
-    if (actions.active && !actions.active()) return;
-    e.preventDefault();
-    flashButton(b, act);
+    if (isModal()) return;
+    handleDialogKey(e, ok, cancel, actions);
   };
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);

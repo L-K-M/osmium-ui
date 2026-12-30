@@ -59,6 +59,8 @@ information window (class `osm-info`, whose text dims when inactive).
   modal frame, the stop and caution icons and the layout are measured
   from Mac OS 8.0's Finder; the movable title bar and the note icon
   come from the Mac OS 8 HIG's figures.
+- Movable modal dialogs with content of your own, sharing the alerts'
+  modal page blocking, stacking, focus return and parent handling.
 
 **Colors.** The Appearance control panel's accent and highlight
 colors, from Apple's own tables for Mac OS 8.0 and 8.5, or any color
@@ -243,6 +245,7 @@ window.
 | Chasing arrows | `<span class="osm-arrows" role="img" aria-label="Working">` (16 x 16); inside a placard it sits where the Finder puts it | `mountChasingArrows(el)`, then `start()` and `stop()`; see [Chasing arrows](#chasing-arrows) |
 | Help balloon | none: attach it to any element | `attachBalloon(el, { content })`, and `balloonMenuItem()` in a Help menu; see [Balloon Help](#balloon-help) |
 | Alert | built for you | `showAlert({ kind, message, explanation, buttons })`, see [Alerts](#alerts) |
+| Movable modal dialog | built for you | `showModalDialog({ title, width, height, parent?, position?, onBeep? })`, fill `.content`, `bindKeys(ok, cancel, actions)`, `close()`, see [Movable modal dialogs](#movable-modal-dialogs) |
 
 Disable a checkbox, slider or edit text with `setEnabled(input, false)`
 so the whole control dims. The fonts are available as `osm-system` (Charcoal
@@ -774,16 +777,72 @@ buttons. While it is up the rest of the page is `inert`, menu bar
 titles dim, `bindDialogKeys` handlers stand down, and a window with
 `"page"` activation draws inactive.
 
-`isModal()` says whether an alert is up. `onModalChange(listener)`
-calls `listener(true)` when the first alert opens and `listener(false)`
-when the last one closes, not for alerts opening over or closing under
-another; the function it returns unsubscribes. By then a `parent` is
-drawn as the alert left it: [Native windows](#native-windows-on-macos)
-shows a `"manual"` window following both its shell and the alerts.
+`isModal()` says whether an alert or movable modal dialog is up.
+`onModalChange(listener)` calls `listener(true)` when the first alert
+or dialog opens and `listener(false)` when the last one closes, not for
+modals opening over or closing under another; the function it returns
+unsubscribes. By then a `parent` is drawn as the modal left it:
+[Native windows](#native-windows-on-macos) shows a `"manual"` window
+following both its shell and the alerts.
 
 Some of the alert is derived rather than measured (the explanation's
 spacing, the third button's place, how buttons and the alert grow);
 the CHANGELOG lists which parts.
+
+### Movable modal dialogs
+
+`showModalDialog` puts up a movable modal dialog with a title bar to
+drag it by and content of your own, holding the rest of the page until
+`close()`:
+
+```ts
+import { pushButton, showModalDialog } from "osmium-ui";
+
+const dlg = showModalDialog({
+  title: "Save As", width: 321, height: 161,
+  parent: win, // drawn inactive while the dialog is up
+  onBeep: () => beep(), // presses outside the dialog
+});
+const label = document.createElement("label");
+label.htmlFor = "name";
+label.textContent = "Save this document as:";
+const field = document.createElement("input");
+field.id = "name";
+field.className = "osm-edit";
+const cancel = document.createElement("button");
+cancel.className = "osm-button";
+cancel.textContent = "Cancel";
+const ok = document.createElement("button");
+ok.className = "osm-button osm-default";
+ok.textContent = "Save";
+dlg.content.append(label, field, cancel, ok);
+pushButton(ok, save);
+pushButton(cancel, () => dlg.close());
+dlg.bindKeys(ok, cancel, { ok: save, cancel: () => dlg.close() });
+field.focus();
+field.select();
+```
+
+The dialog joins the alerts' modal stack: the rest of the page is
+`inert`, menu bar titles dim and its key equivalents stand down, open
+menus close, a window with `"page"` activation and the `parent` draw
+inactive, `bindDialogKeys` handlers stand down, and an alert opens over
+the dialog. Tab and Shift-Tab stay among the dialog's focusable
+controls; `bindKeys` gives Return/Enter and Escape/Command-period the
+Dialog Manager's rules (including one-line `input.osm-edit` fields and
+input methods), and returns a function that removes the binding.
+Presses on the layer outside call `onBeep` and swallow the click;
+wheels over non-scrolling parts do not scroll the page behind.
+`position: "parent"` centers on `parent`, else `"screen"` is used.
+Dragging the title bar keeps the box below the menu bar and in the
+viewport. `close()` takes the dialog down, restores the page, parent
+and focus, calls `onClose` once, and does nothing afterwards.
+
+The dialog draws the document window's measured frame and title bar
+without boxes, as the demo's dialogs did before; Mac OS 8's movable
+modal dialog frame (kWindowMovableModalDialogProc) was not captured from
+a running system. The modal behaviour, placement and drag are derived
+from the alerts' rules, not a new measurement.
 
 ### Accent and highlight colors
 

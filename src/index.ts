@@ -68,3 +68,8 @@ export type {
   AlertButton, AlertButtons, AlertKind, AlertModality, AlertOptions,
   AlertPosition, AlertResult, OsmiumAlert,
 } from "./alert.js";
+export { showModalDialog } from "./modaldialog.js";
+export type {
+  ModalDialogKeys, ModalDialogOptions, ModalDialogPosition,
+  OsmiumModalDialog,
+} from "./modaldialog.js";
