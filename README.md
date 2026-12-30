@@ -646,6 +646,34 @@ spacing does not fit; the bar never widens the page. An open menu
 follows its title when the bar relayouts. The exact spacing is kept
 whenever it fits. This narrow-page rule is Osmium's, not Mac OS 8's.
 
+### Window menu
+
+`windowMenu` builds a `Menu` for `mountMenuBar` listing an application's
+open windows. Its items are built each time the menu opens, so opening,
+closing and switching windows needs no rebuild. The active window
+(`OsmiumWindow.active`, kept current by `setActive` and by `"page"`
+activation) gets a check mark, and choosing an item calls its `activate`.
+`windowMenuItems` returns just the items, for a Window menu with your own
+commands (Close, Zoom, a separator) above them:
+
+```ts
+import { mountMenuBar, windowMenu } from "osmium-ui";
+
+mountMenuBar(bar, [
+  // ... File, Edit ...
+  windowMenu(() => wins.map((w) => ({
+    title: w.title,
+    active: w.win.active === true,
+    activate: () => bringToFront(w),
+  }))),
+]);
+```
+
+The menu and its items are drawn by the menu bar's measured code, so
+this adds no pixels; the order of a Window menu (the open windows below
+an application's own commands, checked on the active one) follows Mac
+OS 8 applications' Window menus and was not measured here.
+
 ### Contextual menus
 
 `showContextMenu` shows a Mac OS 8 contextual menu at a point in client
