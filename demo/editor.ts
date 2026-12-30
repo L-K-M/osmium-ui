@@ -20,10 +20,9 @@
 // Apple's). On the desktop, closing a document with changes (Close, or
 // the close box) asks Save, Don't Save or Cancel. In a one-window page
 // (the native demo app) there is no menu bar: the window holds a new
-// document, with the text view's own keys, and its close box (or
-// Escape while the text doesn't have the keyboard) closes it without
-// asking, changes and all: hostWindow gives the page no say in closing
-// its window.
+// document, with the text view's own keys, and its close box, Escape
+// and the native Close command ask about unsaved changes through
+// hostWindow's beforeClose hook, like the desktop's.
 import {
   MENU_SEPARATOR, attachBalloon, balloonMenuItem, mountList, mountTextView,
   pushButton, showAlert,
@@ -415,6 +414,7 @@ export function buildEditor(content: HTMLElement,
     // screen, inside its margins).
     standardSize: (): Size => ({ w: window.innerWidth, h: window.innerHeight }),
     requestClose: () => void close(),
+    confirmClose: mayClose,
     app: {
       name: "Foolscap",
       about: () => void alert({

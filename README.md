@@ -157,9 +157,9 @@ native windows:
 make -C demo/macos run
 ```
 
-The native demo's editor window has no menu bar and closes without
-asking about unsaved changes: `hostWindow` gives a page no say in
-closing its window.
+The native demo's editor window has no menu bar; its close box, Escape
+and the native Close command ask about unsaved changes through
+`hostWindow`'s `beforeClose` hook.
 
 ## Install
 
@@ -1339,6 +1339,17 @@ If your app already relays page messages, pass
 `messageHandlerName: nil` and call `host.handle(body, from: webView)`.
 Give `hostWindow` your own `post` function to match; the page then
 counts as native.
+
+A page that must ask before closing (about unsaved changes, say) passes
+`beforeClose` to `hostWindow`. It runs for the close box, Escape,
+`hosted.close()` and the native shell's Close command (Command-W, the
+Window menu), may return a boolean or a Promise of one for an alert, and
+anything but `true` keeps the window open. `hostWindow` installs
+`window.__osmiumRequestClose` for the Swift host to call with
+`callAsyncJavaScript`; a page that does not use `hostWindow` can define
+that function itself, returning a boolean or a Promise of it. Pages
+without it close as before, and the `winClose` op still closes at once
+because the page has already asked.
 
 Escape closes a hosted window unless the page handles the key itself,
 the focus is in a text field, or an alert is up. Pass `escape: "ignore"` for a window

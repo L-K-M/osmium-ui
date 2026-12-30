@@ -11,6 +11,11 @@
 //   winResize {dw,dh}   keyboard resize from the focused grow box
 //   dragWindow          move the window with the mouse
 //
+// A page with a beforeClose hook also installs window.__osmiumRequestClose,
+// which the Swift host calls (through callAsyncJavaScript) when the
+// shell's own Close command asks whether the window may close; a page
+// without it closes as before.
+//
 // By default the ops go to the "osmium" script message handler; an app
 // with its own page-to-shell channel passes `post`. In a browser tab
 // the same page fills the tab and does what a tab can: close a
@@ -47,6 +52,14 @@ export interface HostOptions {
   native?: boolean;
   /** What Escape does. Defaults to "close". */
   escape?: EscapeKey;
+  /** Asked before the window closes from its close box, Escape,
+   * hosted.close() or the native shell's Close command. Return true
+   * (or a Promise of true) to let it close; any other result, or a
+   * throw, keeps it open so the page can ask about unsaved changes.
+   * While an answer is pending, further close requests are ignored.
+   * hostWindow also installs window.__osmiumRequestClose, which resolves
+   * the answer without closing, for the native host to call. */
+  beforeClose?: () => boolean | Promise<boolean>;
   /** What draws the window active. Defaults to "page": the page's
    * focus, and inactive while an alert is up. With "manual" only
    * `window.setActive` and alerts with this window as `parent` do: the
@@ -102,9 +115,44 @@ export function hostWindow(el: HTMLElement,
   let shaded = false;
   let destroyed = false;
 
-  const close = () => {
+  const beforeClose = opts.beforeClose;
+  let closeRequest = false;
+  const finishClose = () => {
+    if (destroyed) return;
     post({ op: "winClose" });
     if (!native) window.close(); // no-op unless script-opened
+  };
+  const reportCloseError = (err: unknown) => {
+    console.error("Osmium beforeClose failed; keeping the window open", err);
+  };
+  /** beforeClose's answer, true when there is no hook. Never throws. */
+  const askClose = (): boolean | Promise<boolean> => {
+    if (!beforeClose) return true;
+    try {
+      const answer = beforeClose();
+      if (answer === true || answer === false) return answer;
+      return Promise.resolve(answer).then(
+        (ok) => ok === true,
+        (err: unknown) => { reportCloseError(err); return false; });
+    } catch (err) {
+      reportCloseError(err);
+      return false;
+    }
+  };
+  const close = () => {
+    if (destroyed || closeRequest) return;
+    if (!beforeClose) { finishClose(); return; }
+    closeRequest = true;
+    const answer = askClose();
+    if (typeof answer === "boolean") {
+      closeRequest = false;
+      if (answer) finishClose();
+      return;
+    }
+    void answer.then((ok) => {
+      closeRequest = false;
+      if (ok) finishClose();
+    });
   };
 
   let tabSize: Size | null = null;
@@ -201,6 +249,18 @@ export function hostWindow(el: HTMLElement,
   const closeOnEscape = (opts.escape ?? "close") === "close";
   if (closeOnEscape) window.addEventListener("keydown", onEscape);
 
+  // The native shell calls this hook when its own Close command
+  // (Command-W, the Window menu) asks whether the window may close;
+  // pages without it answer true, so old pages close as before.
+  const bridge = () => {
+    if (destroyed) return true;
+    return askClose();
+  };
+  if (beforeClose) {
+    (window as unknown as Record<string, unknown>)["__osmiumRequestClose"] =
+      bridge;
+  }
+
   // A reload resets the page's fold state: put the native window back
   // in step (a no-op when it isn't shaded; ignored in a tab).
   post({ op: "winShade", on: false });
@@ -223,6 +283,10 @@ export function hostWindow(el: HTMLElement,
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      closeRequest = false;
+      const w = window as unknown as Record<string, unknown>;
+      if (beforeClose && w["__osmiumRequestClose"] === bridge)
+        delete w["__osmiumRequestClose"];
       endGrow?.();
       if (closeOnEscape) window.removeEventListener("keydown", onEscape);
       window.removeEventListener("resize", onResize);

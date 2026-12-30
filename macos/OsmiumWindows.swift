@@ -29,9 +29,14 @@ import WebKit
 public final class OsmiumWindow: NSWindow {
     /// The zoom box's frame toggle; nil for a fixed-size window.
     public var zoomAction: (@MainActor () -> Void)?
+    /// The shell's Close command (Command-W, the Window menu). When
+    /// set it runs instead of closing immediately; OsmiumWindowHost
+    /// uses it to ask the page whether the window may close.
+    public var closeRequest: (@MainActor () -> Void)?
     public override var canBecomeKey: Bool { true }
     public override var canBecomeMain: Bool { true }
     public override func performClose(_ sender: Any?) {
+        if let request = closeRequest { request(); return }
         if delegate?.windowShouldClose?(self) == false { return }
         close()
     }
@@ -157,6 +162,8 @@ public final class OsmiumHostedWindow {
     /// The frame to go back to from the standard size (Mac OS 8 user
     /// state); set when the zoom box zooms out.
     var userFrame: NSRect?
+    /// A close question to the page is waiting for its answer.
+    var closePending = false
 
     init(_ spec: OsmiumWindowSpec) { self.spec = spec }
 }
@@ -327,6 +334,10 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         w.isReleasedWhenClosed = false // reopen reuses the window
         w.initialFirstResponder = v
         w.delegate = self
+        w.closeRequest = { [weak self, weak w, weak hw] in
+            guard let self, let w, let hw else { return }
+            self.askToClose(hw, window: w)
+        }
         frames.restore(w, key: spec.frameKey)
         if spec.minSize == nil {
             // Fixed size: a saved frame only places it.
@@ -357,7 +368,6 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         else { return false }
         switch op {
         case "winClose": w.close()
-        case "winShade": shade(hw, msg["on"] as? Bool == true)
         case "winZoom": zoom(hw)
         case "winGrow": grow(hw)
         case "winResize":
@@ -388,6 +398,38 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         // Dragging leaves first responder off the web view (the page's
         // keys would go dead) — hand it back.
         w.makeFirstResponder(firstResponder)
+    }
+
+    /// Ask the page whether the window may close: pages made with
+    /// hostWindow and a beforeClose hook install window.__osmiumRequestClose;
+    /// one without it, or a script that cannot run, closes as before.
+    /// The page's hook resolves a boolean (a Promise when it shows an
+    /// alert), so Command-W waits for the reader's answer. A page-
+    /// initiated winClose op closes immediately: the page already asked.
+    private func askToClose(_ hw: OsmiumHostedWindow, window w: NSWindow) {
+        guard let v = hw.webView else { w.close(); return }
+        if hw.closePending { return }
+        hw.closePending = true
+        v.callAsyncJavaScript(
+            "return await (window.__osmiumRequestClose ? window.__osmiumRequestClose() : true)",
+            arguments: [:], in: nil, in: .page
+        ) { [weak w, weak hw] result in
+            MainActor.assumeIsolated {
+                guard let hw else { return }
+                hw.closePending = false
+                guard let w else { return }
+                let allowed: Bool
+                switch result {
+                case .success(let value):
+                    if let n = value as? NSNumber { allowed = n.boolValue }
+                    else if let b = value as? Bool { allowed = b }
+                    else { allowed = true }
+                case .failure:
+                    allowed = true
+                }
+                if allowed { w.close() }
+            }
+        }
     }
 
     // MARK: windowshade, zoom, grow
