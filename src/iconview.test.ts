@@ -111,9 +111,10 @@ describe("mountIconView structure", () => {
     expect(el.querySelector(".osm-iv-name")!.textContent).toBe("Item 2");
     expect(el.querySelector(".osm-iv-detail")!.textContent).toBe("10.0.0.2");
     expect(el.querySelectorAll(".osm-iv-line")).toHaveLength(1);
-    const classes = Array.from(el.querySelector(".osm-iv-icon")!.classList)
-      .filter((c) => /^osm-iv-i\d/.test(c));
-    expect(classes).toHaveLength(1);
+    const icon = el.querySelector(".osm-iv-icon") as HTMLElement;
+    expect(icon.style.backgroundImage).toContain("icon-0.png");
+    expect(document.head.querySelector("style[data-osmium-icon-view]"))
+      .toBeNull();
     expect(view.rows).toHaveLength(10);
   });
 
@@ -170,20 +171,73 @@ describe("keyed updates", () => {
     expect(tiles()).toHaveLength(3);
   });
 
+  it("keeps focus on a tile moved by a reorder and does not notify again", () => {
+    const start = items(3);
+    const { view, log, tiles } = mount({}, start);
+    view.select("id-1", "silent");
+    view.focus();
+    expect(document.activeElement).toBe(tiles()[1]);
+    view.setRows([start[1]!, start[0]!, start[2]!]);
+    expect(view.selected).toBe("id-1");
+    expect(log.selected).toEqual([]);
+    expect(document.activeElement).toBe(tiles()[0]);
+    expect(tiles()[0]!.classList.contains("osm-selected")).toBe(true);
+    key(document.activeElement!, "Enter");
+    expect(log.opened).toEqual(["id-1"]);
+  });
+
+  it("keeps the keyboard in the grid when the focused tile is filtered out", () => {
+    const all = items(3);
+    const { view, log, grid, tiles } = mount({}, all);
+    view.select("id-1", "silent");
+    view.focus();
+    expect(document.activeElement).toBe(tiles()[1]);
+    view.setRows([all[0]!, all[2]!]);
+    expect(view.selected).toBe("id-1");
+    expect(log.selected).toEqual([]);
+    expect(document.activeElement).toBe(grid);
+    key(grid, "ArrowRight");
+    expect(view.selected).toBe("id-0");
+    expect(log.selected).toEqual(["id-0"]);
+    expect(document.activeElement).toBe(tiles()[0]);
+    view.setRows([]);
+    expect(view.selected).toBe("id-0");
+    expect(document.activeElement).toBe(grid);
+    expect(grid.tabIndex).toBe(0);
+  });
+
+  it("leaves focus outside the grid alone while rows change", () => {
+    const all = items(3);
+    const { view, log } = mount({}, all);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    view.select("id-1", "silent");
+    view.setRows([all[2]!, all[0]!]);
+    expect(document.activeElement).toBe(outside);
+    expect(view.selected).toBe("id-1");
+    expect(log.selected).toEqual([]);
+  });
+
   it("refresh re-reads name, class, icon and label", () => {
     let state = "before";
     const { view, tiles } = mount({
       name: () => state,
       rowLabel: () => `label ${state}`,
       rowClass: () => [state],
+      icon: () => ({ image: `url(${state}.png)` }),
     }, items(1));
     expect(tiles()[0]!.querySelector(".osm-iv-name")!.textContent).toBe("before");
+    expect((tiles()[0]!.querySelector(".osm-iv-icon") as HTMLElement)
+      .style.backgroundImage).toContain("before.png");
     state = "after";
     view.refresh();
     expect(tiles()[0]!.querySelector(".osm-iv-name")!.textContent).toBe("after");
     expect(tiles()[0]!.getAttribute("aria-label")).toBe("label after");
     expect(tiles()[0]!.classList.contains("after")).toBe(true);
     expect(tiles()[0]!.classList.contains("before")).toBe(false);
+    expect((tiles()[0]!.querySelector(".osm-iv-icon") as HTMLElement)
+      .style.backgroundImage).toContain("after.png");
   });
 });
 
@@ -375,7 +429,7 @@ describe("reveal, placeholders and destroy", () => {
     view.setRows(first);
     expect(host.querySelectorAll(".osm-iv-tile")).toHaveLength(2);
     expect(document.head.querySelector("style[data-osmium-icon-view]"))
-      .not.toBeNull();
+      .toBeNull();
     view.destroy();
     expect(host.children).toHaveLength(0);
     expect(host.className).toBe("keep");
