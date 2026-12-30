@@ -4,8 +4,13 @@ import { MENU_SEPARATOR, mountPopup } from "./controls.js";
 import { commandModifier, fitMenuBar, mountMenuBar } from "./menubar.js";
 import type { OsmiumMenuBar } from "./menubar.js";
 
-const key = (el: EventTarget, k: string) =>
-  el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+const key = (el: EventTarget, k: string, init: KeyboardEventInit = {}) => {
+  const e = new KeyboardEvent("keydown", {
+    key: k, bubbles: true, cancelable: true, ...init,
+  });
+  el.dispatchEvent(e);
+  return e;
+};
 
 /** Choosing blinks the item, then closes the menu (100 ms). */
 const blink = () => new Promise((r) => setTimeout(r, 150));
@@ -29,16 +34,21 @@ describe("mountMenuBar", () => {
       { title: "Edit", items: () => [
         { title: "Undo", action: () => done.push("undo") },
       ] },
+      { title: "View", items: () => [
+        { title: "Show Toolbar", action: () => done.push("toolbar") },
+      ] },
     ]);
   });
 
-  const titles = () => Array.from(bar.querySelectorAll(".osm-menubar-title"));
+  const titles = () =>
+    Array.from(bar.querySelectorAll<HTMLElement>(".osm-menubar-title"));
   const menu = () => document.querySelector(".osm-menu");
   const lit = () => menu()?.querySelector(".osm-highlight")?.textContent;
 
   it("draws titles, items, dimmed items and separators", () => {
     expect(bar.getAttribute("role")).toBe("menubar");
-    expect(titles().map((t) => t.textContent)).toEqual(["File", "Edit"]);
+    expect(titles().map((t) => t.textContent))
+      .toEqual(["File", "Edit", "View"]);
     key(titles()[0]!, "Enter");
     const lis = Array.from(menu()!.children);
     expect(lis.map((li) => li.getAttribute("role")))
@@ -75,6 +85,51 @@ describe("mountMenuBar", () => {
     document.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(false);
     expect(menu()).toBeNull();
+  });
+
+  it("moves between closed titles with the arrow keys, Home and End", () => {
+    const [file, edit, view] = titles();
+    file!.focus();
+    expect(titles().map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+    const tabs = () => titles().map((t) => t.tabIndex);
+    expect(key(file!, "ArrowRight").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(edit);
+    expect(tabs()).toEqual([-1, 0, -1]);
+    key(edit!, "ArrowRight");
+    expect(document.activeElement).toBe(view);
+    expect(tabs()).toEqual([-1, -1, 0]);
+    key(view!, "ArrowRight");
+    expect(document.activeElement).toBe(file);
+    key(file!, "ArrowLeft");
+    expect(document.activeElement).toBe(view);
+    expect(tabs()).toEqual([-1, -1, 0]);
+    key(view!, "ArrowLeft");
+    expect(document.activeElement).toBe(edit);
+    expect(key(edit!, "Home").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(file);
+    expect(key(file!, "End").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(view);
+    expect(tabs()).toEqual([-1, -1, 0]);
+
+    // Plain arrows are ours; modifier arrows are left to the browser.
+    for (const mod of ["metaKey", "ctrlKey", "altKey"] as const) {
+      const e = key(file!, "ArrowRight", { [mod]: true });
+      expect(e.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(view);
+    }
+
+    // Enter opens the focused title, and Escape gives focus back to it.
+    key(edit!, "Home");
+    key(edit!, "ArrowRight");
+    expect(document.activeElement).toBe(view);
+    key(view!, "Enter");
+    expect(menu()!.getAttribute("aria-label")).toBe("View");
+    expect(lit()).toBe("Show Toolbar");
+    expect(document.activeElement).toBe(menu());
+    key(document, "Escape");
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(view);
+    expect(tabs()).toEqual([-1, -1, 0]);
   });
 
   it("switches menus with the side arrows and closes on Escape", () => {
@@ -868,46 +923,6 @@ describe("destroy", () => {
     }));
     expect(done).toEqual([]);
     expect(() => mb.destroy()).not.toThrow();
-  });
-});
-
-describe("menu bar title keyboard focus", () => {
-  it("moves between titles with arrows, Home and End", () => {
-    document.body.textContent = "";
-    const bar = document.createElement("div");
-    document.body.append(bar);
-    mountMenuBar(bar, ["File", "Edit", "View"].map((title) => ({
-      title, items: () => [{ title: "Item", action: () => {} }],
-    })));
-    const titles = Array.from(
-      bar.querySelectorAll<HTMLElement>(".osm-menubar-title"));
-    const press = (el: EventTarget, k: string) => {
-      const e = new KeyboardEvent("keydown", {
-        key: k, bubbles: true, cancelable: true,
-      });
-      el.dispatchEvent(e);
-      return e;
-    };
-    titles[0]!.focus();
-    expect(titles.map((t) => t.tabIndex)).toEqual([0, -1, -1]);
-    expect(press(titles[0]!, "ArrowRight").defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(titles[1]);
-    expect(titles.map((t) => t.tabIndex)).toEqual([-1, 0, -1]);
-    press(titles[1]!, "ArrowRight");
-    expect(document.activeElement).toBe(titles[2]);
-    press(titles[2]!, "ArrowRight");
-    expect(document.activeElement).toBe(titles[0]); // wraps
-    press(titles[0]!, "ArrowLeft");
-    expect(document.activeElement).toBe(titles[2]);
-    press(titles[2]!, "Home");
-    expect(document.activeElement).toBe(titles[0]);
-    press(titles[0]!, "End");
-    expect(document.activeElement).toBe(titles[2]);
-    expect(titles.map((t) => t.tabIndex)).toEqual([-1, -1, 0]);
-    press(titles[2]!, "Enter");
-    expect(document.querySelector(".osm-menu")!.getAttribute("aria-label"))
-      .toBe("View");
-    press(document, "Escape");
   });
 });
 

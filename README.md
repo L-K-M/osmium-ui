@@ -77,7 +77,9 @@ and ten punctuation marks (curly quotes, bullet, ellipsis, dashes, © and
 - Press tracking: releasing outside a control cancels.
 - Return and Escape flash the default and cancel buttons.
 - Pop-up and pull-down menus open on a click or a press-drag-release,
-  with keyboard navigation.
+  with keyboard navigation. Menu bar titles move with the arrow keys
+  while closed (Home and End go to the ends), and open with Return,
+  Space or Down.
 - Lists support arrow keys, Home/End, Page Up/Down and typing a name.
 - Scroll bars have auto-repeating arrows and a draggable thumb.
 - Focus rings appear only while you use the keyboard, except on edit

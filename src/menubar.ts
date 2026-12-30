@@ -4,8 +4,10 @@
 // "sticky" as in Mac OS 8: a click on a title leaves its menu open, a
 // press-drag-release chooses, and while a menu is open, moving over
 // another title switches to it. From the keyboard, Return, Space or
-// Down Arrow on a title opens its menu; the arrow keys move through
-// items and menus, Return chooses and Escape closes. A keyboard
+// Down Arrow on a title opens its menu; while closed, the arrow keys
+// move between the titles (Home and End go to the ends), and while a
+// menu is open the arrow keys move through items and menus, Return
+// chooses and Escape closes. A keyboard
 // equivalent (Command, or Control where there is no Command key, plus
 // the item's key) chooses its item without opening the menu, the menu's
 // title flashing as MenuKey's HiliteMenu makes it. The open menu's
@@ -274,16 +276,17 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
         t.textContent = m.title;
       }
       t.addEventListener("keydown", (e) => {
-        if (open < 0 && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+        if (open >= 0 || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) {
           e.preventDefault();
           const n = titles.length;
+          if (!n) return;
           const next = e.key === "Home" ? 0 : e.key === "End" ? n - 1
-            : (i + (e.key === "ArrowLeft" ? -1 : 1) + n) % n;
-          titles.forEach((title, k) => { title.tabIndex = k === next ? 0 : -1; });
-          titles[next]!.focus();
+            : e.key === "ArrowRight" ? (i + 1) % n : (i - 1 + n) % n;
+          focusTitle(next);
           return;
         }
-        if (open >= 0 || !["Enter", " ", "ArrowDown"].includes(e.key)) return;
+        if (!["Enter", " ", "ArrowDown"].includes(e.key)) return;
         e.preventDefault();
         start(i);
         menu?.step(1);
@@ -293,6 +296,12 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     // Before anything else the app appended (a clock), which it places.
     bar.prepend(...titles);
     layout();
+  }
+
+  /** Make title `i` the menu bar's one tab stop and give it focus. */
+  function focusTitle(i: number): void {
+    titles.forEach((t, k) => { t.tabIndex = k === i ? 0 : -1; });
+    titles[i]?.focus();
   }
 
   // Titles sit at measured pens, so the layout waits for the fonts. A
