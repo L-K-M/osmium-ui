@@ -144,6 +144,13 @@ const LINE_H: Readonly<Record<TextViewFont, number>> = {
 };
 const MODES: readonly TextViewMode[] = ["editable", "read-only"];
 
+/** Characters that can make a line bidirectional: Hebrew, Arabic and
+ * the other right-to-left scripts, plus the bidi controls. */
+const RTL_TEXT = new RegExp(
+  "[\\u0590-\\u08FF\\u200E\\u200F\\u202A-\\u202E" +
+  "\\u2066-\\u2069\\uFB1D-\\uFDFF\\uFE70-\\uFEFF" +
+  "\\u{10800}-\\u{10FFF}]", "u");
+
 /** Input types that extend a run of typing, which undoes as one edit.
  * Everything else (a paste, a cut, a drop, a spelling correction)
  * undoes on its own. */
@@ -223,37 +230,54 @@ export function highlightBands(start: { x: number; line: number },
   return bands.filter((b) => b.x1 > b.x0);
 }
 
-/** [a0, a1) without [b0, b1): up to two intervals. */
-function without(a0: number, a1: number, b0: number,
-                 b1: number): [number, number][] {
-  if (b1 <= a0 || b0 >= a1) return [[a0, a1]];
-  const out: [number, number][] = [];
-  if (b0 > a0) out.push([a0, b0]);
-  if (b1 < a1) out.push([b1, a1]);
-  return out;
+/** [a0, a1) without the union of `cuts`: zero, one or more intervals. */
+function withoutAll(a0: number, a1: number,
+                    cuts: readonly (readonly [number, number])[]):
+    [number, number][] {
+  let spans: [number, number][] = a1 > a0 ? [[a0, a1]] : [];
+  for (const [b0, b1] of cuts) {
+    const next: [number, number][] = [];
+    for (const [c0, c1] of spans) {
+      if (b1 <= c0 || b0 >= c1) { next.push([c0, c1]); continue; }
+      if (b0 > c0) next.push([c0, b0]);
+      if (b1 < c1) next.push([b1, c1]);
+    }
+    spans = next;
+  }
+  return spans;
 }
 
 /** The 1px frame of the bands' union, drawn inside it as QuickDraw's
  * FrameRgn draws: rectangles {x, y, w, h}. A band's top row is framed
  * where the band above doesn't reach, its bottom row where the band
- * below doesn't, and both its end columns fully. */
+ * below doesn't, and both its end columns fully. Bands can share a
+ * line when a bidi selection has separate visual runs. */
 export function outlineRects(bands: readonly Band[]):
     { x: number; y: number; w: number; h: number }[] {
   const out: { x: number; y: number; w: number; h: number }[] = [];
-  bands.forEach((b, i) => {
-    const above = bands[i - 1];
-    const below = bands[i + 1];
+  const byTop = new Map<number, [number, number][]>();
+  const byBottom = new Map<number, [number, number][]>();
+  for (const b of bands) {
+    for (const [map, y] of [[byTop, b.top], [byBottom, b.bottom]] as const) {
+      const spans = map.get(y) ?? [];
+      spans.push([b.x0, b.x1]);
+      map.set(y, spans);
+    }
+  }
+  for (const spans of byTop.values()) spans.sort((p, q) => p[0] - q[0]);
+  for (const spans of byBottom.values()) spans.sort((p, q) => p[0] - q[0]);
+  for (const b of bands) {
+    const above = byBottom.get(b.top) ?? [];
+    const below = byTop.get(b.bottom) ?? [];
     const rows: [number, [number, number][]][] = [
-      [b.top, above && above.bottom === b.top
-        ? without(b.x0, b.x1, above.x0, above.x1) : [[b.x0, b.x1]]],
-      [b.bottom - 1, below && below.top === b.bottom
-        ? without(b.x0, b.x1, below.x0, below.x1) : [[b.x0, b.x1]]],
+      [b.top, withoutAll(b.x0, b.x1, above)],
+      [b.bottom - 1, withoutAll(b.x0, b.x1, below)],
     ];
     for (const [y, spans] of rows)
       for (const [x0, x1] of spans) out.push({ x: x0, y, w: x1 - x0, h: 1 });
     out.push({ x: b.x0, y: b.top, w: 1, h: b.bottom - b.top },
              { x: b.x1 - 1, y: b.top, w: 1, h: b.bottom - b.top });
-  });
+  }
   return out;
 }
 
@@ -631,6 +655,166 @@ export function mountTextView(host: HTMLElement,
     return { x, line: Math.floor((r.top - box.top + 1) / lineHeight()) };
   }
 
+  /** A selected visual span on one line, in text-rectangle pixels. */
+  interface VisualSpan { x0: number; x1: number; line: number }
+
+  /** The visual rectangles a mirror range covers, in mid positions. */
+  function rangeSpans(node: Text, a: number, b: number,
+                      box: DOMRect, lh: number): VisualSpan[] {
+    const range = document.createRange();
+    range.setStart(node, a);
+    range.setEnd(node, b);
+    const out: VisualSpan[] = [];
+    for (const r of Array.from(range.getClientRects())) {
+      if (r.width <= 0) continue;
+      out.push({
+        x0: Math.round(r.left - box.left),
+        x1: Math.round(r.right - box.left),
+        line: Math.floor((r.top - box.top + 1) / lh),
+      });
+    }
+    return out;
+  }
+
+  /** Merge overlapping or touching x spans, keeping each line's order. */
+  function mergeSpans(spans: readonly { x0: number; x1: number }[]):
+      { x0: number; x1: number }[] {
+    const sorted = [...spans].sort((a, b) => a.x0 - b.x0);
+    const out: { x0: number; x1: number }[] = [];
+    for (const s of sorted) {
+      const last = out[out.length - 1];
+      if (last && s.x0 <= last.x1 + 1)
+        last.x1 = Math.max(last.x1, s.x1);
+      else out.push({ x0: s.x0, x1: s.x1 });
+    }
+    return out;
+  }
+
+  /** The visual line of a character, as the mirror lays it out. */
+  function lineAt(node: Text, i: number): number {
+    const last = textarea.value.length - 1;
+    return measure(node, Math.max(0, Math.min(i, last)), false).line;
+  }
+
+  /** First and past-the-end character indices of a visual line. */
+  function lineBounds(node: Text, line: number): [number, number] {
+    const n = textarea.value.length;
+    if (!n) return [0, 0];
+    let lo = 0, hi = n - 1, first = n;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (lineAt(node, mid) >= line) { first = mid; hi = mid - 1; }
+      else lo = mid + 1;
+    }
+    if (first === n) return [n, n];
+    lo = first;
+    hi = n - 1;
+    let end = n;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (lineAt(node, mid) > line) { end = mid; hi = mid - 1; }
+      else lo = mid + 1;
+    }
+    return [first, end];
+  }
+
+  /** The visual extent of all the glyphs on a line, or null when blank. */
+  function lineExtent(node: Text, line: number, box: DOMRect,
+                      lh: number): { x0: number; x1: number } | null {
+    const [a, b] = lineBounds(node, line);
+    if (b <= a) return null;
+    const spans = rangeSpans(node, a, b, box, lh)
+      .filter((s) => s.line === line);
+    if (!spans.length) return null;
+    let x0 = Infinity, x1 = -Infinity;
+    for (const s of spans) {
+      if (s.x0 < x0) x0 = s.x0;
+      if (s.x1 > x1) x1 = s.x1;
+    }
+    return { x0, x1 };
+  }
+
+  /** Extend the selected span that reaches the line's text edge out to
+   * the rectangle's edge, as TextEdit does for a selection that runs
+   * on past the end of a line. */
+  function extendSpan(spans: { x0: number; x1: number }[],
+                      extent: { x0: number; x1: number },
+                      side: "left" | "right", width: number): void {
+    if (!spans.length) return;
+    let first = spans[0]!, last = spans[0]!;
+    for (const sp of spans) {
+      if (sp.x0 < first.x0) first = sp;
+      if (sp.x1 > last.x1) last = sp;
+    }
+    if (side === "left") {
+      if (Math.abs(first.x0 - extent.x0) <= 1) first.x0 = 0;
+    } else if (Math.abs(last.x1 - extent.x1) <= 1) {
+      last.x1 = width;
+    }
+  }
+
+  /** Bands for a selection that may contain bidi runs: follow the
+   * mirror's visual rectangles instead of assuming one direction, and
+   * allow separate visual ranges on a line when the selected logical
+   * run skips an unselected glyph visually between them. */
+  function bidiBands(node: Text, s: number, t: number, toEdge: boolean,
+                    width: number, lh: number,
+                    baseRtl: boolean): Band[] {
+    const box = mirror.getBoundingClientRect();
+    const spans = rangeSpans(node, s, t, box, lh);
+    const byLine = new Map<number, VisualSpan[]>();
+    for (const sp of spans) {
+      const list = byLine.get(sp.line) ?? [];
+      list.push(sp);
+      byLine.set(sp.line, list);
+    }
+    const startLine = measure(node, s, false).line;
+    const endLine = measure(node, t - 1, true).line;
+    const pen = parseFloat(getComputedStyle(textarea).paddingLeft) || 0;
+    const bands: Band[] = [];
+    const full = (line: number) => {
+      bands.push({ top: line * lh, bottom: (line + 1) * lh, x0: 0, x1: width });
+    };
+    for (let line = startLine; line <= endLine; line++) {
+      const first = line === startLine, last = line === endLine;
+      const spansHere = byLine.get(line) ?? [];
+      const intervals = mergeSpans(spansHere);
+      if (!first && !last) { full(line); continue; }
+      if (!intervals.length) { full(line); continue; }
+      const [lineStart, lineEnd] = lineBounds(node, line);
+      if (lineStart < lineEnd && s <= lineStart && lineEnd <= t) {
+        full(line);
+        continue;
+      }
+      const extent = lineExtent(node, line, box, lh);
+      if (first && !baseRtl) {
+        const startX = measure(node, s, false).x;
+        if (startX <= pen) {
+          const it = intervals.find((sp) =>
+            startX >= sp.x0 - 1 && startX <= sp.x1 + 1);
+          if (it) it.x0 = 0;
+        }
+      }
+      if (extent) {
+        const trailing = baseRtl ? "left" : "right";
+        const leading = baseRtl ? "right" : "left";
+        if (!last) extendSpan(intervals, extent, trailing, width);
+        else if (first) {
+          if (toEdge) extendSpan(intervals, extent, trailing, width);
+        } else {
+          extendSpan(intervals, extent, leading, width);
+          if (toEdge) extendSpan(intervals, extent, trailing, width);
+        }
+      }
+      for (const sp of intervals) {
+        if (sp.x1 > sp.x0)
+          bands.push({ top: line * lh, bottom: (line + 1) * lh,
+                       x0: sp.x0, x1: sp.x1 });
+      }
+    }
+    return bands;
+  }
+
   function syncMirror(): Text {
     const text = textarea.value;
     let node = mirror.firstChild as Text | null;
@@ -649,16 +833,21 @@ export function mountTextView(host: HTMLElement,
     const width = layer.clientWidth;
     const style = getComputedStyle(textarea);
     const rtl = style.direction === "rtl";
-    // In RTL the selection starts at the first character's right edge
-    // and ends at the last character's left edge.
-    const start = measure(node, s, rtl);
-    // The text's first pixel column, 1px inside the text rectangle: a
-    // selection starting there starts at the rectangle's edge.
-    const pen = parseFloat(style.paddingLeft) || 0;
-    if (!rtl && start.x <= pen) start.x = 0;
-    const end = measure(node, t - 1, !rtl);
-    const toEdge = textarea.value[t - 1] === "\n" || t === textarea.value.length;
-    const bands = highlightBands(start, end, toEdge, width, lh, rtl);
+    const text = textarea.value;
+    const toEdge = text[t - 1] === "\n" || t === text.length;
+    let bands: Band[];
+    if (rtl || RTL_TEXT.test(text)) {
+      bands = bidiBands(node, s, t, toEdge, width, lh, rtl);
+    } else {
+      // Plain left-to-right text keeps the measured TextEdit bands.
+      const start = measure(node, s, false);
+      // The text's first pixel column, 1px inside the text rectangle: a
+      // selection starting there starts at the rectangle's edge.
+      const pen = parseFloat(style.paddingLeft) || 0;
+      if (start.x <= pen) start.x = 0;
+      const end = measure(node, t - 1, true);
+      bands = highlightBands(start, end, toEdge, width, lh, false);
+    }
     const dy = -textarea.scrollTop;
     const rects = inactive ? outlineRects(bands)
       : bands.map((b) => ({ x: b.x0, y: b.top, w: b.x1 - b.x0,
