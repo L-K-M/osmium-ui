@@ -117,6 +117,9 @@ export function openMenuList(entries: readonly MenuEntry[], label: string,
 function itemElement(e: MenuItem, keys: KeyDisplay): HTMLElement {
   const li = part("li", "osm-menu-item");
   li.textContent = e.title;
+  // The check mark is generated content, so name the item explicitly:
+  // otherwise checked items read as "check mark Title".
+  li.setAttribute("aria-label", e.title);
   li.setAttribute("role", e.checked === undefined ? "menuitem"
                                                   : "menuitemcheckbox");
   if (e.checked !== undefined)

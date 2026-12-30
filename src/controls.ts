@@ -432,7 +432,11 @@ export function mountPopup(btn: HTMLButtonElement,
       li.setAttribute("role", "option");
       li.setAttribute("aria-selected", String(i === selected));
       if (!choosable(i)) li.setAttribute("aria-disabled", "true");
-      li.textContent = titleOf(i);
+      const title = titleOf(i) ?? "";
+      li.textContent = title;
+      // The current item's check mark is generated content; name it
+      // explicitly so it doesn't read as "check mark Title".
+      li.setAttribute("aria-label", title);
       menu!.appendChild(li);
     });
     document.body.appendChild(menu);
