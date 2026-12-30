@@ -26,6 +26,19 @@ export function checkbox(title: string, checked: boolean): HTMLLabelElement {
   return label;
 }
 
+/** A labeled radio button in a named group. */
+export function radio(title: string, name: string, value: string,
+                     checked: boolean): HTMLLabelElement {
+  const label = el("label", "osm-radio");
+  const input = el("input");
+  input.type = "radio";
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  label.append(input, title);
+  return label;
+}
+
 /** Keyboard-style slider parts: caption above, ticked track, end
  * captions below. Returns the unit and its range input (0..100). */
 export function slider(title: string, ends: readonly [string, string],

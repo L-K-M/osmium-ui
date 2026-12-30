@@ -172,15 +172,15 @@ export function flashButton(b: HTMLButtonElement, action: () => void): void {
   }, FLASH_MS);
 }
 
-/** Enable or disable a checkbox, slider or edit text, dimming its
- * whole control: osmium.css reads :disabled on a bare input.osm-edit
- * and .osm-disabled on the wrapper of the others (.osm-checkbox,
- * .osm-slider, and a text area's .osm-edit-area). A field's label is
- * ordinary text; dim it yourself. */
+/** Enable or disable a checkbox, radio button, slider or edit text,
+ * dimming its whole control: osmium.css reads :disabled on a bare
+ * input.osm-edit and .osm-disabled on the wrapper of the others
+ * (.osm-checkbox, .osm-radio, .osm-slider, and a text area's
+ * .osm-edit-area). A field's label is ordinary text; dim it yourself. */
 export function setEnabled(input: HTMLInputElement | HTMLTextAreaElement,
                            on: boolean): void {
   input.disabled = !on;
-  input.closest(".osm-checkbox, .osm-slider, .osm-edit-area")
+  input.closest(".osm-checkbox, .osm-radio, .osm-slider, .osm-edit-area")
     ?.classList.toggle("osm-disabled", !on);
 }
 

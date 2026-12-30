@@ -374,6 +374,55 @@
    controls.ts): :has() needs Safari 15.4, newer than macOS 12.0. */
 .osm-checkbox.osm-disabled { color: #888; }
 
+/* ---- radio buttons --------------------------------------------------- */
+/* <label class="osm-radio"><input type="radio" name="..."> Title</label>:
+   a 12px circle whose top row is 9 rows above the title's baseline
+   row; the title starts 16px after the circle's left edge, as a
+   checkbox's does (5px from the visible circle to the glyph pen, HIG
+   pp. 75-77). Drawn from the Mac OS 8 HIG figures 2-4, 2-5 and
+   3-21/3-22, not captured or measured. Native radio inputs stay
+   underneath, so Tab, the arrow keys within a group and screen readers
+   work. Put .osm-mixed on an input for the HIG's mixed state. */
+.osm-radio {
+  display: inline-flex; align-items: flex-start;
+  font: var(--osm-font-system);
+  cursor: default;
+}
+.osm-radio input {
+  flex: none;
+  width: 12px; height: 12px;
+  margin: 2px 4px 0 0;
+  padding: 0; border: 0;
+  background: var(--osm-sprite-radio);
+  appearance: none; -webkit-appearance: none;
+  outline: none;
+}
+.osm-radio input:checked { background-image: var(--osm-sprite-radio-on); }
+.osm-radio.osm-pressed input {
+  background-image: var(--osm-sprite-radio-pressed);
+}
+.osm-radio.osm-pressed input:checked {
+  background-image: var(--osm-sprite-radio-on-pressed);
+}
+.osm-radio input:disabled, .osm-inactive .osm-radio input {
+  background-image: var(--osm-sprite-radio-dimmed);
+}
+.osm-radio input:disabled:checked,
+.osm-inactive .osm-radio input:checked {
+  background-image: var(--osm-sprite-radio-on-dimmed);
+}
+.osm-radio input.osm-mixed {
+  background-image: var(--osm-sprite-radio-mixed);
+}
+.osm-radio.osm-pressed input.osm-mixed {
+  background-image: var(--osm-sprite-radio-mixed-pressed);
+}
+.osm-radio input.osm-mixed:disabled,
+.osm-inactive .osm-radio input.osm-mixed {
+  background-image: var(--osm-sprite-radio-mixed-dimmed);
+}
+.osm-radio.osm-disabled { color: #888; }
+
 /* ---- sliders --------------------------------------------------------- */
 /* <div class="osm-slider"><input type="range" min="0" max="100"></div>:
    a 100-step horizontal slider, 125 x 24. The thumb travels exactly
@@ -1096,10 +1145,14 @@
    (see edit text below), because it marks where typing goes. */
 .osm-kbd .osm-button:focus-visible, .osm-kbd .osm-popup:focus-visible,
 .osm-kbd .osm-bevel:focus-visible, .osm-kbd .osm-checkbox input:focus-visible,
+.osm-kbd .osm-radio input:focus-visible,
 .osm-kbd .osm-slider input:focus-visible, .osm-kbd .osm-list:focus-visible,
 .osm-kbd .osm-colhead:focus-visible {
   outline: 2px solid var(--osm-focus-ring); outline-offset: 1px;
 }
+/* A radio button in an inactive window or disabled shows no ring. */
+.osm-kbd .osm-inactive .osm-radio input:focus-visible,
+.osm-kbd .osm-radio input:disabled:focus-visible { outline: none; }
 /* Headers run edge to edge under the placard: ring them inside. */
 .osm-kbd .osm-colhead:focus-visible { outline-offset: -3px; }
 .osm-kbd .osm-menubar-title:focus-visible {
