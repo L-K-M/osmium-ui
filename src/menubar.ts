@@ -639,6 +639,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
       menus = [];
       bar.classList.remove("osm-menubar");
       bar.removeAttribute("role");
+      // Lets a layout observer added by another module disconnect.
+      bar.dispatchEvent(new Event("osm-menubar-destroy"));
     },
   };
 }
