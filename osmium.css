@@ -370,6 +370,18 @@
 .osm-inactive .osm-checkbox input:checked {
   background-image: var(--osm-sprite-checkbox-on-dimmed);
 }
+/* Mixed (input.indeterminate): the measured frame with the HIG figure
+   2-8 bar; drawn from the HIG, not captured. */
+.osm-checkbox input:indeterminate {
+  background-image: var(--osm-sprite-checkbox-mixed);
+}
+.osm-checkbox.osm-pressed input:indeterminate {
+  background-image: var(--osm-sprite-checkbox-mixed-pressed);
+}
+.osm-checkbox input:indeterminate:disabled,
+.osm-inactive .osm-checkbox input:indeterminate {
+  background-image: var(--osm-sprite-checkbox-mixed-dimmed);
+}
 /* .osm-disabled marks a control whose input is disabled (setEnabled in
    controls.ts): :has() needs Safari 15.4, newer than macOS 12.0. */
 .osm-checkbox.osm-disabled { color: #888; }
