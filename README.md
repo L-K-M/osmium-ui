@@ -21,6 +21,34 @@ built on WKWebView it includes a native window host, so each page can
 be a real, borderless window that moves, zooms and windowshades like
 the original.
 
+## Contents
+
+Start with [Try the demo](#try-the-demo), then [Install](#install) and
+[Use it](#use-it) for a first window, a first button, dialog keys and a
+list view. The rest of the reference follows in the order a program
+usually needs it:
+
+- [What's in the box](#whats-in-the-box)
+- [Try the demo](#try-the-demo)
+- [Install](#install)
+- [Use it](#use-it): first window, first button, dialog keys, list view
+- [Controls at a glance](#controls-at-a-glance)
+- [Indeterminate progress bar](#indeterminate-progress-bar)
+- [Edit text](#edit-text)
+- [Text view](#text-view)
+- [Menu bar](#menu-bar)
+- [Contextual menus](#contextual-menus)
+- [Balloon Help](#balloon-help)
+- [Chasing arrows](#chasing-arrows)
+- [Alerts](#alerts)
+- [Accent and highlight colors](#accent-and-highlight-colors)
+- [List view](#list-view)
+- [Your own icons](#your-own-icons)
+- [Native windows on macOS](#native-windows-on-macos)
+- [Browser support](#browser-support)
+- [Not included yet](#not-included-yet)
+- [Development](#development), [Origin](#origin) and [License](#license)
+
 ## What's in the box
 
 **Windows.** Close, zoom and collapse boxes with their pressed states,
@@ -186,8 +214,10 @@ Osmium UI ships as TypeScript source plus one stylesheet. Add it as a
 git dependency, pinned to a release tag:
 
 ```sh
-npm install git+https://github.com/L-K-M/osmium-ui.git#v0.1.0
+npm install git+https://github.com/L-K-M/osmium-ui.git#v0.3.0
 ```
+
+Use the latest release tag in place of `v0.3.0` when a newer one is out.
 
 Use a bundler that compiles TypeScript inside `node_modules`, such as
 esbuild or Vite (with ts-loader, don't exclude `node_modules/osmium-ui`),
@@ -201,8 +231,10 @@ import "osmium-ui/osmium.css";
 
 ## Use it
 
+### A first window
+
 A window is an element with content. `mountWindow` adds the chrome
-around it:
+around it. Put the markup in your page:
 
 ```html
 <link rel="stylesheet" href="osmium.css">
@@ -215,8 +247,11 @@ around it:
 </div>
 ```
 
+Then mount the window. `"manual"` activation lets several windows share
+a page; the next two steps wire the button and the keyboard.
+
 ```ts
-import { bindDialogKeys, mountWindow, pushButton } from "osmium-ui";
+import { mountWindow } from "osmium-ui";
 
 let shaded = false;
 const win = mountWindow(document.getElementById("win")!, {
@@ -226,14 +261,6 @@ const win = mountWindow(document.getElementById("win")!, {
   onCollapse: () => win.setShaded((shaded = !shaded)),
 });
 win.setActive(true);
-
-const ok = document.getElementById("ok") as HTMLButtonElement;
-pushButton(ok, () => console.log("OK"));
-// Return presses OK, while this window is the active one.
-bindDialogKeys(ok, null, {
-  ok: () => console.log("OK"),
-  active: () => !win.element.classList.contains("osm-inactive"),
-});
 ```
 
 `mountWindow`, `pushButton` and `centerText` call `installOsmium()` for
@@ -265,6 +292,77 @@ screens get larger invisible hit areas around the 13px boxes and the
 grow box, and a touch drag on a box doesn't pan the page, while the
 drawn pixels stay as measured. Mac OS 8 boxes took no keyboard focus;
 Tab focus, the focus ring and keyboard resizing are Osmium additions.
+
+### A first button
+
+Give the button above its behaviour. `pushButton` tracks the press the
+way the Control Manager did (releasing outside cancels), sizes the
+button around its title and sets the title on a whole pixel:
+
+```ts
+import { pushButton } from "osmium-ui";
+
+const ok = document.getElementById("ok") as HTMLButtonElement;
+pushButton(ok, () => console.log("OK"));
+```
+
+To change the title later, call `setButtonTitle(ok, "Save")` rather
+than setting `textContent` yourself.
+
+### Dialog keys
+
+Return and Enter press the default button and Escape and Command-period
+press the cancel button, each flashing the button it presses:
+
+```ts
+import { bindDialogKeys } from "osmium-ui";
+
+// Return presses OK while this window is the active one.
+const unbind = bindDialogKeys(ok, null, {
+  ok: () => console.log("OK"),
+  active: () => !win.element.classList.contains("osm-inactive"),
+});
+```
+
+Pass a cancel button in place of `null` to wire Escape to it.
+`bindDialogKeys` returns a function that removes its key handling.
+Single-line edit texts (`input.osm-edit`) in the dialog pass Return and
+Escape on to these buttons; text areas and other fields keep their own
+keys. While an alert is up the keys belong to the alert.
+
+### A list view
+
+A list view is a sized element plus your data. Give it columns, a key
+for each row and a cell function, then pass the rows:
+
+```html
+<div id="items" style="width: 300px; height: 120px"></div>
+```
+
+```ts
+import { mountListView } from "osmium-ui";
+
+type Item = { id: string; name: string; size: number };
+const items: Item[] = [
+  { id: "notes", name: "Notes", size: 12 },
+  { id: "readme", name: "Read Me", size: 8 },
+];
+
+const list = mountListView<Item>(document.getElementById("items")!, {
+  label: "Items",
+  columns: [
+    { id: "name", title: "Name", width: 160, sort: "ascending" },
+    { id: "size", title: "Size", width: 60, align: "right" },
+  ],
+  key: (item) => item.id,
+  cell: (item, column) =>
+    column.id === "size" ? String(item.size) : item.name,
+});
+list.setRows(items);
+```
+
+The [List view](#list-view) section below covers sorting, resizable
+columns, icons, controls in rows and thousands of rows.
 
 ### Controls at a glance
 
@@ -1593,8 +1691,8 @@ can.
 
 ## Browser support
 
-Osmium UI runs in current Chromium, Safari and Firefox, and in
-WKWebView on macOS 12 and later. It relies on the FontFace API,
+Osmium UI runs in Safari 15.4 and later, current Chromium and Firefox,
+and in WKWebView on macOS 12 and later. It relies on the FontFace API,
 ResizeObserver and CSS `border-image`.
 
 Strict Content-Security-Policy: the sprite bitmaps are `data:` image URLs
