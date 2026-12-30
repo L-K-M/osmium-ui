@@ -780,7 +780,22 @@ export function mountTextView(host: HTMLElement,
       const spansHere = byLine.get(line) ?? [];
       const intervals = mergeSpans(spansHere);
       if (!first && !last) { full(line); continue; }
-      if (!intervals.length) { full(line); continue; }
+      if (!intervals.length) {
+        const ext = lineExtent(node, line, box, lh);
+        if (!ext) { full(line); continue; }
+        // Only a zero-width selection (its newline) is on this line:
+        // light the trailing margin from the text's edge to the line's
+        // edge, not the unselected text.
+        if (baseRtl) {
+          if (ext.x0 > 0)
+            bands.push({ top: line * lh, bottom: (line + 1) * lh,
+                         x0: 0, x1: ext.x0 });
+        } else if (ext.x1 < width) {
+          bands.push({ top: line * lh, bottom: (line + 1) * lh,
+                       x0: ext.x1, x1: width });
+        }
+        continue;
+      }
       const [lineStart, lineEnd] = lineBounds(node, line);
       if (lineStart < lineEnd && s <= lineStart && lineEnd <= t) {
         full(line);

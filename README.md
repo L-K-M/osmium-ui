@@ -481,7 +481,9 @@ What differs from TextEdit:
   field a Hebrew run right to left, and when a selection skips an
   unselected glyph visually between runs it gets separate rectangles.
   On a plain RTL line the highlight extends to the left edge where
-  TextEdit's LTR highlight extends to the right.
+  TextEdit's LTR highlight extends to the right. A selected line break
+  lights only the trailing margin of its line; a truly empty selected
+  line lights its whole band.
 
 ### Menu bar
 
