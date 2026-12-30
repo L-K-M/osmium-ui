@@ -37,16 +37,19 @@ usually needs it:
 - [Edit text](#edit-text)
 - [Text view](#text-view)
 - [Menu bar](#menu-bar)
+- [Window menu](#window-menu)
 - [Contextual menus](#contextual-menus)
 - [Balloon Help](#balloon-help)
 - [Chasing arrows](#chasing-arrows)
 - [Alerts](#alerts)
+- [Movable modal dialogs](#movable-modal-dialogs)
+- [Small status icons](#small-status-icons)
 - [Accent and highlight colors](#accent-and-highlight-colors)
 - [List view](#list-view)
+- [Icon view](#icon-view)
 - [Your own icons](#your-own-icons)
 - [Native windows on macOS](#native-windows-on-macos)
 - [Browser support](#browser-support)
-- [Not included yet](#not-included-yet)
 - [Development](#development), [Origin](#origin) and [License](#license)
 
 ## What's in the box
@@ -1705,6 +1708,16 @@ needed for them; the browser still reports the refused `<style>` as a
 violation. Verified in Chromium, WebKit and Firefox with `style-src
 'self'; script-src 'self'; img-src 'self' data:`: all built-in sprites and 8
 fonts load and a window's close box draws.
+
+Under forced colors (Windows High Contrast and its browser
+equivalents) a `forced-colors: active` block redraws window and alert
+outlines, titlebar edges, muted and disabled text, selections, menu and
+menubar highlights, fields, column headers, scroll bars and text view
+highlights in system colors. Buttons, pop-ups, tabs, bevels and slider
+tracks become flat system-colored controls there, with a CSS triangle
+for a pop-up's arrow; the sprite icons and the checkbox and slider
+images keep their bitmaps. These rules are additions for accessibility,
+not measured from Mac OS 8, and leave normal rendering unchanged.
 
 ## Development
 
