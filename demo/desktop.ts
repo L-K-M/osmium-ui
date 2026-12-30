@@ -535,6 +535,9 @@ function finderMenus(): readonly Menu[] {
       balloonMenuItem(),
       MENU_SEPARATOR,
       { title: "Read Me", action: () => open("editor", "readme") },
+      { title: "Control Gallery", action: () => {
+        window.open("gallery.html", "_blank", "noopener");
+      } },
       { title: "Osmium UI Help", action: () => {
         window.open(README_URL, "_blank", "noopener");
       } },

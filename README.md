@@ -128,7 +128,9 @@ Appearance window that sets the accent and highlight colors, a File
 Sharing window full of edit text, an Alerts window and an About window
 (open them from their desktop icons or the crystal menu at the left of
 the menu bar). Double-click the Read Me icon for a tour: it lists every
-part of the kit and where the demo shows it.
+part of the kit and where the demo shows it. Control Gallery in the Help
+menu (or `gallery.html` in the served demo) shows every control live
+beside its markup and the call that wires it.
 
 You can drag the windows, click to bring them to the front, close them
 and windowshade them, and zoom and resize the Finder and Foolscap
