@@ -8,29 +8,37 @@ import { CHARCOAL_12 } from "./fonts/charcoal12.js";
 import { GENEVA_9 } from "./fonts/geneva9.js";
 import { GENEVA_10 } from "./fonts/geneva10.js";
 import { GENEVA_12 } from "./fonts/geneva12.js";
-import { spriteCss } from "./sprites.js";
+import { spriteProperties } from "./sprites.js";
 import type { Palette } from "./sprites.js";
+import { addRootStyle } from "./style.js";
 import { buildPixelFont } from "./ttf.js";
 
 let installed: Promise<void> | null = null;
+let runtimeAdded = false;
 
 /** Add the sprite custom properties and the font faces (Charcoal 12,
  * Geneva 12, Geneva 10 and Geneva 9, each with QuickDraw-synthesized
  * bold).
- * Idempotent.
+ * Idempotent while it succeeds. A failed attempt is forgotten, so the
+ * next call tries the fonts again; callers should report the error and
+ * carry on, and text falls back to the next family in osmium.css.
  * Resolves once the fonts can be measured; rejects if the browser
- * refuses a face — text then falls back to the next family in
- * osmium.css, so callers should report the error and carry on. */
+ * refuses a face. */
 export function installOsmium(): Promise<void> {
   if (installed) return installed;
   // An async body turns a synchronous throw (say, a malformed strike)
-  // into the same cached rejection a refused face produces. Everything
+  // into the same rejection a refused face produces. Everything
   // before the await still runs now, so the sprites exist at first paint.
-  installed = (async () => {
-    const style = document.createElement("style");
-    style.textContent = `:root {\n${spriteCss()}\n}`;
-    document.head.appendChild(style);
-    trackInputModality();
+  const attempt = (async () => {
+    if (!runtimeAdded) {
+      // Sprites and keyboard tracking are needed only once; a retry
+      // after a font failure adds only the faces.
+      const props = spriteProperties();
+      const css = props.map(([name, url]) => `${name}: ${url};`).join("\n");
+      addRootStyle(`:root {\n${css}\n}`, props);
+      trackInputModality();
+      runtimeAdded = true;
+    }
     // Geneva 9 bold is for <strong> in Balloon Help messages. No bold
     // Geneva 9 was captured from Mac OS 8; it is synthesized the way
     // QuickDraw emboldens the other strikes.
@@ -38,13 +46,24 @@ export function installOsmium(): Promise<void> {
     // view's default).
     const faces = [CHARCOAL_12, GENEVA_12, GENEVA_10, GENEVA_9]
       .flatMap((s) => [face(s, false), face(s, true)]);
-    // FontFaceSet's setlike add() is typed only in lib.dom.iterable,
-    // which this project doesn't load.
-    const set = document.fonts as unknown as { add(f: FontFace): void };
+    // FontFaceSet's setlike add()/delete() are typed only in
+    // lib.dom.iterable, which this project doesn't load.
+    const set = document.fonts as unknown as {
+      add(f: FontFace): void; delete?(f: FontFace): void;
+    };
     for (const f of faces) set.add(f);
-    await Promise.all(faces.map((f) => f.load()));
+    try {
+      await Promise.all(faces.map((f) => f.load()));
+    } catch (err) {
+      for (const f of faces) set.delete?.(f);
+      throw err;
+    }
   })();
-  return installed;
+  installed = attempt;
+  // A refused face leaves no usable fonts; forget the attempt so a
+  // later call (after the cause is gone) can try again.
+  attempt.catch(() => { if (installed === attempt) installed = null; });
+  return attempt;
 }
 
 /** Keep .osm-kbd on the root while the keyboard is driving: set by any
@@ -85,12 +104,10 @@ export function registerSprites(
     followAccent(Object.entries(sprites), palette);
     return;
   }
-  const css = spriteCss(Object.entries(sprites), palette);
+  const props = spriteProperties(Object.entries(sprites), palette);
+  const css = props.map(([name, url]) => `${name}: ${url};`).join("\n");
   unfollowAccent(Object.keys(sprites));
-  const style = document.createElement("style");
-  style.dataset["osmiumSprites"] = "";
-  style.textContent = `:root {\n${css}\n}`;
-  document.head.appendChild(style);
+  addRootStyle(`:root {\n${css}\n}`, props, { osmiumSprites: "" });
 }
 
 function face(s: StrikeData, bold: boolean): FontFace {

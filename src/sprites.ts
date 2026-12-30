@@ -285,12 +285,22 @@ export function allSprites(): [string, readonly string[]][] {
   ];
 }
 
+/** The custom properties for a set of sprites: the built-in sprites,
+ * or `sprites` drawn with `palette`. */
+export function spriteProperties(
+  sprites: Iterable<[string, readonly string[]]> = allSprites(),
+  palette: Palette = {},
+): [string, string][] {
+  return [...sprites].map(([name, rows]) =>
+    [`--osm-sprite-${name}`, spriteUrl(rows, palette)]);
+}
+
 /** `--osm-sprite-<name>: url(...)` declarations, ready to drop into a
  * :root rule: the built-in sprites, or `sprites` drawn with `palette`. */
 export function spriteCss(
   sprites: Iterable<[string, readonly string[]]> = allSprites(),
   palette: Palette = {},
 ): string {
-  return [...sprites].map(([name, rows]) =>
-    `--osm-sprite-${name}: ${spriteUrl(rows, palette)};`).join("\n");
+  return spriteProperties(sprites, palette)
+    .map(([name, url]) => `${name}: ${url};`).join("\n");
 }
