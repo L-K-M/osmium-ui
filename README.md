@@ -214,13 +214,16 @@ and the native Close command ask about unsaved changes through
 ## Install
 
 Osmium UI ships as TypeScript source plus one stylesheet. Add it as a
-git dependency, pinned to a release tag:
+git dependency at the commit the quick start below is checked against:
 
 ```sh
-npm install git+https://github.com/L-K-M/osmium-ui.git#v0.3.0
+npm install git+https://github.com/L-K-M/osmium-ui.git#0db1144cf8c9809adc3867f2c99c38fa7df4c023
 ```
 
-Use the latest release tag in place of `v0.3.0` when a newer one is out.
+The newest tagged release, `v0.3.0`, predates `mountListView` and the
+unsubscribe function `bindDialogKeys` returns, so the four examples
+below need this newer source. Pin a newer release tag in place of the
+commit once a tag has the APIs you use.
 
 Use a bundler that compiles TypeScript inside `node_modules`, such as
 esbuild or Vite (with ts-loader, don't exclude `node_modules/osmium-ui`),
@@ -338,28 +341,33 @@ keys. While an alert is up the keys belong to the alert.
 A list view is a sized element plus your data. Give it columns, a key
 for each row and a cell function, then pass the rows:
 
+Placed below the window so the two snippets do not overlap:
+
 ```html
-<div id="items" style="width: 300px; height: 120px"></div>
+<div id="items" style="position: absolute; left: 40px; top: 220px; width: 300px; height: 120px"></div>
 ```
 
 ```ts
 import { mountListView } from "osmium-ui";
 
-type Item = { id: string; name: string; size: number };
+type Item = { id: string; name: string; size: number; kind: string };
 const items: Item[] = [
-  { id: "notes", name: "Notes", size: 12 },
-  { id: "readme", name: "Read Me", size: 8 },
+  { id: "notes", name: "Notes", size: 12, kind: "document" },
+  { id: "readme", name: "Read Me", size: 8, kind: "document" },
 ];
 
 const list = mountListView<Item>(document.getElementById("items")!, {
   label: "Items",
   columns: [
-    { id: "name", title: "Name", width: 160, sort: "ascending" },
+    { id: "name", title: "Name", width: 140 },
     { id: "size", title: "Size", width: 60, align: "right" },
+    { id: "kind", title: "Kind", width: 80 },
   ],
+  sortOrderButton: "none", // a static list; see List view for sorting
   key: (item) => item.id,
   cell: (item, column) =>
-    column.id === "size" ? String(item.size) : item.name,
+    column.id === "size" ? String(item.size) :
+    column.id === "kind" ? item.kind : item.name,
 });
 list.setRows(items);
 ```
