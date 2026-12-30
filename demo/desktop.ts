@@ -44,6 +44,10 @@ const MENU_H = 20;
 const MARGIN = 8;
 /** How much of a dragged window's titlebar stays on screen. */
 const KEEP_VISIBLE = 40;
+/** Below this width the desktop behaves as a phone: it opens clean,
+ * windows fit the viewport, and a touch tap opens an icon. */
+const PHONE_MAX_W = 700;
+const phone = window.matchMedia(`(max-width: ${PHONE_MAX_W}px)`).matches;
 /** Desktop icon cell width (the label may overhang it). */
 const ICON_CELL_W = 76;
 /** Where the Help menu's last item leads. */
@@ -160,9 +164,22 @@ function open(id: WindowId, doc?: DocumentId): void {
   else show(w);
 }
 
+/** Put an opening window on screen on a phone: centered if it fits,
+ * otherwise at the left edge, with the desktop scrollable to its right. */
+function placeForPhone(w: DeskWindow): void {
+  const f = frameOf(w);
+  setFrame(w, {
+    ...f,
+    x: Math.max(0, Math.floor((window.innerWidth - f.w) / 2)),
+    y: MENU_H + MARGIN,
+  });
+  desktop.scrollTo(0, 0);
+}
+
 function show(w: DeskWindow): void {
   const opening = w.el.hidden;
   w.el.hidden = false;
+  if (opening && phone) placeForPhone(w);
   activate(w);
   if (opening) w.content.shown?.();
 }
@@ -389,7 +406,7 @@ function cleanUp(): void {
       x: Math.max(0, Math.min(s.x, window.innerWidth - size.w - MARGIN)),
       y: Math.max(MENU_H, Math.min(s.y, window.innerHeight - size.h - MARGIN)),
     });
-    if (!s.closed) open(s.id);
+    if (!s.closed && !phone) open(s.id);
   }
 }
 
@@ -420,10 +437,18 @@ for (const d of ICONS) {
   labels.push(label);
   icon.append(img, label);
   const target = { el: icon, id: d.id, ...(d.doc ? { doc: d.doc } : {}) };
+  let touchDown = false;
   icon.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
+    touchDown = e.pointerType === "touch";
     finderFront();
     selectIcon(target);
+  });
+  // A touch screen has no double-click: a tap opens the icon.
+  icon.addEventListener("click", (e) => {
+    if (!touchDown || e.detail === 0) return;
+    touchDown = false;
+    open(d.id, d.doc);
   });
   icon.addEventListener("dblclick", () => open(d.id, d.doc));
   icon.addEventListener("contextmenu", (e) => {

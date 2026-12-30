@@ -22,6 +22,22 @@ html.desk { height: 100%; background: #9999cc; }
 #menubar { position: fixed; left: 0; top: 0; right: 0; z-index: 100; }
 .dsk-clock { position: absolute; top: 2px; right: 12px; line-height: 16px; }
 
+/* The 1024px desktop fits a 1024px viewport; below that, let the
+   desktop scroll so windows wider than the screen stay reachable. On
+   phones the desktop opens with no windows, so the icons are clear. */
+@media (max-width: 1023px) {
+  #desktop {
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+/* Narrower than the demo's six menus plus the clock: drop the clock
+   rather than let it cover the last menu title. */
+@media (max-width: 300px) {
+  .dsk-clock { display: none; }
+}
+
 /* ---- desktop icons ---------------------------------------------------- */
 /* A column along the right edge. Labels are Geneva 9 on a white box
    (inverted while selected, the icon darkened); desktop.ts centers
