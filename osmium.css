@@ -102,8 +102,8 @@
 .osm-close { left: 0; width: 21px; }
 .osm-close.osm-pressed { background-image: var(--osm-sprite-close-pressed); }
 .osm-zoom {
-  right: 20px; width: 19px;
-  background-image: var(--osm-sprite-zoom); background-position: 6px 4px;
+  right: 20px; width: 17px;
+  background-image: var(--osm-sprite-zoom); background-position: 4px 4px;
 }
 .osm-zoom.osm-pressed { background-image: var(--osm-sprite-zoom-pressed); }
 .osm-collapse {
