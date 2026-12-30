@@ -921,6 +921,9 @@ sends one) is for the selected row.
 placeholder's, while there are none) and `viewportHeight` the height
 they have now; a zoom box or "resize to fit" adds the difference.
 
+A wheel over the column headers, or over the sort order button, scrolls
+the rows; a sideways wheel or trackpad gesture there scrolls the columns.
+
 **Placeholders.** While there are no rows, the list shows `loadingText`
 after `setLoading("loading")` and `emptyText` after
 `setLoading("loaded")` (the default). `setEmptyText` and

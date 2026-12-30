@@ -801,6 +801,10 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
       if (p < t) ax.scrollTo(ax.pos() - page);
       else if (p > t + THUMB_LEN) ax.scrollTo(ax.pos() + page);
     }, (x, y) => {
+      // Hold to page only while the pointer stays on the track, clear of
+      // the arrows and the thumb (as a Mac OS scroll bar does).
+      if (!inside(bar, x, y) || inside(back, x, y) || inside(forward, x, y))
+        return false;
       const t = ax.thumb(), p = ax.along(x, y);
       return p < t || p > t + THUMB_LEN;
     });

@@ -1036,6 +1036,25 @@ export function mountListView<T>(host: HTMLElement,
     heads.scrollLeft = view.scrollLeft;
     if (windowed) renderRows();
   }, { passive: true });
+  // A wheel over the header strip (or the sort order button in it) scrolls
+  // the rows beneath it, as it would over the rows themselves.
+  function wheelScroll(e: WheelEvent): void {
+    const vLine = e.deltaMode === 1 ? rowH
+      : e.deltaMode === 2 ? view.clientHeight : 1;
+    const hLine = e.deltaMode === 1 ? rowH
+      : e.deltaMode === 2 ? view.clientWidth : 1;
+    // Shift with a wheel that has no sideways delta turns it.
+    const shiftX = hsb !== null && e.shiftKey && e.deltaX === 0;
+    const dx = shiftX ? e.deltaY : e.deltaX;
+    const dy = shiftX ? 0 : e.deltaY;
+    const canV = view.scrollHeight > view.clientHeight;
+    const canH = hsb !== null && view.scrollWidth > view.clientWidth;
+    if (canH && dx !== 0) view.scrollLeft += dx * hLine;
+    if (canV && dy !== 0) view.scrollTop += dy * vLine;
+    if ((canH && dx !== 0) || (canV && dy !== 0)) e.preventDefault();
+  }
+  heads.addEventListener("wheel", wheelScroll, { passive: false });
+  sortButton?.addEventListener("wheel", wheelScroll, { passive: false });
 
   // When the view last scrolled as part of a run of scrolls (a coasting
   // flick), as in mountList.
@@ -1182,12 +1201,24 @@ export function mountListView<T>(host: HTMLElement,
 
   // ---- placeholder -----------------------------------------------------
 
+  /** The placeholder text last centered, so an unchanged one is left
+   * alone instead of re-measured on every update. */
+  let centeredText = "";
   function showEmpty(): void {
     const text = shown.length ? ""
       : (loadState === "loading" ? loadingText : emptyText) ?? "";
+    const wasShown = !empty.hidden;
     if (empty.textContent !== text) empty.textContent = text;
     empty.hidden = !text;
-    if (text) centerText(empty);
+    if (!text) {
+      centeredText = "";
+      return;
+    }
+    // Shown again after a hide, its width may have changed meanwhile.
+    if (text !== centeredText || !wasShown) {
+      centerText(empty);
+      centeredText = text;
+    }
   }
 
   showSort();
