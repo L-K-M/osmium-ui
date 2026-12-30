@@ -38,7 +38,7 @@ information window (class `osm-info`, whose text dims when inactive).
   front.
 - Contextual menus (Control-click or right-click), placed and tracked
   as Finder 8.0's are.
-- Group boxes, bevel buttons and disclosure triangles.
+- Group boxes, bevel buttons, disclosure triangles and little arrows beside a number field.
 - Tab controls, measured from Mac OS 8.5's Appearance control panel.
 - Scroll bars, vertical and horizontal, and list boxes.
 - Finder list-view headers and placards.
@@ -234,6 +234,7 @@ window.
 | Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, and `icon` names a 16x16 sprite to show instead of a title; see [Menu bar](#menu-bar) |
 | List box | `<div>` with a height | `mountList(el, { rowHeight, label, onSelect })`, then `setRows(rows)`. `scrollbars: "both"` adds a horizontal bar (give the rows a `min-width`), and `header` keeps a list view's column headers scrolled with the rows. `destroy()` takes it out of the element again |
 | Scroll bar | a positioned `host` with a scrolling child `view` that leaves 15px on the right (or, for a horizontal bar, at the bottom) and hides its native scroll bars (as `mountList` sets up) | `attachScrollbar(host, view, lineHeight)`, or `attachScrollbar(host, view, step, "horizontal")` |
+| Little arrows | `<div class="osm-stepper"></div>` | `mountStepper(el, { label, input?, onStep(delta) })` adds the two native arrow buttons and wires press/repeat and ArrowUp/ArrowDown; `setDisabled(on)`, `destroy()` |
 | Disclosure triangle | `<button class="osm-disclosure" aria-expanded="false">Show Details</button>` | `mountDisclosure(el, { open, onToggle })`; click, Enter/Space (native button), ArrowRight opens and ArrowLeft closes |
 | Bevel button | `<button class="osm-bevel">`, a 32x32 icon in `--osm-icon`, `osm-selected` for pushed in, a `.osm-bevel-caption` below. 40x40 as in Monitors & Sound; wider ones take any width, such as Desktop Pictures' 54px, and an odd width snaps the icon left to a whole pixel | `trackPress(el, action)` |
 | Group box | `<div class="osm-group"><div class="osm-group-title">Title</div>…</div>` | none |
@@ -265,6 +266,13 @@ when collapsed and down when expanded, its fill follows the accent, and
 ArrowRight opens / ArrowLeft closes (Command-Right/Left too). The
 triangle bitmaps are drawn from the Mac OS 8 Human Interface Guidelines
 figures 2-23, 2-24 and 3-32, not captured or measured.
+
+Little arrows (`mountStepper`) are a 16 x 30
+stack of two native buttons; a press steps once and repeats while held
+(250ms, then every 50ms), and ArrowUp/ArrowDown step from the buttons or
+from the number field passed as `input`. Their bitmaps are drawn from
+the Mac OS 8 Human Interface Guidelines figures 2-20 and 2-21, not
+captured or measured.
 
 The fonts are available as `osm-system` (Charcoal
 12), `osm-small` (Geneva 10), `osm-caption` (Geneva 9) and `osm-document`

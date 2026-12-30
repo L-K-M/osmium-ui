@@ -50,6 +50,8 @@ export { mountDisclosure } from "./disclosure.js";
 export type {
   DisclosureOptions, OsmiumDisclosure,
 } from "./disclosure.js";
+export { mountStepper } from "./stepper.js";
+export type { OsmiumStepper, StepperOptions } from "./stepper.js";
 export { mountTextArea } from "./edittext.js";
 export type { OsmiumTextArea } from "./edittext.js";
 export { mountTextView } from "./textview.js";

@@ -96,7 +96,12 @@ html.desk { height: 100%; background: #9999cc; }
 .ctl-busy {
   left: 12px; top: 271px; display: flex; align-items: center; gap: 6px;
 }
-.ctl-busy .osm-progress { width: 140px; }
+.ctl-busy .osm-progress { width: 120px; }
+.ctl-copies {
+  left: 190px; top: 263px; height: 30px;
+  display: flex; align-items: center;
+}
+.ctl-copies-field { width: 28px; margin: 0 4px 0 5px; }
 .ctl-ok { right: 12px; top: 265px; }
 .ctl-cancel { right: 89px; top: 268px; }
 

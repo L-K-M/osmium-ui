@@ -1,5 +1,6 @@
 import { RADIO_SPRITES } from "./radiosprites.js";
 import { DISCLOSURE_SPRITES } from "./disclosuresprites.js";
+import { STEPPER_SPRITES } from "./steppersprites.js";
 
 // Mac OS 8.0 control bitmaps: push buttons, checkboxes, sliders,
 // scroll bars, pop-up buttons, bevel buttons and the menu bar's
@@ -1249,4 +1250,5 @@ export const CONTROL_SPRITES: Record<string, readonly string[]> = {
   "arrows-inactive": arrowsSheet("8"),
   ...RADIO_SPRITES,
   ...DISCLOSURE_SPRITES,
+  ...STEPPER_SPRITES,
 };

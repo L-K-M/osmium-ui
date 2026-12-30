@@ -541,6 +541,38 @@ label.osm-disabled { color: #888; }
   white-space: nowrap;
 }
 
+/* ---- little arrows --------------------------------------------------- */
+/* <div class="osm-stepper"> with mountStepper (src/stepper.ts): two
+   16 x 15 native buttons stacked, up over down, drawn from the Mac OS
+   8 HIG figures 2-20 and 2-21 (pp. 35-37), not captured or measured. */
+.osm-stepper {
+  display: inline-flex; flex-direction: column;
+  width: 16px; height: 30px;
+  vertical-align: middle;
+}
+.osm-step {
+  display: block; flex: none;
+  width: 16px; height: 15px;
+  margin: 0; padding: 0; border: 0;
+  background: var(--osm-sprite-stepper-up) 0 0 / 16px 15px no-repeat;
+  appearance: none; -webkit-appearance: none;
+  outline: none;
+  cursor: default;
+}
+.osm-step-down { background-image: var(--osm-sprite-stepper-down); }
+.osm-step-up.osm-pressed {
+  background-image: var(--osm-sprite-stepper-up-pressed);
+}
+.osm-step-down.osm-pressed {
+  background-image: var(--osm-sprite-stepper-down-pressed);
+}
+.osm-step:disabled, .osm-inactive .osm-step {
+  background-image: var(--osm-sprite-stepper-up-disabled);
+}
+.osm-step-down:disabled, .osm-inactive .osm-step-down {
+  background-image: var(--osm-sprite-stepper-down-disabled);
+}
+
 /* ---- bevel buttons --------------------------------------------------- */
 /* 40 x 40 with a 32 x 32 icon (--osm-icon); selected is pushed in. The
    Geneva 9 caption goes right below it. Monitors & Sound's pane buttons
@@ -1272,6 +1304,11 @@ label.osm-disabled { color: #888; }
   height: 15px;
   outline: 2px solid var(--osm-focus-ring);
 }
+.osm-kbd .osm-step:focus-visible {
+  outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
+}
+.osm-kbd .osm-inactive .osm-step:focus-visible,
+.osm-kbd .osm-step:disabled:focus-visible { outline: none; }
 
 /* ---- edit text ------------------------------------------------------- */
 /* <input class="osm-edit">, any text type, drawn completely here (the

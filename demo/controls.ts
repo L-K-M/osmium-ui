@@ -7,8 +7,8 @@
 // Every control has a help balloon; Beep's opens on hover even while
 // Balloon Help is off, the way an app without a Help menu would use it.
 import {
-  attachBalloon, bindDialogKeys, centerText, mountPopup, pushButton,
-  setEnabled, trackHighlight,
+  attachBalloon, bindDialogKeys, centerText, mountPopup, mountStepper,
+  pushButton, setEnabled, trackHighlight,
 } from "../src/index.js";
 import {
   button, checkbox, el, group, indeterminate, progress, radio, slider,
@@ -117,6 +117,30 @@ export function buildControls(content: HTMLElement,
   busyCaption.setAttribute("aria-hidden", "true");
   busy.append(busyCaption, indeterminate("Working"));
 
+  // A number field with little arrows: Copies, 1 to 99.
+  const copiesRow = el("div", "ctl-copies");
+  const copiesLabel = el("label", "osm-system", "Copies:");
+  const copies = el("input", "osm-edit osm-compact ctl-copies-field");
+  copies.type = "text";
+  copies.inputMode = "numeric";
+  copies.value = "1";
+  copies.id = "ctl-copies";
+  copiesLabel.htmlFor = copies.id;
+  const copiesArrows = el("div");
+  copiesRow.append(copiesLabel, copies, copiesArrows);
+  const readCopies = () => {
+    const n = parseInt(copies.value, 10);
+    return Number.isFinite(n) ? n : 1;
+  };
+  const setCopies = (n: number) => {
+    copies.value = String(Math.min(99, Math.max(1, n)));
+  };
+  mountStepper(copiesArrows, {
+    label: "Copies", input: copies,
+    onStep: (d) => setCopies(readCopies() + d),
+  });
+  copies.addEventListener("change", () => setCopies(readCopies()));
+
   // The dialog's own buttons: Return presses OK, Escape Cancel. Both
   // dismiss the dialog (it keeps its settings).
   const cancel = button("Cancel", "ctl-cancel");
@@ -131,7 +155,8 @@ export function buildControls(content: HTMLElement,
   pushButton(dimBtn, () => {});
 
   root.append(buttons, boxes, sliders, sampleRow, radios, well,
-              el("div", "osm-separator ctl-rule"), busy, cancel, ok);
+              el("div", "osm-separator ctl-rule"), busy, copiesRow,
+              cancel, ok);
   content.append(root);
 
   const trigger = env.balloons;
@@ -184,6 +209,8 @@ export function buildControls(content: HTMLElement,
   attachBalloon(busy, { trigger, content: "Indeterminate progress " +
     "bar\n\nShows that work is going on when there is no telling how " +
     "long it will take." });
+  attachBalloon(copies, { trigger, content: "Copies field\n\nType a " +
+    "number from 1 to 99, or use the little arrows beside it." });
   attachBalloon(pop, { trigger, content: "Sample pop-up menu\n\n" +
     "Choose the text shown below in each of the kit's three fonts." });
   attachBalloon(cancel, { trigger, variant: "bottom-left",

@@ -185,7 +185,11 @@ describe("the default appearance", () => {
 
                            "disclosure-right", "disclosure-down",
                            "disclosure-right-dimmed",
-                           "disclosure-down-dimmed"]);
+                           "disclosure-down-dimmed",
+
+                           "stepper-up", "stepper-up-pressed",
+                           "stepper-up-disabled", "stepper-down",
+                           "stepper-down-pressed", "stepper-down-disabled"]);
     const all = allSprites().filter(([n]) => !added.has(n))
       .map(([n, r]) => n + "\n" + spriteSvg(r)).join("\n");
     expect(createHash("sha256").update(all).digest("hex")).toBe(
