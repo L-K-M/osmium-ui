@@ -536,8 +536,10 @@ What differs from TextEdit:
 an application can show its own while its window is in front, as the
 demo's Foolscap does, and whose `destroy()` closes an open menu, removes
 its title buttons and listeners and takes the `osm-menubar` class and
-role off the element (after which `setMenus` throws). A menu item's
-`key` is its keyboard equivalent,
+role off the element (after which `setMenus` throws).
+With the menus closed, Left and Right move focus between titles. Home
+and End go to the first and last title. Enter, Space or Down opens the
+focused title's menu. A menu item's `key` is its keyboard equivalent,
 drawn after the command key symbol in the columns SimpleText's menus use
 in Mac OS 8.0:
 

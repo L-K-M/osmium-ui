@@ -274,6 +274,15 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
         t.textContent = m.title;
       }
       t.addEventListener("keydown", (e) => {
+        if (open < 0 && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+          e.preventDefault();
+          const n = titles.length;
+          const next = e.key === "Home" ? 0 : e.key === "End" ? n - 1
+            : (i + (e.key === "ArrowLeft" ? -1 : 1) + n) % n;
+          titles.forEach((title, k) => { title.tabIndex = k === next ? 0 : -1; });
+          titles[next]!.focus();
+          return;
+        }
         if (open >= 0 || !["Enter", " ", "ArrowDown"].includes(e.key)) return;
         e.preventDefault();
         start(i);
