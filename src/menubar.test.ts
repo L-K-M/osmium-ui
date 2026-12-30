@@ -130,6 +130,26 @@ describe("mountMenuBar.setMenus", () => {
     expect(document.querySelector(".osm-menu")).toBeNull();
     expect(document.activeElement).toBe(titles()[0]);
     expect(titles()[0]!.textContent).toBe("First");
+
+    // Switched menus keep the open menu's index, not the title it opened from.
+    mb.setMenus(menus(["File", "Edit"]));
+    titles()[0]!.focus();
+    key(titles()[0]!, "Enter");
+    key(document, "ArrowRight");
+    expect(document.querySelector(".osm-menu")!.getAttribute("aria-label"))
+      .toBe("Edit");
+    mb.setMenus(menus(["New File", "Edit", "Extras"]));
+    expect(document.activeElement).toBe(titles()[1]);
+    expect(titles()[1]!.textContent).toBe("Edit");
+    expect(titles().map((t) => t.tabIndex)).toEqual([-1, 0, -1]);
+
+    // Focus moved out of an open menu stays where it went.
+    titles()[0]!.focus();
+    key(titles()[0]!, "Enter");
+    field.focus();
+    mb.setMenus(menus(["One", "Two"]));
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(document.activeElement).toBe(field);
   });
 });
 
