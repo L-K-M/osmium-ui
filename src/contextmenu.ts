@@ -50,6 +50,7 @@
 import { swallowClick } from "./controls.js";
 import { openMenuList } from "./menu.js";
 import type { MenuList } from "./menu.js";
+import { fitMenuHeight, menuViewport } from "./menuplace.js";
 import type { MenuEntry } from "./menubar.js";
 import { closeWhenModal, isModal } from "./modal.js";
 
@@ -125,20 +126,14 @@ export function showContextMenu(at: MenuPoint,
   el.style.top = "0px";
   const w = el.offsetWidth, h = el.offsetHeight;
   // The fixed-position viewport, without the page's scroll bars.
-  const root = document.documentElement;
-  const vw = root.clientWidth || window.innerWidth;
-  const vh = root.clientHeight || window.innerHeight;
-  const pos = placeContextMenu(at, w, h, vw, vh);
+  const vp = menuViewport();
+  const pos = placeContextMenu(at, w, h, vp.w, vp.h);
   el.style.left = `${pos.x}px`;
   el.style.top = `${pos.y}px`;
   // Taller than the viewport (not captured): scroll, keeping the rows
   // below free. The scroll box clips the shadow, and it mustn't scroll
   // sideways for it.
-  if (h > vh - EDGE_BOTTOM - pos.y) {
-    el.style.maxHeight = `${Math.max(0, vh - EDGE_BOTTOM - pos.y)}px`;
-    el.style.overflowX = "hidden";
-    el.style.overflowY = "auto";
-  }
+  fitMenuHeight(el, pos.y, vp.h, EDGE_BOTTOM);
   el.focus({ preventScroll: true });
 
   const openedAt = performance.now();
@@ -161,6 +156,8 @@ export function showContextMenu(at: MenuPoint,
     window.removeEventListener("pointerup", onUp, true);
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("contextmenu", onContextMenu, true);
+    document.removeEventListener("scroll", onScroll, true);
+    window.removeEventListener("resize", onResize);
     window.removeEventListener("blur", onBlur);
     if (current === dismiss) current = null;
     if (hadFocus && returnFocus instanceof HTMLElement &&
@@ -214,6 +211,18 @@ export function showContextMenu(at: MenuPoint,
     close(false);
   }
 
+  // A scroll outside the menu (the page or a container moving the
+  // thing it was asked for) or a window resize takes it down; the
+  // menu's own scroll keeps it open.
+  function onScroll(e: Event): void {
+    if (e.target instanceof Node && el.contains(e.target)) return;
+    close(false);
+  }
+
+  function onResize(): void {
+    close(false);
+  }
+
   // Right-clicks on the menu bring up neither the browser's own menu
   // nor, through the page's listeners, a new contextual menu.
   function onContextMenu(e: Event): void {
@@ -260,6 +269,8 @@ export function showContextMenu(at: MenuPoint,
   window.addEventListener("pointerup", onUp, true);
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("contextmenu", onContextMenu, true);
+  document.addEventListener("scroll", onScroll, true);
+  window.addEventListener("resize", onResize);
   window.addEventListener("blur", onBlur);
 
   return {

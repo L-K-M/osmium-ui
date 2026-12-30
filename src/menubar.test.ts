@@ -296,6 +296,80 @@ describe("menu bar keyboard equivalents", () => {
   });
 });
 
+describe("menu bar menus in a small or moving viewport", () => {
+  let bar: HTMLElement;
+  let scroll = 0;
+  let titleLeft = 13;
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    scroll = 0;
+    titleLeft = 13;
+    Object.defineProperty(window, "innerWidth", { value: 640, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 480, configurable: true });
+    bar = document.createElement("div");
+    document.body.append(bar);
+    mountMenuBar(bar, [{ title: "File", items: () => Array.from(
+      { length: 40 }, (_, i) => ({ title: `Item ${i + 1}`, action: () => {} })) }]);
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement) { return this.classList.contains("osm-menu") ? 500 : 0; });
+    vi.spyOn(proto, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement) { return this.classList.contains("osm-menu") ? 120 : 0; });
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement) {
+      if (this === bar) return new DOMRect(0, 8 - scroll, 640, 20);
+      if (this.classList.contains("osm-menubar-title"))
+        return new DOMRect(titleLeft, 8 - scroll, 40, 19);
+      if (this.classList.contains("osm-menu")) return new DOMRect(
+        parseFloat(this.style.left) || 0, parseFloat(this.style.top) || 0,
+        120, 500);
+      return new DOMRect(0, 0, 0, 0);
+    });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const open = () => key(document.querySelector(".osm-menubar-title")!, "Enter");
+  const menu = () => document.querySelector<HTMLElement>(".osm-menu");
+
+  it("caps a tall menu to the viewport and scrolls it", () => {
+    open();
+    const m = menu()!;
+    expect(m.style.top).toBe("27px");
+    expect(m.style.left).toBe("13px");
+    expect(m.style.maxHeight).toBe("451px");
+    expect(m.style.overflowY).toBe("auto");
+    expect(m.style.overflowX).toBe("hidden");
+    key(document, "Escape");
+  });
+
+  it("keeps clear of the right edge", () => {
+    titleLeft = 610;
+    open();
+    expect(menu()!.style.left).toBe("518px");
+    key(document, "Escape");
+  });
+
+  it("follows its bar when the page scrolls, and closes when it leaves", () => {
+    open();
+    scroll = 10;
+    document.dispatchEvent(new Event("scroll"));
+    expect(menu()!.style.top).toBe("17px");
+    scroll = 40;
+    document.dispatchEvent(new Event("scroll"));
+    expect(menu()).toBeNull();
+  });
+
+  it("re-fits when the window becomes shorter", () => {
+    open();
+    Object.defineProperty(window, "innerHeight", { value: 300, configurable: true });
+    window.dispatchEvent(new Event("resize"));
+    expect(menu()!.style.maxHeight).toBe("271px");
+    key(document, "Escape");
+  });
+});
+
 describe("commandModifier", () => {
   it("is Command on Apple platforms and Control elsewhere", () => {
     expect(commandModifier("MacIntel")).toBe("meta");

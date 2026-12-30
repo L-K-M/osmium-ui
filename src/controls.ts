@@ -5,6 +5,7 @@
 // inputs) are used wherever one exists so focus, keyboard and
 // assistive tech keep working.
 import { installOsmium } from "./install.js";
+import { clampMenuLeft, fitMenuHeight, menuViewport } from "./menuplace.js";
 import { closeWhenModal, isModal } from "./modal.js";
 
 // part, inside, textWidth and swallowClick are also menubar.ts's.
@@ -417,8 +418,24 @@ export function mountPopup(btn: HTMLButtonElement,
     hi = choosable(i) ? i : -1;
     Array.from(menu.children).forEach((li, k) =>
       li.classList.toggle("osm-highlight", k === hi));
-    if (hi >= 0) menu.setAttribute("aria-activedescendant", `${id}-${hi}`);
-    else menu.removeAttribute("aria-activedescendant");
+    if (hi >= 0) {
+      menu.setAttribute("aria-activedescendant", `${id}-${hi}`);
+      reveal(menu.children[hi]);
+    } else {
+      menu.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  /** Scroll a tall pop-up menu just enough to show `li`. */
+  function reveal(li: Element | undefined): void {
+    if (!menu || !(li instanceof HTMLElement) ||
+        menu.scrollHeight <= menu.clientHeight) return;
+    const box = menu.getBoundingClientRect();
+    const top = box.top + menu.clientTop;
+    const bottom = top + menu.clientHeight;
+    const row = li.getBoundingClientRect();
+    if (row.top < top) menu.scrollTop -= top - row.top;
+    else if (row.bottom > bottom) menu.scrollTop += row.bottom - bottom;
   }
 
   /** The entry under the pointer, separators included; -1 outside. */
@@ -435,13 +452,59 @@ export function mountPopup(btn: HTMLButtonElement,
     return from;
   }
 
+  /** Place the open menu over its button, clamped to the viewport and
+   * scrolling when it is taller than the space left. */
+  function placeMenu(resetScroll: boolean): void {
+    if (!menu) return;
+    const vp = menuViewport();
+    const r = btn.getBoundingClientRect();
+    // The menu covers the text part of the button (outline to the
+    // arrow's separator) and grows to fit its widest item, kept on
+    // screen together with its 2px shadow.
+    const widest = Math.max(0, ...items.map((_, i) => {
+      const t = titleOf(i);
+      return t === null ? 0 : textWidth(t, btn);
+    }));
+    const w = Math.max(Math.round(r.width) - ARROW_W, widest + ITEM_PAD);
+    const h = entryTop(items, items.length) + 2;
+    const above = entryTop(items, Math.max(0, selected));
+    const top = menuTop(Math.round(r.top), above, h, vp.h);
+    const left = clampMenuLeft(r.left, w, vp.w);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    menu.style.width = `${w}px`;
+    const scrolls = fitMenuHeight(menu, top, vp.h);
+    if (scrolls && resetScroll) {
+      // Taller than the screen: scroll so the current item still
+      // sits over the button.
+      menu.scrollTop = Math.max(0, above - (Math.round(r.top) - top));
+    }
+  }
+
+  function updateMenu(): void {
+    if (!menu) return;
+    if (!btn.isConnected) { close(); return; }
+    const r = btn.getBoundingClientRect();
+    const vp = menuViewport();
+    if (r.right <= 0 || r.left >= vp.w || r.bottom <= 0 || r.top >= vp.h) {
+      close();
+      return;
+    }
+    placeMenu(false);
+  }
+
+  function onMenuScroll(e: Event): void {
+    if (!menu) return;
+    if (e.target instanceof Node && menu.contains(e.target)) return;
+    updateMenu();
+  }
+
   function open(byKey: boolean): void {
     if (menu || btn.disabled) return;
     const active = document.activeElement;
     returnFocus = byKey ? btn
       : active instanceof HTMLElement && active !== document.body ? active
       : null;
-    const r = btn.getBoundingClientRect();
     menu = part("ul", "osm-menu");
     menu.id = `${id}-menu`;
     menu.setAttribute("role", "listbox");
@@ -461,29 +524,7 @@ export function mountPopup(btn: HTMLButtonElement,
       menu!.appendChild(li);
     });
     document.body.appendChild(menu);
-    // The menu covers the text part of the button (outline to the
-    // arrow's separator) and grows to fit its widest item, kept on
-    // screen together with its 2px shadow.
-    const widest = Math.max(0, ...items.map((_, i) => {
-      const t = titleOf(i);
-      return t === null ? 0 : textWidth(t, btn);
-    }));
-    const w = Math.max(Math.round(r.width) - ARROW_W, widest + ITEM_PAD);
-    const h = entryTop(items, items.length) + 2;
-    const above = entryTop(items, Math.max(0, selected));
-    const top = menuTop(Math.round(r.top), above, h, window.innerHeight);
-    const left = Math.max(0, Math.min(Math.round(r.left),
-                                      window.innerWidth - w - 2));
-    menu.style.left = `${left}px`;
-    menu.style.top = `${top}px`;
-    menu.style.width = `${w}px`;
-    menu.style.maxHeight = `${window.innerHeight - top - 2}px`;
-    if (h > window.innerHeight - top - 2) {
-      // Taller than the screen: scroll so the current item still
-      // sits over the button.
-      menu.style.overflowY = "auto";
-      menu.scrollTop = Math.max(0, above - (Math.round(r.top) - top));
-    }
+    placeMenu(true);
     btn.classList.add("osm-pressed");
     btn.setAttribute("aria-expanded", "true");
     btn.setAttribute("aria-controls", menu.id);
@@ -509,6 +550,8 @@ export function mountPopup(btn: HTMLButtonElement,
       pressed = false;
     });
     document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("scroll", onMenuScroll, true);
+    window.addEventListener("resize", updateMenu);
     window.addEventListener("blur", close);
     unwatchModal = closeWhenModal(close);
     observeButton = new MutationObserver(() => {
@@ -534,6 +577,8 @@ export function mountPopup(btn: HTMLButtonElement,
     btn.setAttribute("aria-expanded", "false");
     btn.removeAttribute("aria-controls");
     document.removeEventListener("pointerdown", onOutside, true);
+    document.removeEventListener("scroll", onMenuScroll, true);
+    window.removeEventListener("resize", updateMenu);
     window.removeEventListener("blur", close);
     if (hadFocus) {
       if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
@@ -548,7 +593,7 @@ export function mountPopup(btn: HTMLButtonElement,
     // One blink of the chosen item, then the menu goes away.
     m.querySelectorAll(".osm-menu-item").forEach((li) =>
       li.classList.remove("osm-highlight"));
-    setTimeout(() => highlight(i), 50);
+    setTimeout(() => { if (menu === m) highlight(i); }, 50);
     setTimeout(() => {
       if (menu !== m) return;
       close();

@@ -78,8 +78,24 @@ export function openMenuList(entries: readonly MenuEntry[], label: string,
   function highlight(i: number): void {
     hi = enabled(i) ? i : -1;
     itemEls().forEach((li, k) => li.classList.toggle("osm-highlight", k === hi));
-    if (hi >= 0) list.setAttribute("aria-activedescendant", `${id}-${hi}`);
-    else list.removeAttribute("aria-activedescendant");
+    if (hi >= 0) {
+      list.setAttribute("aria-activedescendant", `${id}-${hi}`);
+      reveal(itemEls()[hi]);
+    } else {
+      list.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  /** Scroll a tall menu just enough to show `li`, without moving the
+   * page around it. */
+  function reveal(li: HTMLElement | undefined): void {
+    if (!li || list.scrollHeight <= list.clientHeight) return;
+    const box = list.getBoundingClientRect();
+    const top = box.top + list.clientTop;
+    const bottom = top + list.clientHeight;
+    const row = li.getBoundingClientRect();
+    if (row.top < top) list.scrollTop -= top - row.top;
+    else if (row.bottom > bottom) list.scrollTop += row.bottom - bottom;
   }
 
   return {

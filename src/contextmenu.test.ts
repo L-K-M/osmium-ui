@@ -468,3 +468,19 @@ describe("showContextMenu", () => {
     expect(quit).toBe(1);
   });
 });
+
+describe("contextual menus and the viewport", () => {
+  it("closes on a page scroll or resize, but not on its own scroll", () => {
+    const m = show();
+    el()!.dispatchEvent(new Event("scroll"));
+    expect(m.open).toBe(true);
+    document.dispatchEvent(new Event("scroll"));
+    expect(m.open).toBe(false);
+    expect(el()).toBeNull();
+    const second = show();
+    window.dispatchEvent(new Event("resize"));
+    expect(second.open).toBe(false);
+    expect(el()).toBeNull();
+    expect(closes).toEqual([false, false]);
+  });
+});
