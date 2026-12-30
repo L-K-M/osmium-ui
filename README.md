@@ -38,7 +38,7 @@ information window (class `osm-info`, whose text dims when inactive).
   front.
 - Contextual menus (Control-click or right-click), placed and tracked
   as Finder 8.0's are.
-- Group boxes and bevel buttons.
+- Group boxes, bevel buttons and disclosure triangles.
 - Tab controls, measured from Mac OS 8.5's Appearance control panel.
 - Scroll bars, vertical and horizontal, and list boxes.
 - Finder list-view headers and placards.
@@ -229,6 +229,7 @@ window.
 | Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, and `icon` names a 16x16 sprite to show instead of a title; see [Menu bar](#menu-bar) |
 | List box | `<div>` with a height | `mountList(el, { rowHeight, label, onSelect })`, then `setRows(rows)`. `scrollbars: "both"` adds a horizontal bar (give the rows a `min-width`), and `header` keeps a list view's column headers scrolled with the rows. `destroy()` takes it out of the element again |
 | Scroll bar | a positioned `host` with a scrolling child `view` that leaves 15px on the right (or, for a horizontal bar, at the bottom) and hides its native scroll bars (as `mountList` sets up) | `attachScrollbar(host, view, lineHeight)`, or `attachScrollbar(host, view, step, "horizontal")` |
+| Disclosure triangle | `<button class="osm-disclosure" aria-expanded="false">Show Details</button>` | `mountDisclosure(el, { open, onToggle })`; click, Enter/Space (native button), ArrowRight opens and ArrowLeft closes |
 | Bevel button | `<button class="osm-bevel">`, a 32x32 icon in `--osm-icon`, `osm-selected` for pushed in, a `.osm-bevel-caption` below. 40x40 as in Monitors & Sound; set an even `width` for wider ones, such as Desktop Pictures' 54px | `trackPress(el, action)` |
 | Group box | `<div class="osm-group"><div class="osm-group-title">Title</div>…</div>` | none |
 | Tab control | `<div>` holding `<div class="osm-tablist">` of `<button class="osm-tab">` and then `<div class="osm-tab-pane">` with one panel per tab, in order. Give the `<div>` a height to have the pane fill it | `mountTabs(el, { selected, onChange })`; the arrow keys, Home and End move between tabs |
@@ -245,7 +246,12 @@ window.
 | Alert | built for you | `showAlert({ kind, message, explanation, buttons })`, see [Alerts](#alerts) |
 
 Disable a checkbox, slider or edit text with `setEnabled(input, false)`
-so the whole control dims. The fonts are available as `osm-system` (Charcoal
+so the whole control dims. A disclosure triangle is a native button with
+`mountDisclosure(el, { open, onToggle })`: its 10 x 10 sprite points right
+when collapsed and down when expanded, its fill follows the accent, and
+ArrowRight opens / ArrowLeft closes (Command-Right/Left too). The
+triangle bitmaps are drawn from the Mac OS 8 Human Interface Guidelines
+figures 2-23, 2-24 and 3-32, not captured or measured. The fonts are available as `osm-system` (Charcoal
 12), `osm-small` (Geneva 10), `osm-caption` (Geneva 9) and `osm-document`
 (Geneva 12 on 16px lines, the document font), or as the `--osm-font-*`
 custom properties.

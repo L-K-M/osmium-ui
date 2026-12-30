@@ -46,6 +46,10 @@ export type {
 } from "./contextmenu.js";
 export { mountTabs } from "./tabs.js";
 export type { OsmiumTabs, TabsOptions } from "./tabs.js";
+export { mountDisclosure } from "./disclosure.js";
+export type {
+  DisclosureOptions, OsmiumDisclosure,
+} from "./disclosure.js";
 export { mountTextArea } from "./edittext.js";
 export type { OsmiumTextArea } from "./edittext.js";
 export { mountTextView } from "./textview.js";
