@@ -4,8 +4,13 @@ import { MENU_SEPARATOR, mountPopup } from "./controls.js";
 import { commandModifier, mountMenuBar } from "./menubar.js";
 import type { OsmiumMenuBar } from "./menubar.js";
 
-const key = (el: EventTarget, k: string) =>
-  el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+const key = (el: EventTarget, k: string, init: KeyboardEventInit = {}) => {
+  const e = new KeyboardEvent("keydown", {
+    key: k, bubbles: true, cancelable: true, ...init,
+  });
+  el.dispatchEvent(e);
+  return e;
+};
 
 /** Choosing blinks the item, then closes the menu (100 ms). */
 const blink = () => new Promise((r) => setTimeout(r, 150));
@@ -29,6 +34,9 @@ describe("mountMenuBar", () => {
       { title: "Edit", items: () => [
         { title: "Undo", action: () => done.push("undo") },
       ] },
+      { title: "View", items: () => [
+        { title: "Show Toolbar", action: () => done.push("toolbar") },
+      ] },
     ]);
   });
 
@@ -39,7 +47,8 @@ describe("mountMenuBar", () => {
 
   it("draws titles, items, dimmed items and separators", () => {
     expect(bar.getAttribute("role")).toBe("menubar");
-    expect(titles().map((t) => t.textContent)).toEqual(["File", "Edit"]);
+    expect(titles().map((t) => t.textContent))
+      .toEqual(["File", "Edit", "View"]);
     key(titles()[0]!, "Enter");
     const lis = Array.from(menu()!.children);
     expect(lis.map((li) => li.getAttribute("role")))
@@ -79,20 +88,48 @@ describe("mountMenuBar", () => {
   });
 
   it("moves between closed titles with the arrow keys, Home and End", () => {
-    const [file, edit] = titles();
+    const [file, edit, view] = titles();
     file!.focus();
-    expect(titles().map((t) => t.tabIndex)).toEqual([0, -1]);
-    key(file!, "ArrowRight");
+    expect(titles().map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+    const tabs = () => titles().map((t) => t.tabIndex);
+    expect(key(file!, "ArrowRight").defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(edit);
-    expect(titles().map((t) => t.tabIndex)).toEqual([-1, 0]);
+    expect(tabs()).toEqual([-1, 0, -1]);
     key(edit!, "ArrowRight");
+    expect(document.activeElement).toBe(view);
+    expect(tabs()).toEqual([-1, -1, 0]);
+    key(view!, "ArrowRight");
     expect(document.activeElement).toBe(file);
     key(file!, "ArrowLeft");
+    expect(document.activeElement).toBe(view);
+    expect(tabs()).toEqual([-1, -1, 0]);
+    key(view!, "ArrowLeft");
     expect(document.activeElement).toBe(edit);
-    key(edit!, "Home");
+    expect(key(edit!, "Home").defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(file);
-    key(file!, "End");
-    expect(document.activeElement).toBe(edit);
+    expect(key(file!, "End").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(view);
+    expect(tabs()).toEqual([-1, -1, 0]);
+
+    // Plain arrows are ours; modifier arrows are left to the browser.
+    for (const mod of ["metaKey", "ctrlKey", "altKey"] as const) {
+      const e = key(file!, "ArrowRight", { [mod]: true });
+      expect(e.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(view);
+    }
+
+    // Enter opens the focused title, and Escape gives focus back to it.
+    key(edit!, "Home");
+    key(edit!, "ArrowRight");
+    expect(document.activeElement).toBe(view);
+    key(view!, "Enter");
+    expect(menu()!.getAttribute("aria-label")).toBe("View");
+    expect(lit()).toBe("Show Toolbar");
+    expect(document.activeElement).toBe(menu());
+    key(document, "Escape");
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(view);
+    expect(tabs()).toEqual([-1, -1, 0]);
   });
 
   it("switches menus with the side arrows and closes on Escape", () => {
