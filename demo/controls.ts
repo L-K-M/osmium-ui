@@ -11,7 +11,7 @@ import {
   setEnabled, trackHighlight,
 } from "../src/index.js";
 import {
-  button, checkbox, el, group, indeterminate, progress, slider,
+  button, checkbox, el, group, indeterminate, progress, radio, slider,
 } from "./dom.js";
 import type { WindowContent, WindowEnv } from "./windows.js";
 
@@ -65,6 +65,26 @@ export function buildControls(content: HTMLElement,
   showLevel();
   sliders.append(volume.unit, level.unit, meter);
 
+  // Icon Size radio buttons (the HIG's figure 2-4 example), beside the
+  // sample row.
+  const radios = el("div", "ctl-radios");
+  radios.setAttribute("role", "radiogroup");
+  radios.setAttribute("aria-label", "Icon Size");
+  radios.append(el("span", "osm-system", "Size:"));
+  const radioItems: { label: HTMLLabelElement; input: HTMLInputElement;
+                       name: string }[] = [];
+  for (const [name, value, checked, off] of [
+    ["Small", "small", true, false], ["Large", "large", false, false],
+    ["Disabled", "disabled", false, true],
+  ] as const) {
+    const item = radio(name, "icon-size", value, checked);
+    const input = item.querySelector("input")!;
+    if (off) setEnabled(input, false);
+    trackHighlight(item);
+    radios.append(item);
+    radioItems.push({ label: item, input, name });
+  }
+
   // The sample text, in each of the kit's three fonts.
   const sampleRow = el("div", "ctl-sample-row");
   const title = el("label", "osm-popup-title ctl-sample-title", "Sample:");
@@ -110,7 +130,7 @@ export function buildControls(content: HTMLElement,
   // Never enabled; pushButton still lays out its title.
   pushButton(dimBtn, () => {});
 
-  root.append(buttons, boxes, sliders, sampleRow, well,
+  root.append(buttons, boxes, sliders, sampleRow, radios, well,
               el("div", "osm-separator ctl-rule"), busy, cancel, ok);
   content.append(root);
 
@@ -140,6 +160,15 @@ export function buildControls(content: HTMLElement,
   attachBalloon(dim.querySelector("input")!, { trigger, content:
     "Disabled checkbox\n\nThis checkbox is dimmed, so it can't be " +
     "changed." });
+  for (const r of radioItems)
+    attachBalloon(r.input, { trigger, content: () => r.input.disabled
+      ? `${r.name} radio button\n\n` +
+        "This radio button is dimmed, so it can't be chosen."
+      : r.input.checked
+      ? `${r.name} radio button\n\nSelected. ` +
+        "Click another radio button to change the size."
+      : `${r.name} radio button\n\n` +
+        "Click here to select this size." });
   attachBalloon(volume.input, { trigger, content: "Volume slider\n\nDrag " +
     "the slider to set how loud the Beep button is." });
   attachBalloon(level.input, { trigger, content: "Level slider\n\nDrag " +

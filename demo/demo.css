@@ -82,6 +82,13 @@ html.desk { height: 100%; background: #9999cc; }
 .ctl-sample-row { left: 12px; top: 172px; display: flex; align-items: flex-start; }
 .ctl-sample-title { font: var(--osm-font-system); margin: 1px 6px 0 0; }
 .ctl-sample-pop { width: 120px; }
+/* Icon Size radio group on the sample row, right of the pop-up. */
+.ctl-radios {
+  position: absolute; left: 196px; top: 173px;
+  display: flex; align-items: flex-start;
+}
+.ctl-radios > .osm-system { margin-right: 5px; }
+.ctl-radios > .osm-radio + .osm-radio { margin-left: 12px; }
 .ctl-well { left: 12px; right: 12px; top: 198px; height: 49px; padding: 3px 7px; }
 .ctl-line { display: flex; white-space: nowrap; overflow: hidden; }
 .ctl-font { flex: none; width: 84px; color: #666; }

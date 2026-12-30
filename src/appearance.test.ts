@@ -178,7 +178,10 @@ describe("the default appearance", () => {
     // indeterminate progress bar) are left out.
     const added = new Set(["sortdir", "sortdir-reversed", "arrows",
                            "arrows-inactive", "barber", "barber-inactive",
-                           "slider-ticks-dimmed"]);
+                           "slider-ticks-dimmed", "radio", "radio-on", "radio-pressed",
+                           "radio-on-pressed", "radio-mixed",
+                           "radio-mixed-pressed", "radio-dimmed",
+                           "radio-on-dimmed", "radio-mixed-dimmed"]);
     const all = allSprites().filter(([n]) => !added.has(n))
       .map(([n, r]) => n + "\n" + spriteSvg(r)).join("\n");
     expect(createHash("sha256").update(all).digest("hex")).toBe(

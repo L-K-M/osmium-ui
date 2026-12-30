@@ -30,7 +30,7 @@ information window (class `osm-info`, whose text dims when inactive).
 
 **Controls.**
 - Push buttons, including the default button's ring, pressed and dimmed.
-- Checkboxes and sliders with tick marks.
+- Checkboxes, radio buttons and sliders with tick marks.
 - Pop-up buttons with their menus, and separators and dimmed items in
   them.
 - The menu bar, with pull-down menus, check marks and keyboard
@@ -103,7 +103,9 @@ it.
 
 Every bitmap was measured from Mac OS 8.0 itself: a running system in
 an emulator (for pressed, dimmed and inactive states) and reference
-screenshots. The emulator captures were gamma-corrected back to the
+screenshots. The radio button bitmaps are the exception: they are
+drawn from the Mac OS 8 Human Interface Guidelines figures and are not
+measured. The emulator captures were gamma-corrected back to the
 Platinum palette.
 
 During development, a harness rebuilt reference screens and compared
@@ -224,6 +226,7 @@ window.
 | --- | --- | --- |
 | Push button | `<button class="osm-button">`, add `osm-default` for the ring | `pushButton(el, action)`, `setButtonTitle(el, text)` |
 | Checkbox | `<label class="osm-checkbox"><input type="checkbox"> Title</label>` | `trackHighlight(label)` |
+| Radio button | `<label class="osm-radio"><input type="radio" name="..."> Title</label>` | `trackHighlight(label)`; native radio keys and roles; add `osm-mixed` to an input for the mixed state |
 | Slider | `<div class="osm-slider"><input type="range" min="0" max="100"></div>` (125px wide, 100 steps) | native input |
 | Pop-up button | `<button class="osm-popup">`, with an optional `<label class="osm-popup-title">` | `mountPopup(el, { items, selected, onChange })`; put `MENU_SEPARATOR` among the items for a dividing line, and `{ title, disabled: true }` for a dimmed item that can't be chosen. Tall menus scroll. The menu follows its button when the page scrolls or the window resizes and keeps the keyboard selection visible. You can still scroll the menu by hand. It closes if the button leaves view, is disabled or is removed. Call `close()` to dismiss the menu without choosing. `destroy()` also removes the listeners. |
 | Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, and `icon` names a 16x16 sprite to show instead of a title; see [Menu bar](#menu-bar) |
@@ -244,11 +247,15 @@ window.
 | Help balloon | none: attach it to any element | `attachBalloon(el, { content })`, and `balloonMenuItem()` in a Help menu; see [Balloon Help](#balloon-help) |
 | Alert | built for you | `showAlert({ kind, message, explanation, buttons })`, see [Alerts](#alerts) |
 
-Disable a checkbox, slider or edit text with `setEnabled(input, false)`
-so the whole control dims. A slider's title label dims with it; wrap a
+Disable a checkbox, radio button, slider or edit text with
+`setEnabled(input, false)` so the whole control dims. A slider's title label dims with it; wrap a
 slider and its captions in `.osm-slider-group` (or mark the captions
 `.osm-disabled`) so the end labels dim too. The dimmed tick marks are
-derived from the measured dimmed palette, not captured. The fonts are available as `osm-system` (Charcoal
+derived from the measured dimmed palette.
+
+The radio buttons follow figures 2-4, 2-5 and 3-21/3-22 of the Mac OS 8 Human Interface Guidelines. The 12px circle is an estimate. It contains a dot when selected and a bar for the mixed state (`osm-mixed` on the input). Native radio inputs support Tab, arrow keys within the group and screen readers.
+
+The fonts are available as `osm-system` (Charcoal
 12), `osm-small` (Geneva 10), `osm-caption` (Geneva 9) and `osm-document`
 (Geneva 12 on 16px lines, the document font), or as the `--osm-font-*`
 custom properties.
@@ -1231,10 +1238,6 @@ can.
 Osmium UI runs in current Chromium, Safari and Firefox, and in
 WKWebView on macOS 12 and later. It relies on the FontFace API,
 ResizeObserver and CSS `border-image`.
-
-## Not included yet
-
-Radio buttons.
 
 ## Development
 
