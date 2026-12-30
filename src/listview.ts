@@ -1456,7 +1456,6 @@ export function mountListView<T>(host: HTMLElement,
       button: 2, buttons: 2,
     });
     ev.preventDefault();
-    select(r.key, "notify");
     opts.onContextMenu?.(r.key, ev);
   }
 

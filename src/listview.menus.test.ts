@@ -111,6 +111,7 @@ describe("context menu from the keyboard", () => {
     expect(log.menus).toEqual([
       { key: "10.0.0.6", x: 40, y: 78, trusted: false },
     ]);
+    expect(log.selected).toEqual([]);
   });
 
   it("does the same on Shift-F10 and prevents the repeated key", () => {
@@ -124,6 +125,7 @@ describe("context menu from the keyboard", () => {
     const e = key(grid, "F10", { shiftKey: true });
     expect(e.defaultPrevented).toBe(true);
     expect(log.menus.map((m) => m.key)).toEqual(["10.0.0.2"]);
+    expect(log.selected).toEqual([]);
   });
 
   it("does nothing without a selection or a handler", () => {
