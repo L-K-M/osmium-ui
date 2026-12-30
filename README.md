@@ -938,7 +938,8 @@ attachBalloon(wake, {
 A `content` function runs again whenever the target's attributes change
 (`disabled` above), it fires `input` or `change` (a checkbox's checked
 state), or it gets focus, so the message stays current whether or not
-the balloon is open. State kept anywhere else needs
+the balloon is open. When the target is a `<label>`, changes to the
+control it labels are followed too. State kept anywhere else needs
 `balloon.setContent(fn)` to refresh it.
 
 As in Mac OS 8, balloons open only while Balloon Help is on
@@ -960,13 +961,14 @@ pointer rests instead. `content` can also be a DOM node, for bold text
 
 The balloon is the target's `aria-describedby` description, so screen
 readers read it whether or not Balloon Help is on. Attach it to the
-focusable control itself (a checkbox's `<input>`, not the `<label>`
-around it), because a description on a wrapper reaches no screen
-reader; pointing at the control's `<label>` opens the balloon too. It
-also opens when a control gets keyboard focus while the keyboard is
-driving, and Escape closes it without cancelling the dialog around it.
-When its target leaves the page, a balloon closes and its attachment
+focusable control itself or to its `<label>`. In either case the
+description goes on the control, whether nested or named with `for`.
+Pointing at the label opens the balloon too. It also opens when a
+control receives keyboard focus. Escape closes it without cancelling
+the dialog around it.
+When its target leaves the page, the balloon closes and its attachment
 is released. Call `detach()` to remove the help while the target stays.
+Both paths preserve other descriptions on the control.
 Drop the target's `title` attribute, or the browser shows its own
 tooltip too.
 
