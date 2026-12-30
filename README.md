@@ -898,7 +898,8 @@ even while the row is filtered out. While the list is scrolled, the row
 at the top of the view stays put as rows arrive above it; at the very
 top, arrivals show. `{ scroll: "top" }` goes back to the top and then to
 the selection, for a new order. `cell` gets the cell's width, so you can
-shorten a date as its column narrows, as the Finder does.
+shorten a date as its column narrows, as the Finder does. `reveal(key)`
+scrolls a row into view without selecting or reporting it.
 
 **Controls in rows.** A press on a button, input, label, link or an
 element marked `data-osm-control` inside a cell belongs to that
@@ -914,8 +915,10 @@ selection, Return calls `onOpen`, and typing selects the first row whose
 primary text (or `typeSelect(row)`) starts with what you typed within
 the last second, spaces included. A space while you type is part of the
 name; Space on its own goes to the row's control. A contextual menu
-request from the keyboard (the menu key or Shift-F10, where the system
-sends one) is for the selected row.
+request from the keyboard (the menu key or Shift-F10) is for the selected
+row: the list opens it at the row's name itself where the browser sends
+no `contextmenu` event (WebKit sends none for the menu key), and drops
+the duplicate event where it does.
 
 **Resize to fit.** `contentHeight` is the height the rows need (or the
 placeholder's, while there are none) and `viewportHeight` the height

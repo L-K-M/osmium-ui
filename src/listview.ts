@@ -232,6 +232,9 @@ export interface OsmiumListView<T> {
   /** Select `key` (null clears) and scroll it into view. Default
    * "notify" reports it to onSelect. */
   select(key: string | null, mode?: SelectMode): void;
+  /** Scroll `key`'s row into view without selecting or reporting it.
+   * Does nothing if no row has the key. */
+  reveal(key: string): void;
   /** Show `sort` in the headers, the shaded column and the sort order
    * button, without reporting it. Throws for a column that doesn't
    * sort. */
@@ -900,7 +903,7 @@ export function mountListView<T>(host: HTMLElement,
     const place = () => {
       if (scroll === "top") {
         view.scrollTop = 0;
-        if (selectedKey !== null) reveal(selectedKey);
+        if (selectedKey !== null) revealKey(selectedKey);
       } else if (anchor) {
         const r = byKey.get(anchor.key);
         view.scrollTop = r ? r.index * rowH + anchor.offset : top;
@@ -964,6 +967,7 @@ export function mountListView<T>(host: HTMLElement,
 
   // Capture phase: trackPress stops pointerdown from bubbling.
   host.addEventListener("pointerdown", (e) => {
+    keyMenuAt = -Infinity;
     if (!rowsEl.contains(e.target as Node)) return;
     if (!pressing.size) {
       window.addEventListener("pointerup", endPress, true);
@@ -985,7 +989,7 @@ export function mountListView<T>(host: HTMLElement,
     else grid.removeAttribute("aria-activedescendant");
   }
 
-  function reveal(key: string): void {
+  function revealKey(key: string): void {
     const r = byKey.get(key);
     if (!r) return;
     const y = r.index * rowH;
@@ -998,7 +1002,7 @@ export function mountListView<T>(host: HTMLElement,
     if (key === selectedKey) {
       // Chosen again (type-select, an arrow key at the end, select()):
       // nothing to report, but it comes back into view.
-      if (key !== null) reveal(key);
+      if (key !== null) revealKey(key);
       return;
     }
     const old = selectedRow()?.dom?.el;
@@ -1008,7 +1012,7 @@ export function mountListView<T>(host: HTMLElement,
     const el = selectedRow()?.dom?.el;
     el?.classList.add("osm-selected");
     el?.setAttribute("aria-selected", "true");
-    if (key !== null) reveal(key);
+    if (key !== null) revealKey(key);
     // Windowed, the selected row gets elements even out of view.
     if (windowed) renderRows();
     showActive();
@@ -1103,8 +1107,38 @@ export function mountListView<T>(host: HTMLElement,
     if (r && r.key === selectedKey) opts.onOpen?.(r.key);
   });
 
+  // A menu key press opens the selected row's menu itself, because
+  // WebKit sends no contextmenu event for the key. A contextmenu event
+  // arriving just after it is the same request and is dropped.
+  const KEY_MENU_MS = 500;
+  let keyMenuAt = -Infinity;
+
+  function openKeyMenu(): void {
+    const r = selectedRow();
+    if (!r) return;
+    revealKey(r.key);
+    if (windowed) renderRows();
+    const label = r.dom?.label.getBoundingClientRect();
+    const row = r.dom?.el.getBoundingClientRect();
+    const at = label ?? row;
+    keyMenuAt = performance.now();
+    const ev = new MouseEvent("contextmenu", {
+      bubbles: false, cancelable: true, view: window,
+      clientX: Math.round(at?.left ?? 0), clientY: Math.round(at?.bottom ?? 0),
+      button: 2, buttons: 2,
+    });
+    ev.preventDefault();
+    select(r.key, "notify");
+    opts.onContextMenu?.(r.key, ev);
+  }
+
   host.addEventListener("contextmenu", (e) => {
     if (!opts.onContextMenu || e.defaultPrevented) return;
+    if (performance.now() - keyMenuAt < KEY_MENU_MS) {
+      keyMenuAt = -Infinity;
+      e.preventDefault();
+      return;
+    }
     const t = e.target as Node;
     // From the keyboard (the menu key) the event targets the grid.
     const rowEl = t instanceof Element && rowsEl.contains(t)
@@ -1141,6 +1175,12 @@ export function mountListView<T>(host: HTMLElement,
     const fromControl = !fromGrid && e.target instanceof Element &&
       rowsEl.contains(e.target) && e.target.matches(KEY_PASSING_CONTROL);
     if (!fromGrid && !(fromControl && NAV_KEYS.has(e.key))) return;
+    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      if (!selectedRow() || !opts.onContextMenu) return;
+      e.preventDefault();
+      if (!e.repeat) openKeyMenu();
+      return;
+    }
     if (NAV_KEYS.has(e.key)) {
       if (!shown.length) return;
       e.preventDefault();
@@ -1232,6 +1272,11 @@ export function mountListView<T>(host: HTMLElement,
     select(key, mode = "notify") {
       alive();
       select(key, mode);
+    },
+    reveal(key) {
+      alive();
+      revealKey(key);
+      if (windowed) renderRows();
     },
     setSort(next) {
       alive();
