@@ -108,6 +108,17 @@ describe("alertLayout", () => {
     expect(long.buttons[0]!.y).toBe(113);
   });
 
+  it("puts an explanation at the text top when there is no message", () => {
+    const l = alertLayout({
+      messageLines: 0, explanationLines: 2, modality: "modal",
+      buttons: [{ which: "ok", width: 59 }],
+    });
+    expect(l.explanation).toEqual({ y: 7 });
+    expect(l.width).toBe(374);
+    expect(l.height).toBe(104);
+    expect(l.buttons[0]!.y).toBe(68);
+  });
+
   it("widens for long titles, with other at the text's left edge", () => {
     const l = alertLayout({
       messageLines: 1, explanationLines: 0, modality: "modal",
@@ -175,6 +186,27 @@ describe("showAlert", () => {
       .toBe("var(--osm-sprite-alert-caution)");
     a.close();
     expect(show().element.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("names an alert with no message by its explanation or kind", async () => {
+    const a = show({ kind: "caution", message: "",
+      explanation: "There is no message." });
+    const exp = a.element.querySelector(".osm-alert-explanation")!;
+    expect(exp.textContent).toBe("There is no message.");
+    expect(a.element.getAttribute("aria-labelledby")).toBe(exp.id);
+    expect(a.element.hasAttribute("aria-describedby")).toBe(false);
+    a.close();
+    const b = show({ kind: "note", message: "" });
+    expect(b.element.getAttribute("aria-label")).toBe("Note alert");
+    expect(b.element.hasAttribute("aria-labelledby")).toBe(false);
+    b.close();
+    const c = show({ kind: "plain", message: "" });
+    expect(c.element.getAttribute("aria-label")).toBe("Alert");
+    c.close();
+    const d = show({ kind: "stop", message: "", modality: "movable",
+      title: "Read Me" });
+    expect(d.element.getAttribute("aria-label")).toBe("Read Me");
+    d.close();
   });
 
   it("stays hidden until laid out, then takes the focus", async () => {
