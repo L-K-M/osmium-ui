@@ -74,8 +74,12 @@ try {
     viewport: VIEW,
     deviceScaleFactor: 2,
     reducedMotion: "reduce",
+    timezoneId: "UTC",
   });
   const page = await context.newPage();
+  // The menu bar clock is part of the demo: fix it at 9:41 AM UTC so the
+  // picture can be made again, while timers keep running normally.
+  await page.clock.setFixedTime(new Date("2026-01-01T09:41:00Z"));
   const fonts = async () => {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(150);

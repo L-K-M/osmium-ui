@@ -1762,11 +1762,12 @@ node scripts/docs.mjs
 ```
 
 It builds the demo, opens it in Chromium at 1024 x 720 with a device
-scale factor of 2, sets the states the pictures show (Diamonds
-selected in the Control Panel, Control Panel selected in the Finder,
-"read-only documents" selected in the Read Me), and writes
-`docs/demo@2x.png` plus each window cropped with 16px of desktop around
-it, its icon column hidden.
+scale factor of 2 and the page clock fixed at 9:41 AM UTC (so the menu
+bar clock is reproducible while timers still run), sets the states the
+pictures show (Diamonds selected in the Control Panel, Control Panel
+selected in the Finder, "read-only documents" selected in the Read Me),
+and writes `docs/demo@2x.png` plus each window cropped with 16px of
+desktop around it, its icon column hidden.
 
 ## Origin
 
