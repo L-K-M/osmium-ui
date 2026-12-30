@@ -401,16 +401,21 @@ export function mountPopup(btn: HTMLButtonElement,
     }
   }
 
-  /** Scroll a tall pop-up menu just enough to show `li`. */
+  /** Scroll a tall pop-up menu just enough to show `li`, clamped to
+   * the menu's scroll range. */
   function reveal(li: Element | undefined): void {
-    if (!menu || !(li instanceof HTMLElement) ||
-        menu.scrollHeight <= menu.clientHeight) return;
+    if (!menu || !(li instanceof HTMLElement)) return;
+    const max = menu.scrollHeight - menu.clientHeight;
+    if (max <= 0) return;
     const box = menu.getBoundingClientRect();
     const top = box.top + menu.clientTop;
     const bottom = top + menu.clientHeight;
     const row = li.getBoundingClientRect();
-    if (row.top < top) menu.scrollTop -= top - row.top;
-    else if (row.bottom > bottom) menu.scrollTop += row.bottom - bottom;
+    let next = menu.scrollTop;
+    if (row.top < top) next -= top - row.top;
+    else if (row.bottom > bottom) next += row.bottom - bottom;
+    else return;
+    menu.scrollTop = Math.max(0, Math.min(max, next));
   }
 
   /** The entry under the pointer, separators included; -1 outside. */
@@ -445,14 +450,22 @@ export function mountPopup(btn: HTMLButtonElement,
     const above = entryTop(items, Math.max(0, selected));
     const top = menuTop(Math.round(r.top), above, h, vp.h);
     const left = clampMenuLeft(r.left, w, vp.w);
+    const before = `${menu.style.left}|${menu.style.top}|` +
+      `${menu.style.width}|${menu.style.maxHeight}|` +
+      `${menu.style.overflowX}|${menu.style.overflowY}`;
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
     menu.style.width = `${w}px`;
     const scrolls = fitMenuHeight(menu, top, vp.h);
+    const after = `${menu.style.left}|${menu.style.top}|` +
+      `${menu.style.width}|${menu.style.maxHeight}|` +
+      `${menu.style.overflowX}|${menu.style.overflowY}`;
     if (scrolls && resetScroll) {
       // Taller than the screen: scroll so the current item still
       // sits over the button.
       menu.scrollTop = Math.max(0, above - (Math.round(r.top) - top));
+    } else if (!resetScroll && before !== after && hi >= 0) {
+      reveal(menu.children[hi]);
     }
   }
 

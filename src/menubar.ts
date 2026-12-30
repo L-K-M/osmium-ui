@@ -246,10 +246,14 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     const vp = menuViewport();
     const top = Math.max(0, barTop + MENU_TOP);
     const left = clampMenuLeft(r.left, list.offsetWidth, vp.w);
+    const before = `${list.style.left}|${list.style.top}|` +
+      `${list.style.maxHeight}|${list.style.overflowX}|${list.style.overflowY}`;
     list.style.left = `${left}px`;
     list.style.top = `${top}px`;
-    if (fitMenuHeight(list, top, vp.h) && menu.highlighted >= 0)
-      menu.highlight(menu.highlighted);
+    fitMenuHeight(list, top, vp.h);
+    const after = `${list.style.left}|${list.style.top}|` +
+      `${list.style.maxHeight}|${list.style.overflowX}|${list.style.overflowY}`;
+    if (before !== after && menu.highlighted >= 0) menu.reveal();
   }
 
   /** Whether the bar or its open title has scrolled out of view. */

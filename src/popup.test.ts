@@ -337,3 +337,111 @@ describe("popup menus and the viewport", () => {
     expect(document.querySelector(".osm-menu")).toBeNull();
   });
 });
+
+describe("popup keyboard highlight through viewport changes", () => {
+  let btn: HTMLButtonElement;
+  let popup: Popup;
+  const COUNT = 80;
+  const SELECTED = 54;
+  const CONTENT = COUNT * 16; // 1280px of rows
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    Object.defineProperty(window, "innerWidth", { value: 420, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 285, configurable: true });
+    btn = document.createElement("button");
+    document.body.append(btn);
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement) {
+      return this.classList.contains("osm-menu") ? CONTENT + 2 : 0;
+    });
+    vi.spyOn(proto, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement) {
+      return this.classList.contains("osm-menu") ? 100 : 0;
+    });
+    vi.spyOn(proto, "clientHeight", "get").mockImplementation(function (
+      this: HTMLElement) {
+      if (!this.classList.contains("osm-menu")) return 0;
+      return (parseFloat(this.style.maxHeight) || CONTENT + 2) - 2;
+    });
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(function (
+      this: HTMLElement) {
+      return this.classList.contains("osm-menu") ? CONTENT : 0;
+    });
+    vi.spyOn(proto, "clientTop", "get").mockImplementation(function (
+      this: HTMLElement) {
+      return this.classList.contains("osm-menu") ? 1 : 0;
+    });
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement) {
+      if (this === btn) return new DOMRect(20, 100, 80, 19);
+      if (this.classList.contains("osm-menu")) {
+        const h = parseFloat(this.style.maxHeight) || CONTENT + 2;
+        return new DOMRect(parseFloat(this.style.left) || 0,
+                           parseFloat(this.style.top) || 0,
+                           parseFloat(this.style.width) || 100, h);
+      }
+      if (this.parentElement?.classList.contains("osm-menu")) {
+        const menu = this.parentElement;
+        const row = Array.from(menu.children).indexOf(this);
+        return new DOMRect(
+          (parseFloat(menu.style.left) || 0) + 1,
+          (parseFloat(menu.style.top) || 0) + 1 + row * 16 - menu.scrollTop,
+          98, 16);
+      }
+      return new DOMRect(0, 0, 0, 0);
+    });
+    popup = mountPopup(btn, {
+      items: Array.from({ length: COUNT }, (_, i) => `Item ${i + 1}`),
+      selected: SELECTED, onChange: () => {},
+    });
+  });
+
+  afterEach(() => {
+    popup.destroy();
+    vi.restoreAllMocks();
+  });
+
+  /** Whether row `i` is inside the menu's visible box. */
+  const visible = (menu: HTMLElement, i: number): boolean => {
+    const box = menu.getBoundingClientRect();
+    const top = box.top + menu.clientTop;
+    const bottom = top + menu.clientHeight;
+    const row = menu.children[i]!.getBoundingClientRect();
+    return row.top >= top && row.bottom <= bottom;
+  };
+
+  it("keeps the keyboard-highlighted row visible when the menu is resized", () => {
+    key(btn, "ArrowDown");
+    const menu = document.querySelector(".osm-menu") as HTMLElement;
+    key(menu, "End");
+    expect(menu.children[COUNT - 1]!.classList.contains("osm-highlight"))
+      .toBe(true);
+    expect(visible(menu, COUNT - 1)).toBe(true);
+    expect(menu.scrollTop).toBe(999);
+
+    Object.defineProperty(window, "innerHeight", { value: 220, configurable: true });
+    window.dispatchEvent(new Event("resize"));
+    expect(menu.style.maxHeight).toBe("218px");
+    expect(visible(menu, COUNT - 1)).toBe(true);
+    expect(menu.scrollTop).toBeGreaterThan(999);
+    expect(menu.scrollTop).toBeLessThanOrEqual(CONTENT - menu.clientHeight);
+  });
+
+  it("leaves manual menu scrolling alone", () => {
+    key(btn, "ArrowDown");
+    const menu = document.querySelector(".osm-menu") as HTMLElement;
+    key(menu, "End");
+    menu.scrollTop = 0;
+    menu.dispatchEvent(new Event("scroll"));
+    expect(menu.scrollTop).toBe(0);
+    // A page scroll that does not move the menu does not pull it back.
+    document.dispatchEvent(new Event("scroll"));
+    expect(menu.scrollTop).toBe(0);
+    // A resize that changes its geometry keeps the highlighted row visible.
+    Object.defineProperty(window, "innerHeight", { value: 220, configurable: true });
+    window.dispatchEvent(new Event("resize"));
+    expect(visible(menu, COUNT - 1)).toBe(true);
+  });
+});

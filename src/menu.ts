@@ -28,6 +28,8 @@ export interface MenuList {
   enabled(i: number): boolean;
   /** Highlight entry `i` if it can be chosen, else none. */
   highlight(i: number): void;
+  /** Scroll just enough to show the highlighted entry, if any. */
+  reveal(): void;
   /** Highlight the next item that can be chosen, down (1) or up (-1)
    * from the highlighted one, wrapping around. */
   step(d: 1 | -1): void;
@@ -80,22 +82,26 @@ export function openMenuList(entries: readonly MenuEntry[], label: string,
     itemEls().forEach((li, k) => li.classList.toggle("osm-highlight", k === hi));
     if (hi >= 0) {
       list.setAttribute("aria-activedescendant", `${id}-${hi}`);
-      reveal(itemEls()[hi]);
+      scrollToRow(itemEls()[hi]);
     } else {
       list.removeAttribute("aria-activedescendant");
     }
   }
 
   /** Scroll a tall menu just enough to show `li`, without moving the
-   * page around it. */
-  function reveal(li: HTMLElement | undefined): void {
-    if (!li || list.scrollHeight <= list.clientHeight) return;
+   * page around it or leaving the scroll outside its range. */
+  function scrollToRow(li: HTMLElement | undefined): void {
+    const max = list.scrollHeight - list.clientHeight;
+    if (!li || max <= 0) return;
     const box = list.getBoundingClientRect();
     const top = box.top + list.clientTop;
     const bottom = top + list.clientHeight;
     const row = li.getBoundingClientRect();
-    if (row.top < top) list.scrollTop -= top - row.top;
-    else if (row.bottom > bottom) list.scrollTop += row.bottom - bottom;
+    let next = list.scrollTop;
+    if (row.top < top) next -= top - row.top;
+    else if (row.bottom > bottom) next += row.bottom - bottom;
+    else return;
+    list.scrollTop = Math.max(0, Math.min(max, next));
   }
 
   return {
@@ -103,6 +109,7 @@ export function openMenuList(entries: readonly MenuEntry[], label: string,
     get highlighted() { return hi; },
     enabled,
     highlight,
+    reveal() { if (hi >= 0) scrollToRow(itemEls()[hi]); },
     step(d) {
       const n = entries.length;
       for (let k = 1; k <= n; k++) {
