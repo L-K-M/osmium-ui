@@ -25,7 +25,7 @@
 // document window that shouldn't.
 import { isModal } from "./modal.js";
 import { mountWindow } from "./window.js";
-import type { Activation, OsmiumWindow } from "./window.js";
+import type { Activation, OsmiumWindow, WindowKind } from "./window.js";
 
 export interface Size { w: number; h: number }
 
@@ -37,6 +37,10 @@ export type WindowOp =
 
 export interface HostOptions {
   title: string;
+  /** Defaults to "document". A "utility" window has the crosshatched
+   * top drag region of a floating palette (drawn from the HIG, not
+   * measured). */
+  kind?: WindowKind;
   /** Show the zoom box. `standard` is the zoomed size in a browser tab;
    * a native window zooms to its OsmiumWindowSpec size instead. */
   zoom?: { standard: Size };
@@ -242,6 +246,7 @@ export function hostWindow(el: HTMLElement,
 
   const win = mountWindow(el, {
     title: opts.title,
+    ...(opts.kind ? { kind: opts.kind } : {}),
     ...(opts.activation ? { activation: opts.activation } : {}),
     onClose: close,
     ...(opts.zoom ? { onZoom: zoom } : {}),

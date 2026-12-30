@@ -27,6 +27,9 @@ the original.
 a centered title that the pinstripes part around, the grow box, the
 1px drop shadow, inactive windows, windowshade, and a Get Info style
 information window (class `osm-info`, whose text dims when inactive).
+Utility windows (`kind: "utility"`), the small floating palettes of
+the time, replace the pinstripes with a crosshatch drag region across
+the top, drawn from the Mac OS 8 HIG.
 
 **Controls.**
 - Push buttons, including the default button's ring, pressed and dimmed.
@@ -319,6 +322,16 @@ custom properties.
 
 The demo's source (`demo/`) uses every control. It's the best place
 to see complete markup.
+
+Pass `kind: "utility"` to `mountWindow` or `hostWindow` for a utility
+window: the drag region across the top is crosshatched instead of
+pinstriped, with the same measured boxes, title, frame and content. It
+sits above document windows (`z-index: 20`; give it your own z-index to
+stack several). In a native app, `OsmiumWindowSpec(..., utility: true)`
+sets the NSWindow level to floating. The crosshatch pattern is drawn
+from the description and Figure 5-4 in Chapter 5 of the Mac OS 8 Human
+Interface Guidelines; it is not measured from Mac OS 8, while the rest
+of the window is.
 
 ### Indeterminate progress bar
 
@@ -1319,7 +1332,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 In a native window the Swift spec decides the geometry: `size` is the
 first and the zoomed (standard) size, both counting the 1px shadow, and
 `minSize` makes the window growable and zoomable. Give zoom and grow
-boxes only to pages whose spec has a `minSize`.
+boxes only to pages whose spec has a `minSize`. Pass `utility: true`
+for a page drawn with `kind: "utility"` and the window floats above
+document windows.
 
 Pages loaded from file URLs can't run module scripts, so bundle their
 scripts as classic scripts (for example with esbuild's

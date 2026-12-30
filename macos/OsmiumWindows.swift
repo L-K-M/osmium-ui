@@ -134,15 +134,21 @@ public struct OsmiumWindowSpec: Sendable {
     /// For a file URL, the folder the page may read from (its own
     /// folder by default); nil for other URLs.
     public let readAccessURL: URL?
+    /// A utility window (a small floating palette, kind: "utility" on
+    /// the page): kept at the floating window level above document
+    /// windows.
+    public let utility: Bool
 
     public init(url: URL, title: String, frameKey: String, size: NSSize,
-                minSize: NSSize? = nil, readAccessURL: URL? = nil) {
+                minSize: NSSize? = nil, readAccessURL: URL? = nil,
+                utility: Bool = false) {
         self.url = url
         self.title = title
         self.frameKey = frameKey
         self.size = size
         self.minSize = minSize
         self.readAccessURL = readAccessURL
+        self.utility = utility
     }
 }
 
@@ -326,6 +332,7 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         // Mac OS 8 windows cast a hard 1px shadow, which the page draws;
         // a soft AppKit shadow would ring it.
         w.hasShadow = false
+        if spec.utility { w.level = .floating }
         if let m = spec.minSize {
             w.minSize = m
             w.zoomAction = { [weak self, unowned hw] in self?.zoom(hw) }
