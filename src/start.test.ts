@@ -59,6 +59,9 @@ function defineFontFace(refuseOnce: boolean): void {
 
 beforeEach(async () => {
   vi.resetModules();
+  // Each test installs a new mock FontFaceSet. Keep sharing between
+  // copies within the test, but never reuse the previous page's state.
+  Reflect.deleteProperty(globalThis, Symbol.for("osmium-ui.runtime.v1"));
   document.documentElement.removeAttribute("style");
   document.head.innerHTML = "";
   defineFonts();
