@@ -29,6 +29,7 @@ import { beep } from "./controls.js";
 import type { DocumentId } from "./documents.js";
 import { el, swallowClick } from "./dom.js";
 import { registerDemoSprites, sprite } from "./icons.js";
+import { desktopOptions } from "./options.js";
 import type { SpriteName } from "./icons.js";
 import { registerPatterns } from "./patterns.js";
 import type { Pattern } from "./patterns.js";
@@ -300,6 +301,13 @@ for (const spec of WINDOWS) {
   });
   frameBalloons(w);
 
+  // Double-clicking the title bar folds or unfolds the window, when
+  // the Appearance window's option is on. Boxes keep their own clicks.
+  node.addEventListener("dblclick", (e) => {
+    if (!desktopOptions.doubleClickShade) return;
+    if ((e.target as Element).closest(".osm-box")) return;
+    shade(self());
+  });
   // A press in a window behind brings it forward. In its content the
   // press does nothing else (Mac OS 8 spends that click on activation);
   // on the titlebar it goes on to drag the window.
