@@ -1,3 +1,5 @@
+import { STEPPER_SPRITES } from "./steppersprites.js";
+
 // Mac OS 8.0 control bitmaps: push buttons, checkboxes, sliders,
 // scroll bars, pop-up buttons, bevel buttons and the menu bar's
 // corners, copied from a running Mac OS 8.0 (Keyboard and General
@@ -1229,4 +1231,5 @@ export const CONTROL_SPRITES: Record<string, readonly string[]> = {
   "sortdir-reversed": SORTDIR_REVERSED,
   arrows: arrowsSheet("0"),
   "arrows-inactive": arrowsSheet("8"),
+  ...STEPPER_SPRITES,
 };

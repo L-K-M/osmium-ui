@@ -3,8 +3,10 @@ https://github.com/L-K-M/osmium-ui
 
 Osmium UI's own code is released into the public domain under the
 Unlicense (see LICENSE): the TypeScript and CSS, the Swift window host,
-the TrueType writer and the bitmap font encoding, and the four arrow
-glyphs (U+2190..2193) added to Charcoal 12 and Geneva 10.
+the TrueType writer and the bitmap font encoding, the four arrow
+glyphs (U+2190..2193) added to Charcoal 12 and Geneva 10, and the little
+arrow bitmaps in src/steppersprites.ts (drawn from the Mac OS 8 Human
+Interface Guidelines figures, not captured from the system).
 
 The Unlicense does not cover the Mac OS 8 material that Osmium UI
 reproduces. These bitmaps were captured or redrawn pixel for pixel from
@@ -15,7 +17,8 @@ Interface Guidelines (1997) and from Mac OS 8.0's Appearance Extension:
   (every glyph but the four arrows above), from which installOsmium()
   builds browser fonts at run time;
 - the alert icons in src/alertsprites.ts;
-- the control bitmaps in src/controlsprites.ts;
+- the control bitmaps in src/controlsprites.ts, other than the little
+  arrow bitmaps in src/steppersprites.ts;
 - the window sprites in src/sprites.ts.
 
 This project does not dedicate that material to the public domain and

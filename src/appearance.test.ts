@@ -177,7 +177,10 @@ describe("the default appearance", () => {
     // since (the list view's sort order button, the chasing arrows, the
     // indeterminate progress bar) are left out.
     const added = new Set(["sortdir", "sortdir-reversed", "arrows",
-                           "arrows-inactive", "barber", "barber-inactive"]);
+                           "arrows-inactive", "barber", "barber-inactive",
+                           "stepper-up", "stepper-up-pressed",
+                           "stepper-up-disabled", "stepper-down",
+                           "stepper-down-pressed", "stepper-down-disabled"]);
     const all = allSprites().filter(([n]) => !added.has(n))
       .map(([n, r]) => n + "\n" + spriteSvg(r)).join("\n");
     expect(createHash("sha256").update(all).digest("hex")).toBe(

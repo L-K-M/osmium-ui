@@ -46,6 +46,8 @@ export type {
 } from "./contextmenu.js";
 export { mountTabs } from "./tabs.js";
 export type { OsmiumTabs, TabsOptions } from "./tabs.js";
+export { mountStepper } from "./stepper.js";
+export type { OsmiumStepper, StepperOptions } from "./stepper.js";
 export { mountTextArea } from "./edittext.js";
 export type { OsmiumTextArea } from "./edittext.js";
 export { mountTextView } from "./textview.js";
