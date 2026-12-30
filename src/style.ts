@@ -22,13 +22,13 @@ export function addRootStyle(
   css: string,
   declarations: readonly (readonly [string, string])[],
   options: RootStyleOptions = {},
-): void {
+): HTMLStyleElement | null {
   const style = document.createElement("style");
   for (const [key, value] of Object.entries(options.data ?? {}))
     style.dataset[key] = value;
   style.textContent = css;
   (document.head ?? document.documentElement).appendChild(style);
-  if (style.sheet) return;
+  if (style.sheet) return style;
   // The browser refused the sheet (CSP style-src without 'unsafe-inline'):
   // take the dead element out and put the properties on the root.
   style.remove();
@@ -37,4 +37,5 @@ export function addRootStyle(
     if (options.preserveInline && root.getPropertyValue(name) !== "") continue;
     root.setProperty(name, value);
   }
+  return null;
 }

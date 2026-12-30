@@ -30,11 +30,14 @@
 // other than Lavender follow Mozilla's reverse engineering (see
 // controlsprites.ts).
 //
-// State: this module owns the page's current appearance and the app
-// sprites registered to follow the accent. It writes custom properties
-// inline on document.documentElement, which beat the :root defaults in
-// osmium.css and installOsmium()'s sprite rule whatever order they
-// load in.
+// State: the shared runtime (runtime.ts) holds the page's current
+// appearance and the app sprites registered to follow the accent, so
+// two copies of the library in one page agree. It writes custom
+// properties inline on document.documentElement, which beat the :root
+// defaults in osmium.css and installOsmium()'s sprite rule whatever
+// order they load in.
+import { runtime } from "./runtime.js";
+import type { RuntimeState } from "./runtime.js";
 import { allSprites, spriteUrl } from "./sprites.js";
 import type { Palette } from "./sprites.js";
 
@@ -259,7 +262,30 @@ const DEFAULT_APPEARANCE: Appearance = Object.freeze({
   highlight: Object.freeze({ release: "8.0", name: "Purple" } as const),
 });
 
-let current: Appearance = DEFAULT_APPEARANCE;
+function isDefault(a: Appearance): boolean {
+  const accent = a.accent, highlight = a.highlight;
+  return "name" in accent && accent.release === "8.0" &&
+    accent.name === "Lavender" && typeof highlight === "object" &&
+    "name" in highlight && highlight.release === "8.0" &&
+    highlight.name === "Purple";
+}
+
+type ActiveState = RuntimeState & { appearance: Appearance };
+
+/** The shared state, reset to the default if the root's inline style
+ * was cleared (which removes every custom property setAppearance wrote,
+ * so the page is back to what osmium.css's :root says). */
+function state(): ActiveState {
+  const s = runtime();
+  if (!s.appearance) {
+    s.appearance = DEFAULT_APPEARANCE;
+  } else if (document.documentElement.style.length === 0 &&
+             (!isDefault(s.appearance) || s.following.size > 0)) {
+    s.appearance = DEFAULT_APPEARANCE;
+    s.following.clear();
+  }
+  return s as ActiveState;
+}
 
 // ---- colors ---------------------------------------------------------------
 
@@ -520,12 +546,6 @@ const ACCENT_SPRITES = new Set([
   "disclosure-right", "disclosure-down",
 ]);
 
-/** App sprites registered to follow the accent, by name, so that
- * registering a name again replaces it. */
-const following = new Map<string, {
-  readonly rows: readonly string[]; readonly palette: Palette;
-}>();
-
 const spriteProperty = (name: string) => `--osm-sprite-${name}`;
 
 function writeSprite(name: string, rows: readonly string[],
@@ -535,7 +555,8 @@ function writeSprite(name: string, rows: readonly string[],
 }
 
 /** Write every custom property the appearance sets. */
-function write(appearance: Appearance): void {
+function write(appearance: Appearance,
+               following: RuntimeState["following"]): void {
   const resolved = resolve(appearance);
   const style = document.documentElement.style;
   resolved.ramp.forEach((c, i) => style.setProperty(`--osm-accent-${i}`, c));
@@ -573,20 +594,21 @@ export function setAppearance(change: {
     if (key !== "accent" && key !== "highlight")
       throw new TypeError(`setAppearance has no ${JSON.stringify(key)}; ` +
                           "it takes { accent?, highlight? }");
+  const s = state();
   const next: Appearance = Object.freeze({
-    accent: change.accent === undefined ? current.accent
+    accent: change.accent === undefined ? s.appearance.accent
       : normalizeAccent(change.accent),
-    highlight: change.highlight === undefined ? current.highlight
+    highlight: change.highlight === undefined ? s.appearance.highlight
       : normalizeHighlight(change.highlight),
   });
-  write(next);
-  current = next;
+  write(next, s.following);
+  s.appearance = next;
 }
 
 /** The page's appearance: what setAppearance last set (colors as
  * lowercase #rrggbb), Lavender and Purple before that. */
 export function getAppearance(): Appearance {
-  return current;
+  return state().appearance;
 }
 
 /** The accent in Apple's `release` list closest in look to `color`: the
@@ -631,21 +653,23 @@ export function nearestAccent(color: string,
  * replaces them. */
 export function followAccent(sprites: Iterable<[string, readonly string[]]>,
                              palette: Palette): void {
-  const accent = accentPalette(resolve(current));
+  const s = state();
+  const accent = accentPalette(resolve(s.appearance));
   // Draw them all first, so a bad grid throws before anything changes.
   const drawn = [...sprites].map(([name, rows]) =>
     [name, rows, spriteUrl(rows, { ...accent, ...palette })] as const);
   for (const [name, rows, url] of drawn) {
     document.documentElement.style.setProperty(spriteProperty(name), url);
-    following.set(name, { rows, palette });
+    s.following.set(name, { rows, palette });
   }
 }
 
 /** Stop redrawing app sprites that now keep fixed colors, and drop
  * their inline value, which would outrank the fixed one. */
 export function unfollowAccent(names: Iterable<string>): void {
+  const s = state();
   for (const name of names) {
-    if (!following.delete(name)) continue;
+    if (!s.following.delete(name)) continue;
     document.documentElement.style.removeProperty(spriteProperty(name));
   }
 }
