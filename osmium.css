@@ -1100,8 +1100,11 @@
 .osm-kbd .osm-colhead:focus-visible {
   outline: 2px solid var(--osm-focus-ring); outline-offset: 1px;
 }
-/* Headers run edge to edge under the placard: ring them inside. */
+/* Headers run edge to edge under the placard: ring them inside. The
+   sorted column's face is #888, where the accent ring has only 1.37:1
+   contrast; black has 5.71:1 there (11.7:1 on the #ccc unsorted face). */
 .osm-kbd .osm-colhead:focus-visible { outline-offset: -3px; }
+.osm-kbd .osm-colhead.osm-sorted:focus-visible { outline-color: #000; }
 .osm-kbd .osm-menubar-title:focus-visible {
   outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
 }
