@@ -570,8 +570,8 @@ Measured in Mac OS 8.0 with Finder 8.0 (in an emulator, 640 x 480):
   included. A click on a separator closes it too.
 - **Look.** A menu bar menu's: outline, bevel, shadow, 16px items,
   6px separators, and the widest item plus 29px. A highlighted first or
-  last item also colors the bevel row it sits on (Mac OS 8.0's menu bar
-  menus do so too; Osmium's don't yet). Rendered at 1x,
+  last item also colors the bevel row it sits on, as in Mac OS 8.0's
+  menu bar menus. Rendered at 1x,
   five captured menus (a list-view row, an icon, empty window space,
   the desktop and the Trash, two of them flipped and two pushed back)
   and five highlights (first, middle and last items) match with 0
