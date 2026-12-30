@@ -1,35 +1,100 @@
 // @vitest-environment happy-dom
 // The scroll bar's track press and its auto-repeat: happy-dom lays nothing
-// out, so the bar, arrows and thumb get their boxes stubbed.
+// out, so the bar, arrows, thumb, scrolling extent and clamped scroll
+// position are simulated, including the thumb moving after each step.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachScrollbar } from "./controls.js";
+import type { ScrollAxis } from "./controls.js";
 
 function rect(left: number, top: number, width: number, height: number) {
   return { left, top, right: left + width, bottom: top + height,
     width, height, x: left, y: top, toJSON() {} } as DOMRect;
 }
 
-function mount() {
+interface MountOptions {
+  axis?: ScrollAxis;
+  /** The scrollable extent beyond the page. */
+  max?: number;
+  /** Scroll position at mount. */
+  at?: number;
+  /** The view's page size along the axis. */
+  page?: number;
+  /** The bar's length. */
+  bar?: number;
+}
+
+/** A bar 200 long over a 200px page; the view clamps its scroll position
+ * and the thumb repositions from a scroll event, as in a browser. */
+function mount({ axis = "vertical", max = 60, at = 0, page = 200,
+                 bar: length = 200 }: MountOptions = {}) {
   const host = document.createElement("div");
   const view = document.createElement("div");
   host.append(view);
   document.body.append(host);
-  Object.defineProperty(view, "scrollHeight", { value: 1000, configurable: true });
-  Object.defineProperty(view, "clientHeight", { value: 100, configurable: true });
-  view.scrollTop = 0;
-  const sb = attachScrollbar(host, view, 16);
-  const bar = host.querySelector<HTMLElement>(".osm-scrollbar")!;
-  const up = bar.querySelector<HTMLElement>(".osm-sb-up")!;
-  const down = bar.querySelector<HTMLElement>(".osm-sb-down")!;
+  const vertical = axis === "vertical";
+  const pageProp = vertical ? "clientHeight" : "clientWidth";
+  const extentProp = vertical ? "scrollHeight" : "scrollWidth";
+  const posProp = vertical ? "scrollTop" : "scrollLeft";
+  Object.defineProperty(view, pageProp, { value: page, configurable: true });
+  Object.defineProperty(view, extentProp, { value: page + max,
+                                             configurable: true });
+  let pos = 0;
+  Object.defineProperty(view, posProp, {
+    configurable: true,
+    get: () => pos,
+    set: (v: number) => {
+      const next = Math.max(0, Math.min(max, Math.round(v)));
+      const changed = next !== pos;
+      pos = next;
+      if (changed) view.dispatchEvent(new Event("scroll"));
+    },
+  });
+  const sb = attachScrollbar(host, view, 16, axis);
+  const bar = host.querySelector<HTMLElement>(
+    vertical ? ".osm-scrollbar" : ".osm-hscrollbar")!;
+  const back = bar.querySelector<HTMLElement>(
+    vertical ? ".osm-sb-up" : ".osm-sb-left")!;
+  const forward = bar.querySelector<HTMLElement>(
+    vertical ? ".osm-sb-down" : ".osm-sb-right")!;
   const thumb = bar.querySelector<HTMLElement>(".osm-sb-thumb")!;
-  Object.defineProperty(bar, "offsetHeight", { value: 200, configurable: true });
-  Object.defineProperty(thumb, "offsetTop", { value: 15, configurable: true });
-  bar.getBoundingClientRect = () => rect(0, 0, 16, 200);
-  up.getBoundingClientRect = () => rect(0, 0, 16, 16);
-  down.getBoundingClientRect = () => rect(0, 184, 16, 16);
-  thumb.getBoundingClientRect = () => rect(0, 15, 16, 17);
+  Object.defineProperty(bar, vertical ? "offsetHeight" : "offsetWidth",
+                        { value: length, configurable: true });
+  // The thumb's position follows what placeThumb writes, starting at 15.
+  if (vertical) {
+    Object.defineProperty(thumb, "offsetTop", {
+      configurable: true,
+      get: () => {
+        const v = parseFloat(thumb.style.top);
+        return Number.isFinite(v) ? v : 15;
+      },
+    });
+  } else {
+    Object.defineProperty(thumb, "offsetLeft", {
+      configurable: true,
+      get: () => {
+        const v = parseFloat(thumb.style.left);
+        return Number.isFinite(v) ? v : 15;
+      },
+    });
+  }
+  if (vertical) {
+    bar.getBoundingClientRect = () => rect(0, 0, 16, length);
+    back.getBoundingClientRect = () => rect(0, 0, 16, 16);
+    forward.getBoundingClientRect = () => rect(0, length - 16, 16, 16);
+  } else {
+    bar.getBoundingClientRect = () => rect(0, 0, length, 16);
+    back.getBoundingClientRect = () => rect(0, 0, 16, 16);
+    forward.getBoundingClientRect = () => rect(length - 16, 0, 16, 16);
+  }
+  // Attach update ran before the boxes existed; set the start position now.
+  view[posProp] = at;
   sb.update();
-  return { host, view, sb, bar, thumb };
+  const posNow = () => (view as unknown as Record<string, number>)[posProp]!;
+  const thumbNow = () => (vertical ?
+    thumb.offsetTop : thumb.offsetLeft);
+  return { host, view, sb, bar, thumb, posNow, thumbNow,
+    point: (along: number): [number, number] => vertical ? [8, along]
+      : [along, 8] };
 }
 
 const press = (el: Element, x: number, y: number, type = "pointerdown") =>
@@ -48,35 +113,61 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("attachScrollbar's track press", () => {
-  it("pages while the pointer is held on the track, then stops off it", () => {
-    const { view, bar } = mount();
-    // Press below the thumb (thumb rows 15..32 in a 200px bar).
-    press(bar, 8, 120);
-    // One page: the view's 100px page less one 16px line.
-    expect(view.scrollTop).toBe(84);
+describe.each(["vertical", "horizontal"] as const)(
+  "attachScrollbar's %s track press", (axis) => {
+  it("pages down and holds at the end while the thumb moves past", () => {
+    const { bar, posNow, thumbNow, point } = mount({ axis, max: 60 });
+    expect(thumbNow()).toBe(15);
+    const [x, y] = point(54); // below the thumb's rows 15..31
+    press(bar, x, y);
+    expect(posNow()).toBe(60); // one page down, clamped to the end
+    expect(thumbNow()).toBe(168);
     vi.advanceTimersByTime(250);
-    expect(view.scrollTop).toBe(168);
-    // Dragging off the bar stops the repeat though the press lasts.
-    press(bar, 300, 400, "pointermove");
+    expect(posNow()).toBe(60);
+    expect(thumbNow()).toBe(168);
+    // The repeat continues in the same direction, not back to the start.
     vi.advanceTimersByTime(500);
-    expect(view.scrollTop).toBe(168);
-    // Back on the track, it pages again.
-    press(bar, 8, 120, "pointermove");
-    vi.advanceTimersByTime(50);
-    expect(view.scrollTop).toBe(252);
-    press(bar, 8, 120, "pointerup");
-    vi.advanceTimersByTime(500);
-    expect(view.scrollTop).toBe(252);
+    expect(posNow()).toBe(60);
+    press(bar, x, y, "pointerup");
   });
 
-  it("stops over an arrow too", () => {
-    const { view, bar } = mount();
-    press(bar, 8, 120);
+  it("pages up and holds at the start while the thumb moves past", () => {
+    const { bar, posNow, thumbNow, point } = mount({ axis, max: 60,
+                                                     at: 60 });
+    expect(thumbNow()).toBe(168);
+    const [x, y] = point(54); // above the thumb's rows 168..169
+    press(bar, x, y);
+    expect(posNow()).toBe(0);
+    expect(thumbNow()).toBe(15);
     vi.advanceTimersByTime(250);
-    const at = view.scrollTop;
-    press(bar, 8, 8, "pointermove"); // the up arrow
+    expect(posNow()).toBe(0);
     vi.advanceTimersByTime(500);
-    expect(view.scrollTop).toBe(at);
+    expect(posNow()).toBe(0);
+    press(bar, x, y, "pointerup");
+  });
+
+  it("stops off the bar and resumes on the pressed side", () => {
+    const { bar, posNow, point } = mount({ axis, max: 1800 });
+    const [x, y] = point(170);
+    press(bar, x, y);
+    expect(posNow()).toBe(184);
+    vi.advanceTimersByTime(250);
+    expect(posNow()).toBe(368);
+    // Outside the bar (far along its axis) stops the repeat.
+    const [ox, oy] = point(600);
+    press(bar, ox, oy, "pointermove");
+    vi.advanceTimersByTime(500);
+    expect(posNow()).toBe(368);
+    // Back at the original side of the thumb, it pages on.
+    press(bar, x, y, "pointermove");
+    vi.advanceTimersByTime(50);
+    expect(posNow()).toBe(552);
+    // Over an arrow also stops it.
+    press(bar, ...point(8), "pointermove");
+    vi.advanceTimersByTime(500);
+    expect(posNow()).toBe(552);
+    press(bar, x, y, "pointerup");
+    vi.advanceTimersByTime(500);
+    expect(posNow()).toBe(552);
   });
 });

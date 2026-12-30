@@ -791,23 +791,22 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
     });
   }
 
-  // Track: page toward the pointer until the thumb reaches it.
+  // Track: page toward the pointer until the thumb reaches it. The
+  // direction is fixed when the press starts, as on a Mac OS scroll bar:
+  // the thumb moves past a stationary pointer, and still pages the way
+  // the press started instead of turning around. Leaving the track and
+  // its arrows stops it; coming back resumes the same direction.
   bar.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target !== bar || ax.max() <= 0) return;
     const line = lineOf();
     const page = Math.max(line, ax.page() - line);
-    repeat(bar, e, (x, y) => {
-      const t = ax.thumb(), p = ax.along(x, y);
-      if (p < t) ax.scrollTo(ax.pos() - page);
-      else if (p > t + THUMB_LEN) ax.scrollTo(ax.pos() + page);
-    }, (x, y) => {
-      // Hold to page only while the pointer stays on the track, clear of
-      // the arrows and the thumb (as a Mac OS scroll bar does).
-      if (!inside(bar, x, y) || inside(back, x, y) || inside(forward, x, y))
-        return false;
-      const t = ax.thumb(), p = ax.along(x, y);
-      return p < t || p > t + THUMB_LEN;
-    });
+    const p = ax.along(e.clientX, e.clientY);
+    const t = ax.thumb();
+    const dir = p < t ? -1 : p > t + THUMB_LEN ? 1 : 0;
+    if (!dir) return;
+    repeat(bar, e, () => { ax.scrollTo(ax.pos() + dir * page); },
+      (x, y) => inside(bar, x, y) && !inside(back, x, y) &&
+        !inside(forward, x, y));
   });
 
   // Thumb: drag, scrolling live.
