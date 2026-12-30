@@ -334,6 +334,21 @@ describe("empty and loading", () => {
     expect(empty.hidden).toBe(true);
   });
 
+  it("does not re-measure a placeholder whose text did not change", async () => {
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    const { list } = mount({ emptyText: "No hosts yet." }, []);
+    await Promise.resolve();
+    getContext.mockClear();
+    list.setRows([]);
+    expect(getContext).not.toHaveBeenCalled();
+    list.setLoading("loading");
+    list.setLoadingText("Scanning...");
+    list.setRows([]);
+    getContext.mockClear();
+    list.setRows([]);
+    expect(getContext).not.toHaveBeenCalled();
+  });
+
   it("changes the placeholder texts in place", () => {
     const { list, q } = mount({ emptyText: "No hosts yet." }, []);
     const empty = q(".osm-lv-empty");
@@ -727,5 +742,38 @@ describe("window rendering", () => {
     expect(q(".osm-lv-rows").children.length).toBe(20);
     expect(Array.from(q(".osm-lv-rows").children)
       .some((r) => r.hasAttribute("aria-rowindex"))).toBe(false);
+  });
+});
+
+describe("wheel over the header strip", () => {
+  it("scrolls the rows beneath it instead of doing nothing", () => {
+    const { view, q } = mount({}, hosts(100));
+    Object.defineProperty(view, "scrollHeight", { value: 100 * ROW_H,
+                                                  configurable: true });
+    Object.defineProperty(view, "clientHeight", { value: 100,
+                                                  configurable: true });
+    Object.defineProperty(view, "scrollWidth", { value: 400,
+                                                 configurable: true });
+    Object.defineProperty(view, "clientWidth", { value: 300,
+                                                 configurable: true });
+    const heads = q(".osm-lv-heads");
+    const e = new WheelEvent("wheel", { bubbles: true, cancelable: true,
+      deltaY: 38, deltaMode: 0 });
+    heads.dispatchEvent(e);
+    expect(view.scrollTop).toBe(38);
+    expect(e.defaultPrevented).toBe(true);
+    // A sideways trackpad gesture scrolls the columns.
+    heads.dispatchEvent(new WheelEvent("wheel", { bubbles: true,
+      cancelable: true, deltaX: 25 }));
+    expect(view.scrollLeft).toBe(25);
+    // With no overflow the page keeps the wheel.
+    const e2 = new WheelEvent("wheel", { bubbles: true, cancelable: true,
+      deltaY: 38 });
+    view.scrollTop = 0;
+    Object.defineProperty(view, "scrollHeight", { value: 100,
+                                                  configurable: true });
+    heads.dispatchEvent(e2);
+    expect(view.scrollTop).toBe(0);
+    expect(e2.defaultPrevented).toBe(false);
   });
 });

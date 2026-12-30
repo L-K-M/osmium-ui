@@ -791,19 +791,27 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
     });
   }
 
-  // Track: page toward the pointer until the thumb reaches it.
+  // Track: page in the direction the press started, only while the
+  // pointer stays on that side of the current thumb. The direction is
+  // fixed at pointerdown so a moving thumb doesn't turn the repeat
+  // around, but when the thumb reaches or passes the pointer the press
+  // stops, and it resumes only if the pointer moves to that side of the
+  // thumb again. Leaving the track or moving over its arrows also stops.
   bar.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target !== bar || ax.max() <= 0) return;
     const line = lineOf();
     const page = Math.max(line, ax.page() - line);
-    repeat(bar, e, (x, y) => {
-      const t = ax.thumb(), p = ax.along(x, y);
-      if (p < t) ax.scrollTo(ax.pos() - page);
-      else if (p > t + THUMB_LEN) ax.scrollTo(ax.pos() + page);
-    }, (x, y) => {
-      const t = ax.thumb(), p = ax.along(x, y);
-      return p < t || p > t + THUMB_LEN;
-    });
+    const p = ax.along(e.clientX, e.clientY);
+    const t = ax.thumb();
+    const dir = p < t ? -1 : p > t + THUMB_LEN ? 1 : 0;
+    if (!dir) return;
+    repeat(bar, e, () => { ax.scrollTo(ax.pos() + dir * page); },
+      (x, y) => {
+        if (!inside(bar, x, y) || inside(back, x, y) ||
+            inside(forward, x, y)) return false;
+        const at = ax.thumb(), along = ax.along(x, y);
+        return dir < 0 ? along < at : along > at + THUMB_LEN;
+      });
   });
 
   // Thumb: drag, scrolling live.
