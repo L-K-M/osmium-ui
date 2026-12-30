@@ -209,6 +209,29 @@ describe("showAlert", () => {
     d.close();
   });
 
+  it("decides presence by trimmed text and keeps meaningful spacing", async () => {
+    const a = show({ kind: "caution", message: "  \n",
+      explanation: "Save draft?" });
+    const exp = a.element.querySelector(".osm-alert-explanation")!;
+    expect(exp.textContent).toBe("Save draft?");
+    expect(a.element.getAttribute("aria-labelledby")).toBe(exp.id);
+    expect(a.element.hasAttribute("aria-describedby")).toBe(false);
+    a.close();
+    const b = show({ kind: "note", message: "", explanation: "   " });
+    expect(b.element.querySelector(".osm-alert-explanation")).toBeNull();
+    expect(b.element.getAttribute("aria-label")).toBe("Note alert");
+    b.close();
+    const c = show({ kind: "caution", message: "  Save  ",
+      explanation: "  Now  " });
+    const msg = c.element.querySelector(".osm-alert-message")!;
+    const note = c.element.querySelector(".osm-alert-explanation")!;
+    expect(msg.textContent).toBe("  Save  ");
+    expect(note.textContent).toBe("  Now  ");
+    expect(c.element.getAttribute("aria-labelledby")).toBe(msg.id);
+    expect(c.element.getAttribute("aria-describedby")).toBe(note.id);
+    c.close();
+  });
+
   it("stays hidden until laid out, then takes the focus", async () => {
     const a = show();
     expect(a.element.style.visibility).toBe("hidden");
