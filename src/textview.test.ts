@@ -461,6 +461,23 @@ describe("TextEdit highlight outline", () => {
     expect(highlightBands({ x: 10, line: 0 }, { x: 0, line: 1 }, false,
                           W, 16)).toHaveLength(1);
   });
+
+  it("mirrors the bands for right-to-left text", () => {
+    expect(highlightBands({ x: 521, line: 0 }, { x: 488, line: 0 },
+                          false, W, 16, true))
+      .toEqual([{ top: 0, bottom: 16, x0: 488, x1: 521 }]);
+    expect(highlightBands({ x: 500, line: 0 }, { x: 100, line: 2 },
+                          false, W, 16, true))
+      .toEqual([
+        { top: 0, bottom: 16, x0: 0, x1: 500 },
+        { top: 16, bottom: 32, x0: 0, x1: W },
+        { top: 32, bottom: 48, x0: 100, x1: W },
+      ]);
+    // Reaching the line's end runs to the left edge in RTL.
+    expect(highlightBands({ x: 500, line: 0 }, { x: 100, line: 0 },
+                          true, W, 16, true))
+      .toEqual([{ top: 0, bottom: 16, x0: 0, x1: 500 }]);
+  });
 });
 
 /** Lay the mirror out the way Chromium does, which happy-dom doesn't:

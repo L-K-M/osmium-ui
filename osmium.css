@@ -1385,6 +1385,12 @@
 }
 .osm-inactive .osm-textview > .osm-scrollbar { background: #fff; }
 .osm-inactive .osm-textview-strip { border-top-color: #555; }
+/* TextEdit drew no focus ring, but a read-only document has no caret
+   either. While the keyboard drives, outline the view so focus is
+   visible. */
+.osm-kbd .osm-textview:focus-within {
+  outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
+}
 
 /* ---- Balloon Help ---------------------------------------------------- */
 /* A help balloon (balloon.ts): the body is a 9-slice of the Mac OS 8.0
@@ -1405,7 +1411,7 @@
   border: solid transparent; border-width: 6px 7px 7px 6px;
   border-image: var(--osm-sprite-balloon) 6 7 7 6 fill / 6px 7px 7px 6px;
   color: #000; font: var(--osm-font-caption);
-  text-align: left; letter-spacing: normal; text-transform: none;
+  text-align: start; letter-spacing: normal; text-transform: none;
   font-synthesis: none; -webkit-font-smoothing: none;
   pointer-events: none; cursor: default;
   user-select: none; -webkit-user-select: none;

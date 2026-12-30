@@ -187,11 +187,29 @@ export interface Band { top: number; bottom: number; x0: number; x1: number }
  * tall: from the start to the rectangle's right edge, whole lines, then
  * from its left edge to the end. A start at the beginning of a line
  * begins at the left edge; `toEdge` runs the last line to the right
- * edge (the selection goes on past its end). */
+ * edge (the selection goes on past its end). With `rtl`, the same
+ * region runs the other way: from the start's right edge to the left
+ * edge, whole lines, then to the end's left edge. */
 export function highlightBands(start: { x: number; line: number },
                                end: { x: number; line: number },
                                toEdge: boolean, width: number,
-                               lh: number): Band[] {
+                               lh: number, rtl = false): Band[] {
+  if (rtl) {
+    if (end.line === start.line)
+      return [{ top: start.line * lh, bottom: (start.line + 1) * lh,
+                x0: toEdge ? 0 : end.x, x1: start.x }]
+        .filter((b) => b.x1 > b.x0);
+    const bands: Band[] = [
+      { top: start.line * lh, bottom: (start.line + 1) * lh,
+        x0: 0, x1: start.x },
+    ];
+    if (end.line > start.line + 1)
+      bands.push({ top: (start.line + 1) * lh, bottom: end.line * lh,
+                   x0: 0, x1: width });
+    bands.push({ top: end.line * lh, bottom: (end.line + 1) * lh,
+                 x0: toEdge ? 0 : end.x, x1: width });
+    return bands.filter((b) => b.x1 > b.x0);
+  }
   const x1 = toEdge ? width : end.x;
   if (end.line === start.line)
     return [{ top: start.line * lh, bottom: (start.line + 1) * lh,
@@ -629,14 +647,18 @@ export function mountTextView(host: HTMLElement,
     const node = syncMirror();
     const lh = lineHeight();
     const width = layer.clientWidth;
-    const start = measure(node, s, false);
+    const style = getComputedStyle(textarea);
+    const rtl = style.direction === "rtl";
+    // In RTL the selection starts at the first character's right edge
+    // and ends at the last character's left edge.
+    const start = measure(node, s, rtl);
     // The text's first pixel column, 1px inside the text rectangle: a
     // selection starting there starts at the rectangle's edge.
-    const pen = parseFloat(getComputedStyle(textarea).paddingLeft) || 0;
-    if (start.x <= pen) start.x = 0;
-    const end = measure(node, t - 1, true);
+    const pen = parseFloat(style.paddingLeft) || 0;
+    if (!rtl && start.x <= pen) start.x = 0;
+    const end = measure(node, t - 1, !rtl);
     const toEdge = textarea.value[t - 1] === "\n" || t === textarea.value.length;
-    const bands = highlightBands(start, end, toEdge, width, lh);
+    const bands = highlightBands(start, end, toEdge, width, lh, rtl);
     const dy = -textarea.scrollTop;
     const rects = inactive ? outlineRects(bands)
       : bands.map((b) => ({ x: b.x0, y: b.top, w: b.x1 - b.x0,
