@@ -80,7 +80,9 @@ and ten punctuation marks (curly quotes, bullet, ellipsis, dashes, © and
   with keyboard navigation. Menu bar titles move with the arrow keys
   while closed (Home and End go to the ends), and open with Return,
   Space or Down.
-- Lists support arrow keys, Home/End, Page Up/Down and typing a name.
+- Lists support arrow keys, Home/End, Page Up/Down and typing a name
+  including spaces. Return opens the selected row when `onOpen` is set.
+  When a focused row control is removed, focus returns to the list.
 - Scroll bars have auto-repeating arrows and a draggable thumb.
 - Focus rings appear only while you use the keyboard, except on edit
   text: a field shows its ring however it got the focus, because the
@@ -1098,7 +1100,9 @@ even while the row is filtered out. While the list is scrolled, the row
 at the top of the view stays put as rows arrive above it; at the very
 top, arrivals show. `{ scroll: "top" }` goes back to the top and then to
 the selection, for a new order. `cell` gets the cell's width, so you can
-shorten a date as its column narrows, as the Finder does.
+shorten a date as its column narrows, as the Finder does. Focus stays on
+a control in a row that is kept; when its row or control leaves, the
+grid takes the keyboard back instead of losing focus to the page.
 
 **Controls in rows.** A press on a button, input, label, link or an
 element marked `data-osm-control` inside a cell belongs to that
