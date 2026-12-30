@@ -204,7 +204,10 @@ html.desk { height: 100%; background: #9999cc; }
 .apr-panel { position: absolute; inset: 0; }
 .apr-row { position: absolute; left: 0; right: 0; height: 38px; }
 .apr-row > * { position: absolute; }
-.apr-title { right: calc(100% - 115px); top: 1px; white-space: nowrap; }
+.apr-title {
+  left: 0; right: auto; top: 1px; width: 115px;
+  text-align: right; white-space: nowrap;
+}
 .apr-pop { left: 121px; top: 0; width: 180px; }
 .apr-row > .osm-checkbox { left: 121px; top: 1px; white-space: nowrap; }
 .apr-caption { left: 123px; top: 20px; white-space: nowrap; }

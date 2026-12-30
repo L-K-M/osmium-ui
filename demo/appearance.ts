@@ -2,8 +2,9 @@
 // control panel, whose tabs osmium.css's are measured from. The tab
 // control fills the window; each pane holds a few settings, a titled
 // pop-up or a checkbox with a Geneva 9 caption under it. Highlight
-// Color and Variation work: they call setAppearance, which recolors
-// every window on the page. The other settings are for show.
+// Color, Variation and the double-click title bar option work;
+// Highlight Color and Variation call setAppearance, which recolors every
+// window on the page. The other settings are for show.
 //
 // Mac OS 9.0's pop-ups show a 21 x 12 swatch beside each color name;
 // Osmium's pop-ups have no item icons, so these list names only.
@@ -15,6 +16,7 @@ import type {
   Highlight85, HighlightChoice, Popup, Variation85,
 } from "../src/index.js";
 import { checkbox, el } from "./dom.js";
+import { desktopOptions } from "./options.js";
 import type { WindowContent, WindowEnv } from "./windows.js";
 
 type Setting =
@@ -22,7 +24,8 @@ type Setting =
       caption: string }
   | { kind: "highlight"; title: string; caption: string }
   | { kind: "variation"; title: string; caption: string }
-  | { kind: "checkbox"; title: string; on: boolean; caption: string };
+  | { kind: "checkbox"; title: string; on: boolean; caption: string;
+      option?: "doubleClickShade" };
 
 interface Tab { title: string; settings: readonly Setting[] }
 
@@ -47,7 +50,8 @@ const TABS: readonly Tab[] = [
     { kind: "checkbox", title: "Smart Scrolling", on: false,
       caption: "proportional scroll boxes, both arrows at one end" },
     { kind: "checkbox", title: "Double-click title bar to collapse windows",
-      on: true, caption: "windowshade without the collapse box" },
+      on: desktopOptions.doubleClickShade, option: "doubleClickShade",
+      caption: "windowshade without the collapse box" },
   ] },
 ];
 
@@ -148,6 +152,13 @@ function settingRow(s: Setting, i: number): HTMLElement {
   } else {
     const box = checkbox(s.title, s.on);
     trackHighlight(box);
+    const option = s.option;
+    if (option) {
+      const input = box.querySelector("input")!;
+      input.addEventListener("change", () => {
+        desktopOptions[option] = input.checked;
+      });
+    }
     row.classList.add("apr-check");
     row.append(box);
   }
