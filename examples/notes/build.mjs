@@ -7,6 +7,7 @@
 //   node examples/notes/build.mjs --serve
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
@@ -17,6 +18,7 @@ const out = join(here, "dist");
 const localSrc = join(repo, "src/index.ts");
 const localCss = join(repo, "osmium.css");
 const local = existsSync(localSrc) && existsSync(localCss);
+const require = createRequire(import.meta.url);
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out);
@@ -30,7 +32,7 @@ await esbuild.build({
   ...(local ? { alias: { "osmium-ui": localSrc } } : {}),
 });
 await copyFile(local ? localCss
-  : join(here, "node_modules/osmium-ui/osmium.css"), join(out, "osmium.css"));
+  : require.resolve("osmium-ui/osmium.css"), join(out, "osmium.css"));
 await copyFile(join(here, "index.html"), join(out, "index.html"));
 await copyFile(join(here, "notes.css"), join(out, "notes.css"));
 

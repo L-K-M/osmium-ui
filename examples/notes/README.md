@@ -30,8 +30,12 @@ What to try:
 - Type a note and press Return, or click Add.
 - Click a column heading to sort; double-click a row to read it in an
   alert.
-- Select a note and click Delete…: the caution alert defaults to Cancel,
-  and Delete removes it.
+- Select a note and press Delete (or click Delete…): the caution alert
+  defaults to Cancel, and Delete removes it. Text typed in the new-note
+  field is kept while a dialog is open or cancelled.
+- A long note opens in a scrollable alert whose OK stays on screen;
+  Page Up/Down and Home/End scroll the note, Return presses OK, and its
+  text can be selected.
 - Choose Show Balloons from the Help menu, then rest the pointer on a
   control.
 - Use the Notes menu for About, New Note (Command-N) and Delete Note…
