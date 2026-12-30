@@ -634,7 +634,8 @@ attachBalloon(wake, {
 A `content` function runs again whenever the target's attributes change
 (`disabled` above), it fires `input` or `change` (a checkbox's checked
 state), or it gets focus, so the message stays current whether or not
-the balloon is open. State kept anywhere else needs
+the balloon is open. When the target is a `<label>`, changes to the
+control it labels are followed too. State kept anywhere else needs
 `balloon.setContent(fn)` to refresh it.
 
 As in Mac OS 8, balloons open only while Balloon Help is on
@@ -656,14 +657,18 @@ pointer rests instead. `content` can also be a DOM node, for bold text
 
 The balloon is the target's `aria-describedby` description, so screen
 readers read it whether or not Balloon Help is on. Attach it to the
-focusable control itself (a checkbox's `<input>`, not the `<label>`
-around it), because a description on a wrapper reaches no screen
-reader; pointing at the control's `<label>` opens the balloon too. It
-also opens when a control gets keyboard focus while the keyboard is
-driving, and Escape closes it without cancelling the dialog around it.
-Call `detach()` when you remove the target: until then its balloon
-element stays in the page. Drop the target's `title` attribute, or the
-browser shows its own tooltip too.
+focusable control itself (a checkbox's `<input>`), because a
+description on a wrapper reaches no screen reader; pointing at the
+control's `<label>` opens the balloon too. Attaching to a `<label>`
+instead makes the whole title part of the hot area, and the
+description still goes on the control the label belongs to (nested or
+named with `for`). It also opens when a control gets keyboard focus
+while the keyboard is driving, and Escape closes it without cancelling
+the dialog around it. Call `detach()` when you remove the target:
+until then its balloon element stays in the page, and detaching takes
+only the balloon's id out of the description, restoring any others.
+Drop the target's `title` attribute, or the browser shows its own
+tooltip too.
 
 What differs from Mac OS 8, on purpose or for want of a measurement:
 

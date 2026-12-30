@@ -551,9 +551,12 @@ function onTarget(att: Attachment, x: number, y: number): boolean {
  * (detach it first) or an option is out of range.
  *
  * The balloon becomes the target's aria-describedby description, so
- * attach it to the focusable control itself (a checkbox's <input>, not
- * the <label> around it): a description on a wrapper reaches no screen
- * reader. The control's <label>s open its balloon too.
+ * attach it to the focusable control itself (a checkbox's <input>): a
+ * description on a wrapper reaches no screen reader. The control's
+ * <label>s open its balloon too. Attaching to a <label> instead, to
+ * make the whole title the hot rectangle, forwards the description to
+ * the control the label belongs to (nested or with `for`), and a
+ * content function also follows that control's attributes.
  *
  * A target with a `title` attribute also gets the browser's own
  * tooltip next to the balloon; drop the title (the balloon is the
@@ -598,9 +601,15 @@ export function attachBalloon(target: HTMLElement,
   text.className = "osm-balloon-text";
   el.append(text);
   document.body.append(el);
-  const described = target.getAttribute("aria-describedby");
-  target.setAttribute("aria-describedby",
-                      described ? `${described} ${el.id}` : el.id);
+  // A label's help describes the control it labels, where screen
+  // readers look for it; the label stays the pointer/focus hot area.
+  const describedBy = target instanceof HTMLLabelElement
+    ? (target.control ?? target.querySelector<HTMLElement>(
+        "input, select, textarea, button")) ?? target
+    : target;
+  const described = describedBy.getAttribute("aria-describedby");
+  describedBy.setAttribute("aria-describedby",
+                          described ? `${described} ${el.id}` : el.id);
 
   const att: Attachment = {
     target, el, text, trigger, variant, delay, tip,
@@ -623,6 +632,8 @@ export function attachBalloon(target: HTMLElement,
   };
   const observer = new MutationObserver(follow);
   observer.observe(target, { attributes: true });
+  if (describedBy !== target)
+    observer.observe(describedBy, { attributes: true });
   for (const type of FOLLOW_EVENTS) target.addEventListener(type, follow);
 
   function detach(): void {
@@ -638,10 +649,10 @@ export function attachBalloon(target: HTMLElement,
     if (trigger === "hover") hoverCount--;
     el.remove();
     // Take out only our id: the app may have changed the rest since.
-    const ids = (target.getAttribute("aria-describedby") ?? "")
+    const ids = (describedBy.getAttribute("aria-describedby") ?? "")
       .split(/\s+/).filter((id) => id && id !== el.id);
-    if (ids.length) target.setAttribute("aria-describedby", ids.join(" "));
-    else target.removeAttribute("aria-describedby");
+    if (ids.length) describedBy.setAttribute("aria-describedby", ids.join(" "));
+    else describedBy.removeAttribute("aria-describedby");
     updateTracking();
   }
 
