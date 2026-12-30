@@ -729,3 +729,217 @@ describe("window rendering", () => {
       .some((r) => r.hasAttribute("aria-rowindex"))).toBe(false);
   });
 });
+
+describe("multiple selection", () => {
+  const keys = (n: number) => hosts(n).map((h) => h.ip);
+
+  it("is off by default and rejects an unknown mode", () => {
+    const single = mount();
+    expect(single.grid.hasAttribute("aria-multiselectable")).toBe(false);
+    expect(single.list.selectedKeys).toEqual([]);
+    expect(() => single.list.selectKeys(["10.0.0.1", "10.0.0.2"]))
+      .toThrow(/single-selection/);
+    const host = document.createElement("div");
+    expect(() => mountListView(host, {
+      label: "x", columns: COLUMNS, key: (h: Host) => h.ip,
+      cell: () => "", selection: "many" as never,
+    })).toThrow(/selection/);
+  });
+
+  it("selects a range with Shift-click and reports once on release", () => {
+    const changes: string[][] = [];
+    const { list, log, view, grid, rowEl } = mount({
+      selection: "multiple",
+      onSelectionChange: (k) => changes.push([...k]),
+    });
+    expect(grid.getAttribute("aria-multiselectable")).toBe("true");
+    // Plain click row 1.
+    pointer(view, "pointerdown", 1 * ROW_H + 4);
+    pointer(view, "pointerup", 1 * ROW_H + 4);
+    expect(list.selected).toBe("10.0.0.1");
+    expect(list.selectedKeys).toEqual(["10.0.0.1"]);
+    expect(log.selected).toEqual(["10.0.0.1"]);
+    expect(changes).toEqual([["10.0.0.1"]]);
+    log.selected.length = 0;
+    changes.length = 0;
+    // Shift-click row 4: rows 1..4, anchor stays row 1.
+    pointer(view, "pointerdown", 4 * ROW_H + 4, { shiftKey: true });
+    pointer(view, "pointerup", 4 * ROW_H + 4, { shiftKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.2", "10.0.0.3",
+                                     "10.0.0.4"]);
+    expect(list.selected).toBe("10.0.0.4");
+    expect(log.selected).toEqual(["10.0.0.4"]);
+    expect(changes).toEqual([["10.0.0.1", "10.0.0.2", "10.0.0.3",
+                              "10.0.0.4"]]);
+    expect(rowEl("10.0.0.2").getAttribute("aria-selected")).toBe("true");
+    expect(rowEl("10.0.0.5").getAttribute("aria-selected")).toBe("false");
+    // Shift-click row 2 extends the same anchor's range back up.
+    pointer(view, "pointerdown", 2 * ROW_H + 4, { shiftKey: true });
+    pointer(view, "pointerup", 2 * ROW_H + 4, { shiftKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.2"]);
+    expect(rowEl("10.0.0.4").classList.contains("osm-selected")).toBe(false);
+  });
+
+  it("drags a range from a row, and collapses a group on a plain click", () => {
+    const changes: string[][] = [];
+    const { list, log, view } = mount({
+      selection: "multiple",
+      onSelectionChange: (k) => changes.push([...k]),
+    });
+    pointer(view, "pointerdown", 2 * ROW_H + 4);
+    pointer(view, "pointermove", 5 * ROW_H + 4);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.3", "10.0.0.4",
+                                     "10.0.0.5"]);
+    expect(log.selected).toEqual([]);
+    pointer(view, "pointerup", 5 * ROW_H + 4);
+    expect(log.selected).toEqual(["10.0.0.5"]);
+    expect(changes).toEqual([["10.0.0.2", "10.0.0.3", "10.0.0.4",
+                              "10.0.0.5"]]);
+    // A plain press on one of them selects just it.
+    pointer(view, "pointerdown", 3 * ROW_H + 4);
+    pointer(view, "pointerup", 3 * ROW_H + 4);
+    expect(list.selectedKeys).toEqual(["10.0.0.3"]);
+    expect(list.selected).toBe("10.0.0.3");
+  });
+
+  it("toggles rows with Command on Mac and Control elsewhere", () => {
+    const platform = vi.spyOn(navigator, "platform", "get");
+    platform.mockReturnValue("MacIntel");
+    const changes: string[][] = [];
+    const { list, view } = mount({
+      selection: "multiple",
+      onSelectionChange: (k) => changes.push([...k]),
+    });
+    pointer(view, "pointerdown", 1 * ROW_H + 4, { metaKey: true });
+    pointer(view, "pointerup", 1 * ROW_H + 4, { metaKey: true });
+    pointer(view, "pointerdown", 3 * ROW_H + 4, { metaKey: true });
+    pointer(view, "pointerup", 3 * ROW_H + 4, { metaKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.3"]);
+    expect(list.selected).toBe("10.0.0.3");
+    // Control-click is the contextual menu's on a Mac: no toggle here.
+    pointer(view, "pointerdown", 5 * ROW_H + 4, { ctrlKey: true });
+    pointer(view, "pointerup", 5 * ROW_H + 4, { ctrlKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.3"]);
+    // Command-click the lead removes it; the nearest selection leads.
+    pointer(view, "pointerdown", 3 * ROW_H + 4, { metaKey: true });
+    pointer(view, "pointerup", 3 * ROW_H + 4, { metaKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1"]);
+    expect(list.selected).toBe("10.0.0.1");
+    changes.length = 0;
+    // On Windows and Linux, Control toggles.
+    platform.mockReturnValue("Win32");
+    pointer(view, "pointerdown", 3 * ROW_H + 4, { ctrlKey: true });
+    pointer(view, "pointerup", 3 * ROW_H + 4, { ctrlKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.3"]);
+    expect(changes.at(-1)).toEqual(["10.0.0.1", "10.0.0.3"]);
+    platform.mockRestore();
+  });
+
+  it("extends the range with Shift and the arrow and Page keys", () => {
+    const { list, grid, view } = mount({ selection: "multiple" });
+    viewHeight(view, 10 * ROW_H);
+    key(grid, "ArrowDown"); // row 0
+    key(grid, "ArrowDown"); // row 1
+    key(grid, "ArrowDown", { shiftKey: true }); // rows 1..2
+    key(grid, "ArrowDown", { shiftKey: true }); // rows 1..3
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.2", "10.0.0.3"]);
+    expect(list.selected).toBe("10.0.0.3");
+    key(grid, "ArrowDown"); // plain move collapses to row 4
+    expect(list.selectedKeys).toEqual(["10.0.0.4"]);
+    key(grid, "End", { shiftKey: true });
+    expect(list.selectedKeys).toEqual(keys(20).slice(4));
+    expect(list.selected).toBe("10.0.0.19");
+    key(grid, "Home", { shiftKey: true });
+    expect(list.selectedKeys).toEqual(keys(5));
+    expect(list.selected).toBe("10.0.0.0");
+    // The anchor stays at row 4, so Page Down extends from there.
+    key(grid, "PageDown", { shiftKey: true });
+    expect(list.selectedKeys).toEqual(keys(10).slice(4));
+    expect(list.selected).toBe("10.0.0.9");
+  });
+
+  it("selects, keeps and reports sets programmatically and across filtering", () => {
+    const changes: string[][] = [];
+    const { list, grid, rowEl } = mount({
+      selection: "multiple",
+      onSelectionChange: (k) => changes.push([...k]),
+    });
+    // Display order, whatever order they were given; the last given is lead.
+    list.selectKeys(["10.0.0.5", "10.0.0.2"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.5"]);
+    expect(list.selected).toBe("10.0.0.2");
+    expect(rowEl("10.0.0.2").getAttribute("aria-selected")).toBe("true");
+    expect(changes).toEqual([["10.0.0.2", "10.0.0.5"]]);
+    // Silent reports nothing.
+    changes.length = 0;
+    list.selectKeys(["10.0.0.4"], "silent");
+    expect(list.selectedKeys).toEqual(["10.0.0.4"]);
+    expect(changes).toEqual([]);
+    // Filtering out two selected rows keeps their keys selected.
+    list.selectKeys(["10.0.0.1", "10.0.0.2"]);
+    const rows = hosts(20).filter((h) => h.ip !== "10.0.0.1");
+    list.setRows(rows);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.1"]);
+    expect(list.selected).toBe("10.0.0.2");
+    // Select the hidden key as lead too.
+    list.selectKeys(["10.0.0.2", "10.0.0.1"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.1"]);
+    expect(list.selected).toBe("10.0.0.1");
+    expect(grid.hasAttribute("aria-activedescendant")).toBe(false);
+    list.setRows(hosts(20));
+    expect(rowEl("10.0.0.1").getAttribute("aria-selected")).toBe("true");
+    expect(grid.getAttribute("aria-activedescendant"))
+      .toBe(rowEl("10.0.0.1").id);
+    // select() replaces the whole selection.
+    list.select("10.0.0.9", "silent");
+    expect(list.selectedKeys).toEqual(["10.0.0.9"]);
+    list.select(null, "silent");
+    expect(list.selectedKeys).toEqual([]);
+    expect(list.selected).toBeNull();
+  });
+
+  it("keeps a group when its contextual menu opens, and single-selects another", () => {
+    const opened: string[] = [];
+    let changes = 0;
+    const { list, rowEl } = mount({
+      selection: "multiple",
+      onContextMenu: (k) => opened.push(k),
+      onSelectionChange: () => { changes++; },
+    });
+    list.selectKeys(["10.0.0.2", "10.0.0.4"]);
+    changes = 0;
+    rowEl("10.0.0.2").querySelector(".osm-lv-cell")!.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(opened).toEqual(["10.0.0.2"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.4"]);
+    expect(changes).toBe(0);
+    rowEl("10.0.0.6").querySelector(".osm-lv-cell")!.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(opened).toEqual(["10.0.0.2", "10.0.0.6"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.6"]);
+    expect(changes).toBe(1);
+  });
+
+  it("keeps off-screen selected rows keyed and painted when they appear", () => {
+    const { list, host, view } = mount({
+      selection: "multiple", rendering: "window",
+    }, hosts(300));
+    viewHeight(view, 190);
+    list.selectKeys(["10.0.0.250", "10.0.0.3"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.3", "10.0.0.250"]);
+    expect(list.selected).toBe("10.0.0.3");
+    const rendered = () => Array.from(
+      host.querySelectorAll<HTMLElement>(".osm-lv-row"));
+    // The lead row 3 gets elements; row 250 is off-screen and has none yet.
+    expect(rendered().some((r) => r.textContent!.includes("10.0.0.3")))
+      .toBe(true);
+    expect(rendered().some((r) => r.textContent!.includes("10.0.0.250")))
+      .toBe(false);
+    view.scrollTop = 240 * ROW_H;
+    view.dispatchEvent(new Event("scroll"));
+    const r250 = rendered().find((r) =>
+      r.querySelector(".osm-lv-label")!.textContent === "10.0.0.250")!;
+    expect(r250.getAttribute("aria-selected")).toBe("true");
+    expect(r250.classList.contains("osm-selected")).toBe(true);
+  });
+});
