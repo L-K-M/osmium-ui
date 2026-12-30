@@ -202,6 +202,11 @@ Close (which asks about unsaved changes), Save and Save As… (which
 download a text file), Undo, Cut, Copy, Paste, and fonts and sizes. The
 Read Me is a read-only document: typing in it brings up an alert.
 
+`examples/notes` is a small complete program built on the kit: a notes
+window with a menu bar, edit text, a sortable list view, alerts and
+Balloon Help. Run it with `node examples/notes/build.mjs --serve`; its
+README explains what to try.
+
 On a Mac with the Xcode command line tools, the same pages run as
 native windows:
 

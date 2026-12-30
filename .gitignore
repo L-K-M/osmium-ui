@@ -4,3 +4,4 @@ demo/macos/*.app
 demo/macos/*.app.staging/
 .build/
 .DS_Store
+examples/notes/dist/
