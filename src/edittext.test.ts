@@ -306,6 +306,14 @@ describe("bindDialogKeys with edit text", () => {
     expect(pressed).toEqual([]);
   });
 
+  it("cancels with Escape and Command-period while a button has focus", () => {
+    const pressed = dialog();
+    key("cancel", "Escape");
+    key("ok", "Escape");
+    key("cancel", ".", { metaKey: true });
+    expect(pressed).toEqual(["cancel", "cancel", "cancel"]);
+  });
+
   it("still works from a checkbox", () => {
     const pressed = dialog();
     key("box", "Enter");

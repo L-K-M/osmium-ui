@@ -553,8 +553,9 @@ notes.update();
 In a dialog bound with `bindDialogKeys`, Return and Escape typed in a
 one-line field press the default and cancel buttons, as the Mac OS 8
 Dialog Manager does, unless your own keydown handler on the field calls
-`preventDefault()` (to save on Return, say). Text areas and other text
-fields keep their keys.
+`preventDefault()` (to save on Return, say). Escape also cancels while
+a push button has the keyboard. Return activates that button. Text
+areas and other text fields keep their keys.
 
 An inactive window's fields hide their ring, caret and selection. With
 `activation: "manual"`, also blur a focused field when its window
