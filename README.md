@@ -675,9 +675,10 @@ around it), because a description on a wrapper reaches no screen
 reader; pointing at the control's `<label>` opens the balloon too. It
 also opens when a control gets keyboard focus while the keyboard is
 driving, and Escape closes it without cancelling the dialog around it.
-Call `detach()` when you remove the target: until then its balloon
-element stays in the page. Drop the target's `title` attribute, or the
-browser shows its own tooltip too.
+When its target leaves the page, a balloon closes and its attachment
+is released. Call `detach()` to remove the help while the target stays.
+Drop the target's `title` attribute, or the browser shows its own
+tooltip too.
 
 What differs from Mac OS 8, on purpose or for want of a measurement:
 

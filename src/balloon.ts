@@ -513,6 +513,9 @@ interface OpenBalloon {
 }
 
 const attached = new WeakMap<Element, Attachment>();
+/** Live attachments, for noticing a target removed from the page. */
+const attachments = new Set<Attachment>();
+let removalObserver: MutationObserver | null = null;
 /** Live attachments, and how many have the "hover" trigger: tracking
  * runs only while one of them could open. */
 let count = 0;
@@ -559,11 +562,10 @@ function onTarget(att: Attachment, x: number, y: number): boolean {
  * tooltip next to the balloon; drop the title (the balloon is the
  * target's description anyway) or keep it only in aria-label.
  *
- * Call detach() when you remove the target from the page. Until then
- * its balloon element stays in the body and its attachment keeps the
- * page's pointer tracking running. A removed target can't be pointed
- * at or focused, so the only automatic cleanup is when show() finds it
- * gone. */
+ * The attachment is released when the target leaves the page: its
+ * balloon (if open) closes, its element leaves the body and the page's
+ * pointer tracking can stop. Call detach() to remove the help while the
+ * target stays. */
 export function attachBalloon(target: HTMLElement,
                               opts: BalloonOptions): OsmiumBalloon {
   if (attached.has(target))
@@ -610,6 +612,8 @@ export function attachBalloon(target: HTMLElement,
     detach,
   };
   attached.set(target, att);
+  attachments.add(att);
+  watchRemovals();
   count++;
   if (trigger === "hover") hoverCount++;
   fill(att, resolve(att));
@@ -634,6 +638,8 @@ export function attachBalloon(target: HTMLElement,
     if (dismissed === att) dismissed = null;
     if (hovered === att) hovered = null;
     attached.delete(target);
+    attachments.delete(att);
+    watchRemovals();
     count--;
     if (trigger === "hover") hoverCount--;
     el.remove();
@@ -662,6 +668,25 @@ export function attachBalloon(target: HTMLElement,
     },
     detach,
   };
+}
+
+/** Watch the page while any balloon is attached, so a target taken out
+ * of it is closed and released (its listeners, element and tracking
+ * count) instead of lingering. A node moved in the same task is still
+ * connected when the observer runs and stays attached. */
+function watchRemovals(): void {
+  if (attachments.size === 0) {
+    removalObserver?.disconnect();
+    removalObserver = null;
+    return;
+  }
+  if (removalObserver) return;
+  removalObserver = new MutationObserver((records) => {
+    if (!records.some((r) => r.removedNodes.length > 0)) return;
+    for (const att of [...attachments])
+      if (!att.target.isConnected) att.detach();
+  });
+  removalObserver.observe(document.body, { childList: true, subtree: true });
 }
 
 /** Events on the target after which a content function runs again:
