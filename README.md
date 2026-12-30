@@ -554,6 +554,11 @@ What differs from TextEdit:
   55 in an inactive window, which wasn't captured.
 - Tab moves the keyboard to the next control, as in any web page, where
   TextEdit types a tab. Plain text only: no styles.
+- While the keyboard drives, a focus ring outlines the view; TextEdit
+  drew none, and a read-only document shows no caret. Right-to-left
+  selections are outlined and filled from their start on the right to
+  their end on the left, with the highlight extending to the left edge
+  where TextEdit's LTR highlight extends to the right.
 
 ### Menu bar
 
