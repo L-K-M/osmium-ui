@@ -108,7 +108,7 @@ body {
     box-sizing: border-box; padding: 8px 7px 7px;
   }
   html.gallery .osm-alert-icon {
-    left: 10px; top: 8px;
+    left: 10px !important; top: 8px !important;
   }
   html.gallery .osm-alert-message,
   html.gallery .osm-alert-explanation {
