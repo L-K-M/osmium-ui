@@ -56,6 +56,43 @@ export function titleLeft(windowWidth: number, titleWidth: number): number {
   return Math.floor((windowWidth - titleWidth) / 2);
 }
 
+/** The title region kept clear of the boxes: 4px after the close box
+ * (which ends at 17) on the left, and 4px before the zoom box's slot
+ * (or the collapse box) on the right. The pinstripe geometry in
+ * osmium.css uses the same edges. */
+const TITLE_LEFT = 21;
+const TITLE_RIGHT = 37;
+const TITLE_RIGHT_NO_ZOOM = 21;
+
+export interface TitleLayout {
+  /** Left edge (--osm-title-x). */
+  readonly x: number;
+  /** Drawn width (--osm-title-w). */
+  readonly width: number;
+  /** The title's max-width, or null when the whole title fits. */
+  readonly maxWidth: number | null;
+}
+
+/** Place a title of `titleWidth` in a window `windowWidth` wide.
+ * A title that fits keeps the Window Manager's whole-window centering;
+ * one that would run under a box or (no zoom box) out of the frame is
+ * moved inside the region between the boxes and cut to its width (the
+ * stylesheet draws the ellipsis). An empty title gives width 0. */
+export function titleLayout(windowWidth: number, titleWidth: number,
+                            zoom: boolean): TitleLayout {
+  if (titleWidth === 0)
+    return { x: titleLeft(windowWidth, 0), width: 0, maxWidth: null };
+  const maxRight = Math.max(TITLE_LEFT,
+    windowWidth - (zoom ? TITLE_RIGHT : TITLE_RIGHT_NO_ZOOM));
+  const width = Math.min(titleWidth, Math.max(0, maxRight - TITLE_LEFT));
+  const x = Math.max(TITLE_LEFT,
+    Math.min(titleLeft(windowWidth, titleWidth), maxRight - width));
+  return {
+    x, width,
+    maxWidth: titleWidth > width ? width : null,
+  };
+}
+
 function part(tag: string, cls: string): HTMLElement {
   const e = document.createElement(tag);
   e.className = cls;
@@ -117,10 +154,16 @@ export function mountWindow(el: HTMLElement,
   // Title position and the stripes' parting both need the measured
   // string width, which is only right once the bitmap fonts are in.
   const layout = () => {
-    const adv = Math.round(title.getBoundingClientRect().width);
-    el.style.setProperty("--osm-title-x",
-                         `${titleLeft(el.offsetWidth, adv)}px`);
-    el.style.setProperty("--osm-title-w", `${adv}px`);
+    // Measure the whole title, not a previous truncation of it.
+    title.style.removeProperty("max-width");
+    const natural = Math.round(title.getBoundingClientRect().width);
+    const placed = titleLayout(el.offsetWidth, natural,
+                               !el.classList.contains("osm-no-zoom"));
+    el.classList.toggle("osm-title-empty", natural === 0);
+    if (placed.maxWidth === null) title.style.removeProperty("max-width");
+    else title.style.maxWidth = `${placed.maxWidth}px`;
+    el.style.setProperty("--osm-title-x", `${placed.x}px`);
+    el.style.setProperty("--osm-title-w", `${placed.width}px`);
   };
   const resize = new ResizeObserver(layout);
   resize.observe(el);

@@ -218,6 +218,17 @@ you. It registers the bitmap fonts and the sprites the stylesheet
 draws with. Call it yourself if you use other controls without a
 window.
 
+A window's title is centered on the whole window, as the Window Manager
+does, and its pinstripes part around it. When a title is too long for
+the space between the boxes (including text in a fallback font for
+characters outside the bitmap strike, or a narrow window), it is kept
+inside that space and cut short with an ellipsis instead of running
+under the boxes or outside the frame. An empty title lets the
+pinstripes run across the center, and a window is at least 54px wide
+and 50px tall (22px while shaded) so its boxes and grow box fit. The
+centered title is measured; the truncation, the empty-title stripes and
+the minimum size are Osmium's, not measured from Mac OS 8.
+
 ### Controls at a glance
 
 | Control | Markup | Behavior |

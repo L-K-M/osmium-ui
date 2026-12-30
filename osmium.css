@@ -55,6 +55,10 @@
 .osm-window {
   position: absolute;
   box-sizing: border-box;
+  /* A window smaller than this cannot draw its 13px boxes, their gaps and
+     the 19px grow box (the measured windows are all larger). */
+  min-width: 54px;
+  min-height: 50px;
   background: var(--osm-groove), var(--osm-bevel), var(--osm-frame);
   box-shadow: inset 0 0 0 1px #000; /* the outline */
   color: #000;
@@ -101,11 +105,13 @@
 }
 
 /* Title: Charcoal 12, baseline on row 14, left edge at
-   floor((W - width) / 2) — window.ts measures it into --osm-title-x/-w. */
+   floor((W - width) / 2) — window.ts measures it into --osm-title-x/-w
+   and caps it at max-width when it must be cut short with an ellipsis. */
 .osm-title {
   position: absolute; top: 3px; left: var(--osm-title-x, 0);
   font: var(--osm-font-system);
   white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
 }
 /* Pinstripes: six white/77 pairs on rows 4..15, from 5px past the
    close box to 5px short of the first right-hand box, parted around
@@ -127,6 +133,10 @@
   right: 37px;
 }
 .osm-no-zoom .osm-stripes-r { right: 21px; }
+/* No title: the pinstripes run across instead of leaving a gap. */
+.osm-window.osm-title-empty .osm-stripes-l { width: auto; right: 37px; }
+.osm-window.osm-no-zoom.osm-title-empty .osm-stripes-l { right: 21px; }
+.osm-window.osm-title-empty .osm-stripes-r { display: none; }
 
 /* Content: a black-edged well inside the groove, [5, W-6] x [21, H-6]. */
 .osm-content {
@@ -175,7 +185,7 @@
 .osm-page-window { position: fixed; left: 0; top: 0; right: 1px; bottom: 1px; }
 
 /* Windowshade: only the titlebar, 22px tall, bevel closing under it. */
-.osm-window.osm-shaded { bottom: auto; height: 22px; }
+.osm-window.osm-shaded { bottom: auto; height: 22px; min-height: 0; }
 .osm-window.osm-shaded:not(.osm-inactive) {
   background: var(--osm-bevel), var(--osm-frame);
 }
