@@ -737,6 +737,12 @@ Menu bar menus leave 9px after an item without a key and fit a key
 equivalent in 32px more, as SimpleText's File, Edit and Help menus do;
 rendered, they match those menus with 0 differing pixels.
 
+`isMenuOpen()` says whether a pop-up menu, a menu bar menu or a
+contextual menu is open, so a page can stand its own shortcuts and
+focus tracking down while one is. A checked or current menu item's
+accessible name is its title: `aria-checked` or `aria-selected`
+announces the state, and the drawn check mark is kept out of the name.
+
 An open menu stays inside the viewport: pushed left off the right edge,
 and scrolling vertically when it is taller than the space below the bar.
 It follows the bar when the page scrolls and closes if the bar leaves
