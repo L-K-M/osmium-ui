@@ -86,8 +86,10 @@ export function mountStepper(host: HTMLElement,
       btn.classList.add("osm-pressed");
       let x = e.clientX, y = e.clientY;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let active = true;
       const over = () => inside(btn, x, y);
       const stop = () => {
+        active = false;
         clearTimeout(timer);
         btn.removeEventListener("pointermove", move);
         btn.removeEventListener("pointerup", end);
@@ -97,10 +99,13 @@ export function mountStepper(host: HTMLElement,
         if (stopPress === stop) stopPress = null;
       };
       const tick = () => {
+        if (!active) return;
         if (!btn.isConnected) { stop(); return; }
         if (over() && !disabled) step(delta);
         else btn.classList.remove("osm-pressed");
-        timer = setTimeout(tick, REPEAT_MS);
+        // onStep may have disabled, destroyed or otherwise ended the
+        // press; only a still-active press schedules the next tick.
+        if (active) timer = setTimeout(tick, REPEAT_MS);
       };
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId) return;
@@ -116,7 +121,7 @@ export function mountStepper(host: HTMLElement,
       stopPress?.();
       stopPress = stop;
       step(delta);
-      timer = setTimeout(tick, REPEAT_DELAY_MS);
+      if (active) timer = setTimeout(tick, REPEAT_DELAY_MS);
       btn.addEventListener("pointermove", move);
       btn.addEventListener("pointerup", end);
       btn.addEventListener("pointercancel", end);
