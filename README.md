@@ -225,7 +225,7 @@ window.
 | Push button | `<button class="osm-button">`, add `osm-default` for the ring | `pushButton(el, action)`, `setButtonTitle(el, text)` |
 | Checkbox | `<label class="osm-checkbox"><input type="checkbox"> Title</label>` | `trackHighlight(label)` |
 | Slider | `<div class="osm-slider"><input type="range" min="0" max="100"></div>` (125px wide, 100 steps) | native input |
-| Pop-up button | `<button class="osm-popup">`, with an optional `<label class="osm-popup-title">` | `mountPopup(el, { items, selected, onChange })`; put `MENU_SEPARATOR` among the items for a dividing line, and `{ title, disabled: true }` for a dimmed item that can't be chosen. Tall menus scroll. The menu follows its button when the page scrolls or the window resizes. It closes if the button leaves view, is disabled or is removed. Call `close()` to dismiss the menu without choosing. `destroy()` also removes the listeners. |
+| Pop-up button | `<button class="osm-popup">`, with an optional `<label class="osm-popup-title">` | `mountPopup(el, { items, selected, onChange })`; put `MENU_SEPARATOR` among the items for a dividing line, and `{ title, disabled: true }` for a dimmed item that can't be chosen. Tall menus scroll. The menu follows its button when the page scrolls or the window resizes and keeps the keyboard selection visible. You can still scroll the menu by hand. It closes if the button leaves view, is disabled or is removed. Call `close()` to dismiss the menu without choosing. `destroy()` also removes the listeners. |
 | Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, and `icon` names a 16x16 sprite to show instead of a title; see [Menu bar](#menu-bar) |
 | List box | `<div>` with a height | `mountList(el, { rowHeight, label, onSelect })`, then `setRows(rows)`. `scrollbars: "both"` adds a horizontal bar (give the rows a `min-width`), and `header` keeps a list view's column headers scrolled with the rows. `destroy()` takes it out of the element again |
 | Scroll bar | a positioned `host` with a scrolling child `view` that leaves 15px on the right (or, for a horizontal bar, at the bottom) and hides its native scroll bars (as `mountList` sets up) | `attachScrollbar(host, view, lineHeight)`, or `attachScrollbar(host, view, step, "horizontal")` |
@@ -532,9 +532,11 @@ An open menu stays inside the viewport: pushed left off the right edge,
 and scrolling vertically when it is taller than the space below the bar.
 It follows the bar when the page scrolls and closes if the bar leaves
 the view. When the window resizes it refits and moves back inside.
-These viewport rules are Osmium's, not Mac OS 8's; a menu taller than
-the screen scrolls with the browser's scroll bar rather than Mac OS's
-scroll arrows.
+A keyboard-highlighted item stays visible when the menu is resized or
+repositioned; scrolling the menu yourself is left alone. These viewport
+rules are Osmium's, not Mac OS 8's; a menu taller than the screen
+scrolls with the browser's scroll bar rather than Mac OS's scroll
+arrows.
 
 ### Contextual menus
 
