@@ -109,6 +109,67 @@ describe("mountList", () => {
     expect(document.activeElement).toBe(keptButton);
   });
 
+  it("leaves keys aimed at controls inside rows alone", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const opened: number[] = [];
+    const list = mountList(host, {
+      rowHeight: ROW_H, label: "Items", onOpen: (i) => opened.push(i),
+    });
+    const row0 = document.createElement("div");
+    row0.textContent = "A B";
+    const button = document.createElement("button");
+    button.textContent = "Go";
+    const row1 = document.createElement("div");
+    row1.append(button);
+    const input = document.createElement("input");
+    input.type = "text";
+    const row2 = document.createElement("div");
+    row2.append(input);
+    list.setRows([row0, row1, row2], { keep: 0 });
+
+    // The native button keeps Return, Space and its click.
+    button.focus();
+    for (const k of ["Enter", " "]) {
+      const e = new KeyboardEvent("keydown", {
+        key: k, bubbles: true, cancelable: true,
+      });
+      button.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    }
+    expect(opened).toEqual([]);
+    expect(list.selected).toBe(0);
+
+    // After typing in the host, Space on the button is still the button's.
+    host.focus();
+    host.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "a", bubbles: true, cancelable: true,
+    }));
+    button.focus();
+    const space = new KeyboardEvent("keydown", {
+      key: " ", bubbles: true, cancelable: true,
+    });
+    button.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(false);
+
+    // Arrow keys while typing in a field move the caret, not the list.
+    input.focus();
+    const arrow = new KeyboardEvent("keydown", {
+      key: "ArrowDown", bubbles: true, cancelable: true,
+    });
+    input.dispatchEvent(arrow);
+    expect(arrow.defaultPrevented).toBe(false);
+    expect(list.selected).toBe(0);
+
+    // An event a nested control already handled is left alone.
+    const handled = new KeyboardEvent("keydown", {
+      key: "ArrowDown", bubbles: true, cancelable: true,
+    });
+    handled.preventDefault();
+    host.dispatchEvent(handled);
+    expect(list.selected).toBe(0);
+  });
+
   it("opens with Return and types spaces, ignoring IME composition", () => {
     const host = document.createElement("div");
     document.body.append(host);

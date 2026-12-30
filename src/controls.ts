@@ -1054,6 +1054,9 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
   });
 
   host.addEventListener("keydown", (e) => {
+    // A nested control in a row keeps its own keys (arrows, Return,
+    // Space and the rest), and a key already handled is left alone.
+    if (e.defaultPrevented || e.target !== host) return;
     // Safari reports a composition's last keydown as keyCode 229.
     if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
     if (e.metaKey || e.ctrlKey || e.altKey || !rows.length) return;
