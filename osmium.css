@@ -683,6 +683,8 @@
 .osm-menubar {
   position: relative;
   height: 20px;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
   background:
     linear-gradient(#000, #000) 0 19px / 100% 1px no-repeat,
     linear-gradient(#999, #999) 1px 18px / calc(100% - 1px) 1px no-repeat,
@@ -726,6 +728,7 @@
   color: #fff;
 }
 .osm-menubar-icon { display: block; width: 16px; height: 16px; }
+.osm-menubar::-webkit-scrollbar { display: none; }
 
 /* ---- scroll bars ----------------------------------------------------- */
 /* A 16px vertical bar (controls.ts): arrows at both ends, the fixed
