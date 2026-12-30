@@ -50,6 +50,10 @@ export interface MenuList {
   highlight(i: number): void;
   /** Scroll just enough to show the highlighted entry, if any. */
   reveal(): void;
+  /** Refit the open submenu panels to the current viewport, closing a
+   * panel whose parent item has left view and keeping highlighted rows
+   * visible. The root list's own position is the caller's. */
+  refit(): void;
   /** Highlight the next item that can be chosen in the active panel,
    * down (1) or up (-1) from the highlighted one, wrapping around. */
   step(d: 1 | -1): void;
@@ -221,6 +225,10 @@ export function openMenuList(entries: readonly MenuEntry[], label: string,
     const rootEl = document.documentElement;
     const vw = rootEl.clientWidth || window.innerWidth;
     const vh = rootEl.clientHeight || window.innerHeight;
+    const scrolled = child.list.scrollTop;
+    child.list.style.maxHeight = "";
+    child.list.style.overflowY = "";
+    child.list.style.overflowX = "";
     const w = child.list.offsetWidth;
     const h = child.list.offsetHeight;
     let left = parentRect.right;
@@ -236,7 +244,41 @@ export function openMenuList(entries: readonly MenuEntry[], label: string,
       child.list.style.maxHeight = `${avail}px`;
       child.list.style.overflowY = "auto";
       child.list.style.overflowX = "hidden";
+      child.list.scrollTop = scrolled;
+    } else {
+      child.list.scrollTop = 0;
     }
+  }
+
+  /** Refit open submenus to the viewport; close one whose parent item
+   * left view; keep highlighted rows visible. */
+  function refit(): void {
+    if (gone) return;
+    const rootEl = document.documentElement;
+    const vw = rootEl.clientWidth || window.innerWidth;
+    const vh = rootEl.clientHeight || window.innerHeight;
+    for (let pi = 1; pi < panels.length; pi++) {
+      const child = panels[pi]!;
+      const parentIndex = child.parentPanel;
+      const parent = panels[parentIndex]!;
+      const pr = parent.list.getBoundingClientRect();
+      const ir = parent.li[child.parentIndex]?.getBoundingClientRect();
+      const pTop = Math.max(0, pr.top);
+      const pBottom = Math.min(vh, pr.bottom);
+      const pLeft = Math.max(0, pr.left);
+      const pRight = Math.min(vw, pr.right);
+      const visible = pr.right > 0 && pr.left < vw && pr.bottom > 0 &&
+        pr.top < vh && ir !== undefined && ir.bottom > pTop &&
+        ir.top < pBottom && ir.right > pLeft && ir.left < pRight;
+      if (!visible) {
+        closePanelsAbove(parentIndex);
+        active = parentIndex;
+        panels[parentIndex]?.list.focus({ preventScroll: true });
+        break;
+      }
+      positionSubmenu(child, parentIndex, child.parentIndex);
+    }
+    for (const p of panels) if (p.hi >= 0) scrollToRow(p, p.li[p.hi]);
   }
 
   function openSubmenuAt(panelIndex: number, itemIndex: number,
@@ -320,6 +362,7 @@ export function openMenuList(entries: readonly MenuEntry[], label: string,
       const p = panels[active];
       if (p && p.hi >= 0) scrollToRow(p, p.li[p.hi]);
     },
+    refit,
     step(d) { stepIn(active, d); },
     typeSelect(ch) {
       const p = panels[active];

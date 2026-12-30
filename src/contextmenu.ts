@@ -124,6 +124,7 @@ export function showContextMenu(at: MenuPoint,
   el.style.left = "0px";
   el.style.top = "0px";
   const w = el.offsetWidth, h = el.offsetHeight;
+  const naturalH = h;
   // The fixed-position viewport, without the page's scroll bars.
   const root = document.documentElement;
   const vw = root.clientWidth || window.innerWidth;
@@ -161,6 +162,7 @@ export function showContextMenu(at: MenuPoint,
     window.removeEventListener("pointerup", onUp, true);
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("contextmenu", onContextMenu, true);
+    window.removeEventListener("resize", onResize);
     window.removeEventListener("blur", onBlur);
     if (current === dismiss) current = null;
     if (hadFocus && returnFocus instanceof HTMLElement &&
@@ -215,6 +217,30 @@ export function showContextMenu(at: MenuPoint,
     close(false);
   }
 
+  // Refit the menu and any submenus to the viewport on resize; a
+  // submenu whose parent item leaves view closes in menu.refit().
+  function onResize(): void {
+    if (!open) return;
+    const root = document.documentElement;
+    const vw = root.clientWidth || window.innerWidth;
+    const vh = root.clientHeight || window.innerHeight;
+    const pos = placeContextMenu(at, w, naturalH, vw, vh);
+    const scrolled = el.scrollTop;
+    el.style.left = `${pos.x}px`;
+    el.style.top = `${pos.y}px`;
+    el.style.maxHeight = "";
+    el.style.overflowX = "";
+    el.style.overflowY = "";
+    const avail = Math.max(0, vh - EDGE_BOTTOM - pos.y);
+    if (naturalH > avail) {
+      el.style.maxHeight = `${avail}px`;
+      el.style.overflowX = "hidden";
+      el.style.overflowY = "auto";
+      el.scrollTop = scrolled;
+    }
+    menu.refit();
+  }
+
   // Right-clicks on the menu bring up neither the browser's own menu
   // nor, through the page's listeners, a new contextual menu.
   function onContextMenu(e: Event): void {
@@ -246,6 +272,7 @@ export function showContextMenu(at: MenuPoint,
   window.addEventListener("pointerup", onUp, true);
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("contextmenu", onContextMenu, true);
+  window.addEventListener("resize", onResize);
   window.addEventListener("blur", onBlur);
 
   return {
