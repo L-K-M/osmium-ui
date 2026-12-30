@@ -852,6 +852,68 @@ describe("tree rows and disclosure", () => {
     expect(host.querySelector(".osm-lv-row.osm-selected")).toBe(row("a"));
   });
 
+  it("prefers the disclosure for Space even with a control in an earlier column", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const checked: string[] = [];
+    const opened: string[] = [];
+    const states = new Map<string, DisclosureState>([["a", "collapsed"]]);
+    interface RowT { id: string; name: string; depth: number }
+    const rows: RowT[] = [
+      { id: "a", name: "Folder A", depth: 0 },
+      { id: "b", name: "Leaf B", depth: 0 },
+    ];
+    const list = mountListView<RowT>(host, {
+      label: "Tree",
+      columns: [
+        { id: "check", title: "", width: 24 },
+        { id: "name", title: "Name", width: 160, sort: "ascending" },
+      ],
+      primary: "name",
+      key: (r) => r.id,
+      cell(r, col, _w, current) {
+        if (col.id === "name") return r.name;
+        const input = (current as HTMLInputElement | null) ??
+          Object.assign(document.createElement("input"), { type: "checkbox" });
+        if (!current) input.addEventListener("click", () => checked.push(r.id));
+        input.setAttribute("aria-label", `Check ${r.name}`);
+        return input;
+      },
+      depth: (r) => r.depth,
+      disclosure: (r) => states.get(r.id) ?? "none",
+      onDisclosure: (r) => opened.push(r.id),
+    });
+    list.setRows(rows);
+    const grid = host.querySelector<HTMLElement>(".osm-lv-grid")!;
+    // The folder's triangle is after the checkbox column; Space still
+    // chooses the triangle, leaving the checkbox alone.
+    list.select("a", "silent");
+    key(grid, " ");
+    expect(opened).toEqual(["a"]);
+    expect(checked).toEqual([]);
+    // A repeat while held does not toggle again.
+    key(grid, " ", { repeat: true });
+    expect(opened).toEqual(["a"]);
+    expect(checked).toEqual([]);
+    // A leaf has no triangle, so Space uses the checkbox in column one.
+    list.select("b", "silent");
+    key(grid, " ");
+    expect(opened).toEqual(["a"]);
+    expect(checked).toEqual(["b"]);
+    key(grid, " ", { repeat: true });
+    expect(checked).toEqual(["b"]);
+    // A space while typing is part of the type-select text, not a click.
+    list.setRows([...rows, { id: "c", name: "a b", depth: 0 }]);
+    const now = vi.spyOn(Date, "now").mockReturnValue(50_000);
+    list.select("b", "silent");
+    key(grid, "a");
+    key(grid, " ");
+    expect(list.selected).toBe("c");
+    expect(opened).toEqual(["a"]);
+    expect(checked).toEqual(["b"]);
+    now.mockRestore();
+  });
+
   it("uses Left/Right to collapse, expand and move by depth", () => {
     const states = new Map<string, DisclosureState>([
       ["a", "collapsed"], ["b", "expanded"]]);
