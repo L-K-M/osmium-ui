@@ -255,6 +255,53 @@ const CHECKBOX_ON_DIMMED = [
   "888888888888..",
 ];
 
+// Mixed state: the measured frame with the HIG figure 2-8 horizontal
+// bar (not captured from a running system).
+const CHECKBOX_MIXED = [
+  "000000000000..",
+  "0fffffffffd0..",
+  "0fdddddddd80..",
+  "0fdddddddd80..",
+  "0fdddddddd80..",
+  "0fd000000d80..",
+  "0fd000000d80..",
+  "0fdddddddd80..",
+  "0fdddddddd80..",
+  "0fdddddddd80..",
+  "0d8888888880..",
+  "000000000000..",
+];
+
+const CHECKBOX_MIXED_PRESSED = [
+  "000000000000..",
+  "055555555570..",
+  "057777777790..",
+  "057777777790..",
+  "057777777790..",
+  "057000000790..",
+  "057000000790..",
+  "057777777790..",
+  "057777777790..",
+  "057777777790..",
+  "079999999990..",
+  "000000000000..",
+];
+
+const CHECKBOX_MIXED_DIMMED = [
+  "888888888888..",
+  "8dddddddddd8..",
+  "8dddddddddd8..",
+  "8dddddddddd8..",
+  "8dddddddddd8..",
+  "8dd888888dd8..",
+  "8dd888888dd8..",
+  "8dddddddddd8..",
+  "8dddddddddd8..",
+  "8dddddddddd8..",
+  "8dddddddddd8..",
+  "888888888888..",
+];
+
 // ---- slider (Keyboard, "Key Repeat Rate") ---------------------------
 // Track: 3 | 1 | 5 columns, 7 rows — an engraved groove with a 22
 // outline and chamfered ends. The thumb (15 x 16) points down at the
@@ -1198,6 +1245,9 @@ export const CONTROL_SPRITES: Record<string, readonly string[]> = {
   "checkbox-on-pressed": CHECKBOX_ON_PRESSED,
   "checkbox-dimmed": CHECKBOX_DIMMED,
   "checkbox-on-dimmed": CHECKBOX_ON_DIMMED,
+  "checkbox-mixed": CHECKBOX_MIXED,
+  "checkbox-mixed-pressed": CHECKBOX_MIXED_PRESSED,
+  "checkbox-mixed-dimmed": CHECKBOX_MIXED_DIMMED,
   "slider-track": SLIDER_TRACK,
   "slider-track-dimmed": SLIDER_TRACK_DIMMED,
   "slider-thumb": SLIDER_THUMB,

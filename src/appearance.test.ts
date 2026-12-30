@@ -178,15 +178,15 @@ describe("the default appearance", () => {
     // indeterminate progress bar) are left out.
     const added = new Set(["sortdir", "sortdir-reversed", "arrows",
                            "arrows-inactive", "barber", "barber-inactive",
+                           "checkbox-mixed", "checkbox-mixed-pressed",
+                           "checkbox-mixed-dimmed",
                            "slider-ticks-dimmed", "radio", "radio-on", "radio-pressed",
                            "radio-on-pressed", "radio-mixed",
                            "radio-mixed-pressed", "radio-dimmed",
                            "radio-on-dimmed", "radio-mixed-dimmed",
-
                            "disclosure-right", "disclosure-down",
                            "disclosure-right-dimmed",
                            "disclosure-down-dimmed",
-
                            "stepper-up", "stepper-up-pressed",
                            "stepper-up-disabled", "stepper-down",
                            "stepper-down-pressed", "stepper-down-disabled"]);

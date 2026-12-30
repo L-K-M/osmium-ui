@@ -227,7 +227,7 @@ window.
 | Control | Markup | Behavior |
 | --- | --- | --- |
 | Push button | `<button class="osm-button">`, add `osm-default` for the ring | `pushButton(el, action)`, `setButtonTitle(el, text)` |
-| Checkbox | `<label class="osm-checkbox"><input type="checkbox"> Title</label>` | `trackHighlight(label)` |
+| Checkbox | `<label class="osm-checkbox"><input type="checkbox"> Title</label>` | `trackHighlight(label)`; native `input.indeterminate = true` draws the mixed state |
 | Radio button | `<label class="osm-radio"><input type="radio" name="..."> Title</label>` | `trackHighlight(label)`; native radio keys and roles; add `osm-mixed` to an input for the mixed state |
 | Slider | `<div class="osm-slider"><input type="range" min="0" max="100"></div>` (125px wide, 100 steps) | native input |
 | Pop-up button | `<button class="osm-popup">`, with an optional `<label class="osm-popup-title">` | `mountPopup(el, { items, selected, onChange })`; put `MENU_SEPARATOR` among the items for a dividing line, and `{ title, disabled: true }` for a dimmed item that can't be chosen. Tall menus scroll. The menu follows its button when the page scrolls or the window resizes and keeps the keyboard selection visible. You can still scroll the menu by hand. It closes if the button leaves view, is disabled or is removed. Call `close()` to dismiss the menu without choosing. `destroy()` also removes the listeners. |
@@ -273,6 +273,10 @@ stack of two native buttons; a press steps once and repeats while held
 from the number field passed as `input`. Their bitmaps are drawn from
 the Mac OS 8 Human Interface Guidelines figures 2-20 and 2-21, not
 captured or measured.
+
+A checkbox with `input.indeterminate = true`
+shows the mixed state: the measured frame with the Mac OS 8 HIG figure
+2-8 bar, drawn from the guideline and not captured.
 
 The fonts are available as `osm-system` (Charcoal
 12), `osm-small` (Geneva 10), `osm-caption` (Geneva 9) and `osm-document`
