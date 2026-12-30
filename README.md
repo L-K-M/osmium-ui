@@ -686,6 +686,9 @@ an application can show its own while its window is in front, as the
 demo's Foolscap does, and whose `destroy()` closes an open menu, removes
 its title buttons and listeners and takes the `osm-menubar` class and
 role off the element (after which `setMenus` throws).
+If a title or an open menu had keyboard focus, the new title in that
+position takes focus. A shorter menu bar uses its last title. Focus
+elsewhere stays put.
 With the menus closed, Left and Right move focus between titles. Home
 and End go to the first and last title. Enter, Space or Down opens the
 focused title's menu. A menu item's `key` is its keyboard equivalent,

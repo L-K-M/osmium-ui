@@ -143,6 +143,51 @@ describe("mountMenuBar", () => {
   });
 });
 
+describe("mountMenuBar.setMenus", () => {
+  let bar: HTMLElement;
+  let mb: OsmiumMenuBar;
+  const titles = () =>
+    Array.from(bar.querySelectorAll<HTMLElement>(".osm-menubar-title"));
+  const menus = (names: readonly string[]) =>
+    names.map((title) => ({ title, items: () => [] as const }));
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    bar = document.createElement("div");
+    document.body.append(bar);
+    mb = mountMenuBar(bar, menus(["File", "Edit"]));
+  });
+
+  it("keeps keyboard focus on a title when menus are replaced", () => {
+    titles()[1]!.focus();
+    mb.setMenus(menus(["File", "Edit", "View"]));
+    expect(document.activeElement).toBe(titles()[1]);
+    expect(titles()[1]!.textContent).toBe("Edit");
+    expect(titles().map((t) => t.tabIndex)).toEqual([-1, 0, -1]);
+
+    // Focus stays on the nearest title when the list shrinks.
+    mb.setMenus(menus(["Only"]));
+    expect(document.activeElement).toBe(titles()[0]);
+    expect(titles().map((t) => t.tabIndex)).toEqual([0]);
+
+    // Focus elsewhere is not taken away.
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    mb.setMenus(menus(["One", "Two"]));
+    expect(document.activeElement).toBe(field);
+
+    // An open menu's title gets it back in the new menus.
+    titles()[0]!.focus();
+    key(titles()[0]!, "Enter");
+    expect(document.querySelector(".osm-menu")).not.toBeNull();
+    mb.setMenus(menus(["First", "Second"]));
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(document.activeElement).toBe(titles()[0]);
+    expect(titles()[0]!.textContent).toBe("First");
+  });
+});
+
 describe("menu bar keyboard equivalents", () => {
   let bar: HTMLElement;
   let mb: OsmiumMenuBar;

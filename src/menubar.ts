@@ -96,7 +96,9 @@ export interface MenuBarOptions {
 export interface OsmiumMenuBar {
   readonly element: HTMLElement;
   /** Replace the menus (an application's own while its window is in
-   * front, say). An open menu closes first. Throws after destroy(). */
+   * front, say). An open menu closes first. If a title or an open menu
+   * had the keyboard, the new title at the same position (or the last
+   * one) takes focus back. Throws after destroy(). */
   setMenus(menus: readonly Menu[]): void;
   /** Close any open menu, remove every title and listener the bar
    * added, and take the osm-menubar class and role off the element, so
@@ -630,8 +632,20 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     element: bar,
     setMenus(next) {
       if (destroyed) throw new Error("this menu bar was destroyed");
+      const before = document.activeElement;
+      let focusIndex = before instanceof HTMLElement
+        ? titles.indexOf(before as HTMLButtonElement) : -1;
+      const menuOpen = open >= 0;
       close();
+      if (focusIndex < 0 && menuOpen) {
+        const restored = document.activeElement;
+        if (restored instanceof HTMLElement)
+          focusIndex = titles.indexOf(restored as HTMLButtonElement);
+      }
       build(next);
+      if (focusIndex >= 0 && titles.length) {
+        focusTitle(Math.min(focusIndex, titles.length - 1));
+      }
     },
     destroy() {
       if (destroyed) return;
