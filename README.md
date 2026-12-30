@@ -783,12 +783,13 @@ shows a `"manual"` window following both its shell and the alerts.
 
 Some of the alert is derived rather than measured (the explanation's
 spacing, the third button's place, how buttons and the alert grow);
-the CHANGELOG lists which parts. A message may be empty when the
-explanation or icon says enough: the blank message line is left out,
-and the explanation becomes the alert's accessible name (or, with
-neither text, the movable title, else "Stop alert", "Caution alert",
-"Note alert" or "Alert"). Long unbroken words wrap inside the text
-column.
+the CHANGELOG lists which parts. A message may be empty (or only
+whitespace) when the explanation or icon says enough: the blank
+message line is left out, and the explanation becomes the alert's
+accessible name (or, with neither text, the movable title, else
+"Stop alert", "Caution alert", "Note alert" or "Alert"). Text with
+visible characters keeps its original spacing. Long unbroken words
+wrap inside the text column.
 
 ### Accent and highlight colors
 

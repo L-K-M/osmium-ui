@@ -358,12 +358,13 @@ export function showAlert(opts: AlertOptions): OsmiumAlert {
   const icon = alertIcon(opts);
   const messageText = typeof opts.message === "string" ? opts.message : "";
   const explanationText = typeof opts.explanation === "string" ? opts.explanation : "";
-  const hasMessage = messageText.length > 0;
+  const hasMessage = messageText.trim().length > 0;
+  const hasExplanation = explanationText.trim().length > 0;
   const message = part("div", "osm-alert-message");
   message.id = `${id}-message`;
-  message.textContent = messageText;
+  message.textContent = hasMessage ? messageText : "";
   let explanation: HTMLElement | null = null;
-  if (explanationText) {
+  if (hasExplanation) {
     explanation = part("div", "osm-alert-explanation");
     explanation.id = `${id}-explanation`;
     explanation.textContent = explanationText;
