@@ -338,6 +338,10 @@ export interface Popup {
   setItems(items: readonly (string | PopupItem | MenuSeparator)[],
            selected: number): void;
   setSelected(index: number): void;
+  /** Close an open menu without choosing and end a press on the
+   * button, keeping the current selection. Does nothing when no menu
+   * is open or after destroy(). */
+  close(): void;
   /** Close an open menu, end a press on the button, and remove every
    * listener, registration and attribute the pop-up made, so the
    * button can be mounted again. The button keeps its title; setItems
@@ -381,6 +385,10 @@ export function mountPopup(btn: HTMLButtonElement,
   const listening = new AbortController();
   const signal = listening.signal;
   let destroyed = false;
+  // Watches the page while a menu is open, to close it if the button
+  // leaves the document or is disabled.
+  let observeButton: MutationObserver | null = null;
+  const previousLabel = btn.getAttribute("aria-label");
   const id = `osm-popup-${++popupSeq}`;
   btn.setAttribute("aria-haspopup", "listbox");
   btn.setAttribute("aria-expanded", "false");
@@ -503,12 +511,21 @@ export function mountPopup(btn: HTMLButtonElement,
     document.addEventListener("pointerdown", onOutside, true);
     window.addEventListener("blur", close);
     unwatchModal = closeWhenModal(close);
+    observeButton = new MutationObserver(() => {
+      if (!btn.isConnected || btn.disabled) close();
+    });
+    observeButton.observe(document.body, {
+      childList: true, subtree: true,
+      attributes: true, attributeFilter: ["disabled"],
+    });
   }
 
   function close(): void {
     if (!menu) return;
     unwatchModal?.();
     unwatchModal = null;
+    observeButton?.disconnect();
+    observeButton = null;
     const hadFocus = menu.contains(document.activeElement);
     menu.remove();
     menu = null;
@@ -647,6 +664,7 @@ export function mountPopup(btn: HTMLButtonElement,
       selected = i;
       render();
     },
+    close,
     destroy() {
       if (destroyed) return;
       destroyed = true;
@@ -654,7 +672,10 @@ export function mountPopup(btn: HTMLButtonElement,
       listening.abort();
       btn.removeAttribute("aria-haspopup");
       btn.removeAttribute("aria-expanded");
-      if (opts.label) btn.removeAttribute("aria-label");
+      if (opts.label) {
+        if (previousLabel === null) btn.removeAttribute("aria-label");
+        else btn.setAttribute("aria-label", previousLabel);
+      }
     },
   };
 }

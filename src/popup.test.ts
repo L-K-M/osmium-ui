@@ -71,6 +71,63 @@ describe("mountPopup", () => {
   });
 });
 
+describe("close from code", () => {
+  let btn: HTMLButtonElement;
+  let chosen: number[];
+  let popup: Popup;
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    Element.prototype.setPointerCapture ??= () => {};
+    btn = document.createElement("button");
+    document.body.append(btn);
+    chosen = [];
+    popup = mountPopup(btn, {
+      items: ["One", "Two", "Three"], selected: 0,
+      onChange: (i) => chosen.push(i),
+    });
+  });
+  afterEach(() => { popup.destroy(); vi.restoreAllMocks(); });
+
+  it("closes an open menu without choosing", () => {
+    key(btn, "ArrowDown");
+    expect(menu()).toBeTruthy();
+    key(menu(), "ArrowDown"); // highlight Two
+    popup.close();
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(isMenuOpen()).toBe(false);
+    expect(chosen).toEqual([]);
+    expect(popup.selected).toBe(0);
+    expect(btn.textContent).toBe("One");
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(btn.classList.contains("osm-pressed")).toBe(false);
+    // Closing again, or after destroy(), does nothing.
+    popup.close();
+    popup.destroy();
+    popup.close();
+  });
+
+  it("closes when its button leaves the document while open", async () => {
+    key(btn, "ArrowDown");
+    expect(isMenuOpen()).toBe(true);
+    btn.remove();
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(isMenuOpen()).toBe(false);
+  });
+
+  it("closes when its button is disabled while open", async () => {
+    key(btn, "ArrowDown");
+    expect(isMenuOpen()).toBe(true);
+    btn.disabled = true;
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(isMenuOpen()).toBe(false);
+  });
+});
+
 describe("dimmed items", () => {
   let btn: HTMLButtonElement;
   let chosen: number[];
@@ -259,6 +316,14 @@ describe("destroy", () => {
     expect(btn.getAttribute("aria-label")).toBe("Unit A");
     labelled.destroy();
     expect(btn.hasAttribute("aria-label")).toBe(false);
+    // A name the button already had comes back.
+    btn.setAttribute("aria-label", "Before");
+    const again = mountPopup(btn, {
+      items: ["A", "B"], selected: 0, label: "Unit", onChange: () => {},
+    });
+    expect(btn.getAttribute("aria-label")).toBe("Unit A");
+    again.destroy();
+    expect(btn.getAttribute("aria-label")).toBe("Before");
   });
 
   it("removes every listener it added to the page, mid-press", () => {
