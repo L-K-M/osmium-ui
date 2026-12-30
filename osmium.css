@@ -1572,16 +1572,138 @@
   right: 5px;
 }
 
-/* Forced colors (Windows High Contrast) drop the inset box-shadow
-   outline and the gradient bevels: draw the outline, the title bar's
-   separator and the shadow in system colors so the alert keeps its
-   edge against the windows under it. */
+/* Forced colors (Windows High Contrast) drop CSS colors, gradient
+   bevels and box shadows while leaving sprite images. Redraw every
+   edge, selection and muted state that was carried by those colors in
+   system colors, so nothing depends on a stripped background. These
+   rules only apply inside the media query; normal pixels are untouched. */
 @media (forced-colors: active) {
-  .osm-alert { outline: 1px solid CanvasText; outline-offset: -1px; }
+  /* Windows and alerts: their outline used to be an inset box-shadow
+     and their titlebar edge a gradient. */
+  .osm-alert {
+    background: Canvas; color: CanvasText;
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
   .osm-alert::before, .osm-alert::after { background: CanvasText; }
   .osm-alert-titlebar {
     box-sizing: content-box; border-bottom: 1px solid CanvasText;
   }
+  .osm-window { background: Canvas; outline: 1px solid CanvasText;
+                outline-offset: -1px; }
+  .osm-window::before, .osm-window::after { background: CanvasText; }
+  .osm-window.osm-inactive { outline-color: GrayText; }
+  .osm-window.osm-inactive::before, .osm-window.osm-inactive::after {
+    background: GrayText;
+  }
+  .osm-titlebar { box-sizing: content-box;
+                  border-bottom: 1px solid CanvasText; }
+  .osm-window.osm-inactive .osm-titlebar { border-bottom-color: GrayText; }
+  .osm-content { background: Canvas; color: CanvasText; }
+  .osm-window.osm-inactive .osm-content { border-color: GrayText; }
+  .osm-window.osm-inactive .osm-title { color: GrayText; }
+
+  /* Muted text: disabled buttons, fields, checkboxes, pop-ups, titles
+     and placeholders, and the modal menu bar's dimmed titles. */
+  .osm-button:disabled, .osm-inactive .osm-button,
+  .osm-popup:disabled, .osm-inactive .osm-popup,
+  .osm-popup-title.osm-disabled, .osm-inactive .osm-popup-title,
+  .osm-checkbox.osm-disabled, .osm-list-empty, .osm-lv-empty,
+  .osm-menu-item[aria-disabled="true"],
+  .osm-edit:disabled, .osm-inactive .osm-edit,
+  .osm-edit-area.osm-disabled > textarea,
+  .osm-inactive .osm-edit-area > textarea,
+  .osm-modal .osm-menubar-title,
+  .osm-menubar[inert] .osm-menubar-title, [inert] .osm-menubar-title {
+    color: GrayText;
+  }
+  .osm-edit::placeholder,
+  .osm-edit-area > textarea::placeholder,
+  .osm-edit:disabled::placeholder,
+  .osm-edit-area > textarea:disabled::placeholder {
+    color: GrayText; -webkit-text-fill-color: GrayText; opacity: 1;
+  }
+  .osm-edit:disabled, .osm-inactive .osm-edit,
+  .osm-edit-area.osm-disabled, .osm-inactive .osm-edit-area {
+    border-color: GrayText;
+  }
+  .osm-edit:disabled, .osm-inactive .osm-edit,
+  .osm-edit-area.osm-disabled > textarea,
+  .osm-inactive .osm-edit-area > textarea {
+    -webkit-text-fill-color: GrayText;
+  }
+  .osm-button.osm-pressed { color: HighlightText; }
+
+  /* Fields, wells and text views. */
+  .osm-edit, .osm-edit-area, .osm-edit-area > textarea,
+  .osm-textview, .osm-textview > textarea, .osm-list, .osm-listview {
+    background: Canvas; color: CanvasText;
+  }
+  .osm-edit, .osm-edit-area { border-color: CanvasText; }
+  .osm-placard {
+    background: ButtonFace; color: ButtonText;
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
+  .osm-colhead {
+    background: ButtonFace; color: ButtonText;
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
+  .osm-colhead.osm-sorted {
+    background: Highlight; color: HighlightText;
+  }
+  .osm-separator { background: none; box-sizing: border-box;
+                   border-top: 1px solid GrayText; }
+  .osm-menu-separator { height: 2px; margin: 2px 0;
+                        background: GrayText; }
+
+  /* Selection: rows, labels and menu highlights were CSS gradients or
+     transparent; use the system Highlight pair. */
+  .osm-row.osm-selected { background: Highlight; color: HighlightText; }
+  .osm-inactive .osm-row.osm-selected { background: Canvas;
+                                        color: CanvasText; }
+  .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected {
+    background: Highlight; color: HighlightText;
+  }
+  .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected
+    > .osm-lv-sorted { background: Highlight; }
+  .osm-listview[data-highlight="label"] .osm-lv-row.osm-selected
+    .osm-lv-label {
+    background: Highlight; color: HighlightText; box-shadow: none;
+  }
+  .osm-inactive .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected {
+    background: Canvas; color: CanvasText;
+  }
+  .osm-inactive .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected
+    > .osm-lv-sorted { background: Canvas; }
+  .osm-menubar-title.osm-open { background: Highlight; color: HighlightText; }
+  .osm-menubar { box-sizing: border-box;
+                 border-bottom: 1px solid CanvasText; }
+  .osm-menu-item.osm-highlight { background: Highlight; color: HighlightText; }
+  .osm-contextmenu > .osm-menu-item.osm-highlight:first-child,
+  .osm-contextmenu > .osm-menu-item.osm-highlight:last-child,
+  .osm-contextmenu > .osm-menu-item.osm-highlight:only-child {
+    background: Highlight;
+  }
+  .osm-menu { background: Canvas; color: CanvasText; }
+  .osm-menu::before, .osm-menu::after { background: CanvasText; }
+
+  /* Scroll bars and text view selection: their edges and highlight
+     layers used gradients and solid colors. */
+  .osm-scrollbar, .osm-hscrollbar { background: Canvas;
+    outline: 1px solid CanvasText; outline-offset: -1px; }
+  .osm-scrollbar.osm-sb-off, .osm-hscrollbar.osm-sb-off,
+  .osm-inactive .osm-scrollbar, .osm-inactive .osm-hscrollbar {
+    outline-color: GrayText;
+  }
+  .osm-textview-highlight > div { background: CanvasText; }
+  .osm-textview-highlight > .osm-textview-fill,
+  .osm-textview-highlight > .osm-textview-invert {
+    background: transparent; mix-blend-mode: normal;
+    outline: 2px solid Highlight; outline-offset: -2px;
+  }
+  .osm-inactive .osm-textview > .osm-scrollbar { background: Canvas; }
+  .osm-textview-strip { background: Canvas; border-top-color: CanvasText; }
+  .osm-inactive .osm-textview-strip { background: Canvas;
+                                      border-top-color: GrayText; }
 }
 
 /* Under each alert, a transparent layer over the whole page, menu bar
