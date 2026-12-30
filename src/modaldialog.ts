@@ -188,13 +188,41 @@ export function showModalDialog(opts: ModalDialogOptions): OsmiumModalDialog {
     window.addEventListener("pointercancel", up);
   }
 
-  /** Focusable controls inside the dialog, in DOM order. */
+  /** Focusable controls inside the dialog, in DOM order, without
+   * invisible or inert ones; a native radio group is one stop (its
+   * checked radio, else its first). */
   function focusables(): HTMLElement[] {
-    return Array.from(box.querySelectorAll<HTMLElement>(
+    const visible = Array.from(box.querySelectorAll<HTMLElement>(
       'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable]'))
-      .filter((el) => !el.matches(":disabled") && el.tabIndex >= 0 &&
-        !el.hidden && !el.closest("[hidden]") &&
-        el.getClientRects().length > 0);
+      .filter((el) => {
+        if (el.matches(":disabled") || el.tabIndex < 0 || el.hidden ||
+            el.closest("[hidden], [inert]")) return false;
+        const style = getComputedStyle(el);
+        if (style.visibility === "hidden" || style.visibility === "collapse")
+          return false;
+        return el.getClientRects().length > 0;
+      });
+    const groups = new Map<HTMLFormElement | null,
+      Map<string, HTMLInputElement[]>>();
+    for (const el of visible) {
+      if (!(el instanceof HTMLInputElement) || el.type !== "radio" || !el.name)
+        continue;
+      let byName = groups.get(el.form);
+      if (!byName) {
+        byName = new Map();
+        groups.set(el.form, byName);
+      }
+      const list = byName.get(el.name) ?? [];
+      list.push(el);
+      byName.set(el.name, list);
+    }
+    const keep = new Set<HTMLElement>();
+    for (const byName of groups.values())
+      for (const radios of byName.values())
+        keep.add(radios.find((r) => r.checked) ?? radios[0]!);
+    return visible.filter((el) =>
+      !(el instanceof HTMLInputElement && el.type === "radio" && el.name) ||
+      keep.has(el));
   }
 
   function cycleFocus(d: 1 | -1): void {
@@ -250,6 +278,10 @@ export function showModalDialog(opts: ModalDialogOptions): OsmiumModalDialog {
   }
 
   window.addEventListener("resize", place);
+  // Target handlers inside the dialog run first, then this bubble
+  // listener, so a content control can preventDefault a key; page
+  // listeners never see the key because modal.ts's box guard stops it.
+  box.addEventListener("keydown", onDialogKey);
   place();
   box.focus({ preventScroll: true });
   session.takeKeys(onDialogKey);
@@ -274,6 +306,7 @@ export function showModalDialog(opts: ModalDialogOptions): OsmiumModalDialog {
       binding = null;
       endDrag?.();
       window.removeEventListener("resize", place);
+      box.removeEventListener("keydown", onDialogKey);
       layer.remove();
       box.remove();
       session.end();

@@ -267,11 +267,17 @@ const FUNCTION_KEY = /^F\d{1,2}$/;
 function onKey(e: KeyboardEvent): void {
   const top = stack[stack.length - 1];
   if (!top) return;
-  if (e.type === "keydown") top.keys?.(e);
   const t = e.target;
+  const inBox = t instanceof Node && top.box.contains(t);
+  const inMenu = t instanceof Element && t.closest(".osm-menu") !== null;
+  if (e.type === "keydown") {
+    // A dialog's own content gets its keys first and its box handler
+    // acts afterwards (so a control can preventDefault); keys aimed
+    // outside it, or at an open menu, go to the dialog's key handler
+    // now.
+    if (top.kind !== "dialog" || (!inBox && !inMenu)) top.keys?.(e);
+  }
   if (top.kind === "dialog") {
-    const inBox = t instanceof Node && top.box.contains(t);
-    const inMenu = t instanceof Element && t.closest(".osm-menu") !== null;
     if (!inBox && !inMenu) {
       e.stopPropagation();
       if (e.metaKey || e.ctrlKey || e.altKey || FUNCTION_KEY.test(e.key)) return;
@@ -281,6 +287,8 @@ function onKey(e: KeyboardEvent): void {
     // Let the dialog's content or an open pop-up menu handle the key;
     // its bubble guard or the menu keeps it from page listeners.
     if (e.metaKey || e.ctrlKey || e.altKey || FUNCTION_KEY.test(e.key)) return;
+    // An open pop-up menu handles all its own keys, including scroll keys.
+    if (inMenu) return;
     if (!SCROLL_KEYS.has(e.key)) return;
     if (e.key === " " && t instanceof Element && t.closest("button")) return;
     if (dialogScrollAllowed(t, top.box)) return;

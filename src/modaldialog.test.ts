@@ -4,7 +4,7 @@
 // hidden buttons), as in alert.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { showAlert } from "./alert.js";
-import { handleDialogKey } from "./controls.js";
+import { MENU_SEPARATOR, handleDialogKey, mountPopup } from "./controls.js";
 import { isModal, onModalChange } from "./modal.js";
 import { showModalDialog } from "./modaldialog.js";
 import type { OsmiumModalDialog } from "./modaldialog.js";
@@ -246,6 +246,161 @@ describe("showModalDialog", () => {
     expect(d.element.inert).toBe(false);
     expect(d.element.classList.contains("osm-top")).toBe(true);
     expect(document.activeElement).toBe(d.element);
+  });
+
+  it("skips invisible and inert controls and makes a radio group one stop", () => {
+    const d = show();
+    const options = visible(document.createElement("button"));
+    options.textContent = "Options";
+    const first = visible(document.createElement("input"));
+    first.type = "radio"; first.name = "order"; first.value = "1";
+    const second = visible(document.createElement("input"));
+    second.type = "radio"; second.name = "order"; second.value = "2";
+    second.checked = true;
+    const save = visible(document.createElement("button"));
+    save.textContent = "Save";
+    const hidden = visible(document.createElement("button"));
+    hidden.textContent = "Hidden";
+    hidden.style.visibility = "hidden";
+    const inertWrap = document.createElement("div");
+    inertWrap.setAttribute("inert", "");
+    const inert = visible(document.createElement("button"));
+    inert.textContent = "Inert";
+    inertWrap.append(inert);
+    const cancel = visible(document.createElement("button"));
+    cancel.textContent = "Cancel";
+    d.content.append(options, first, second, save, hidden, inertWrap, cancel);
+
+    const tab = (shiftKey = false) => {
+      const e = key(document.activeElement ?? d.element, "Tab", { shiftKey });
+      expect(e.defaultPrevented).toBe(true);
+    };
+    tab();
+    expect(document.activeElement).toBe(options);
+    tab();
+    expect(document.activeElement).toBe(second);
+    tab();
+    expect(document.activeElement).toBe(save);
+    tab();
+    expect(document.activeElement).toBe(cancel);
+    tab();
+    expect(document.activeElement).toBe(options);
+    tab(true);
+    expect(document.activeElement).toBe(cancel);
+    cancel.focus();
+    tab(true);
+    expect(document.activeElement).toBe(save);
+
+    // With none checked, the first radio of the group is its stop.
+    second.checked = false;
+    options.focus();
+    tab();
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("cancels on Escape from a focused button or radio, keeping native Enter", async () => {
+    const d = show();
+    const ok = visible(document.createElement("button"));
+    const cancel = visible(document.createElement("button"));
+    const radio = visible(document.createElement("input"));
+    radio.type = "radio"; radio.name = "choice";
+    d.content.append(ok, cancel, radio);
+    const done: string[] = [];
+    d.bindKeys(ok, cancel, {
+      ok: () => done.push("ok"),
+      cancel: () => done.push("cancel"),
+    });
+    ok.focus();
+    const enter = key(ok, "Enter");
+    expect(enter.defaultPrevented).toBe(false);
+    expect(done).toEqual([]);
+    const esc = key(ok, "Escape");
+    expect(esc.defaultPrevented).toBe(true);
+    await wait(160);
+    expect(done).toEqual(["cancel"]);
+    radio.focus();
+    const escRadio = key(radio, "Escape");
+    expect(escRadio.defaultPrevented).toBe(true);
+    await wait(160);
+    expect(done).toEqual(["cancel", "cancel"]);
+    ok.focus();
+    const cmdPeriod = key(ok, ".", { metaKey: true });
+    expect(cmdPeriod.defaultPrevented).toBe(true);
+    await wait(160);
+    expect(done).toEqual(["cancel", "cancel", "cancel"]);
+
+    // A target handler that prevents Escape keeps its key.
+    const guard = (e: KeyboardEvent) => { if (e.key === "Escape") e.preventDefault(); };
+    ok.addEventListener("keydown", guard);
+    expect(key(ok, "Escape").defaultPrevented).toBe(true); // guard prevented
+    await wait(160);
+    expect(done).toEqual(["cancel", "cancel", "cancel"]);
+    ok.removeEventListener("keydown", guard);
+  });
+
+  it("cancels on Escape from a button after a stacked alert closes", async () => {
+    const d = show();
+    const ok = visible(document.createElement("button"));
+    const cancel = visible(document.createElement("button"));
+    d.content.append(ok, cancel);
+    const done: string[] = [];
+    d.bindKeys(ok, cancel, {
+      ok: () => done.push("ok"),
+      cancel: () => done.push("cancel"),
+    });
+    ok.focus();
+    const a = showAlert({ kind: "note", message: "Over the dialog" });
+    await wait();
+    a.close("ok");
+    await a.result;
+    await wait();
+    expect(document.activeElement).toBe(ok);
+    const e = key(document.activeElement!, "Escape");
+    expect(e.defaultPrevented).toBe(true);
+    await wait(160);
+    expect(done).toEqual(["cancel"]);
+  });
+
+  it("keeps a pop-up menu inside the dialog above and interactive", async () => {
+    const d = show();
+    const btn = visible(document.createElement("button"));
+    d.content.append(btn);
+    const chosen: number[] = [];
+    const popup = mountPopup(btn, {
+      items: ["One", "Two", MENU_SEPARATOR, "Three"], selected: 0,
+      onChange: (i) => chosen.push(i),
+    });
+    key(btn, "ArrowDown");
+    const menu = document.querySelector<HTMLElement>(".osm-menu")!;
+    expect(menu).not.toBeNull();
+    expect(menu.parentElement).toBe(d.element);
+    expect(menu.inert).toBe(false);
+    expect(document.activeElement).toBe(menu);
+    key(menu, "Escape");
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(d.closed).toBe(false);
+    expect(isModal()).toBe(true);
+
+    key(btn, "ArrowDown");
+    const again = document.querySelector<HTMLElement>(".osm-menu")!;
+    key(again, "End");
+    key(again, "Enter");
+    await wait(150);
+    expect(chosen).toEqual([3]);
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(d.closed).toBe(false);
+
+    key(btn, "ArrowDown");
+    expect(document.querySelector(".osm-menu")).not.toBeNull();
+    const a = showAlert({ kind: "note", message: "Over the dialog" });
+    await wait();
+    expect(document.querySelector(".osm-menu")).toBeNull();
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    a.close("ok");
+    await a.result;
+    await wait();
+    expect(d.closed).toBe(false);
+    popup.destroy();
   });
 
   it("handles window keys only while the dialog is on top", () => {
