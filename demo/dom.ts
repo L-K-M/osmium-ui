@@ -72,15 +72,23 @@ export function group(title: string, cls = ""): HTMLElement {
   return box;
 }
 
-/** A progress bar showing `value` (0..1). */
-export function progress(value: number): { bar: HTMLElement;
-                                           set(v: number): void } {
+/** A progress bar showing `value` (0..1), with its ARIA role and
+ * value kept current; `label` names it for screen readers. */
+export function progress(value: number, label = ""): { bar: HTMLElement;
+                                                       set(v: number): void } {
   const bar = el("div", "osm-progress");
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  if (label) bar.setAttribute("aria-label", label);
   const track = el("div", "osm-progress-track");
   track.append(el("div", "osm-progress-fill"));
   bar.append(track);
-  const set = (v: number) =>
-    bar.style.setProperty("--osm-value", String(Math.min(1, Math.max(0, v))));
+  const set = (v: number) => {
+    const c = Math.min(1, Math.max(0, v));
+    bar.style.setProperty("--osm-value", String(c));
+    bar.setAttribute("aria-valuenow", String(Math.round(c * 100)));
+  };
   set(value);
   return { bar, set };
 }

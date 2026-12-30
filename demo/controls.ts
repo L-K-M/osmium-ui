@@ -52,7 +52,7 @@ export function buildControls(content: HTMLElement,
   const volume = slider("Volume", ["Soft", "Loud"], 75);
   const level = slider("Level", ["Low", "High"], 60);
   const meter = el("div", "ctl-meter");
-  const bar = progress(0.6);
+  const bar = progress(0.6, "Progress");
   const pct = el("div", "osm-caption ctl-pct");
   meter.append(el("div", "osm-caption demo-slider-title", "Progress"), bar.bar,
                pct);
