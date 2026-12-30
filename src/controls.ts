@@ -24,35 +24,53 @@ export function inside(el: Element, x: number, y: number): boolean {
  * primary-button press that started on it is over it, and `action`
  * runs if the press ends over it — releasing outside cancels.
  * Keyboard and assistive-tech activation (a click with no pointer
- * behind it) runs `action` directly. */
-export function trackPress(el: HTMLElement, action: () => void): void {
-  el.addEventListener("pointerdown", (e) => {
+ * behind it) runs `action` directly. Returns a function that removes
+ * the listeners and ends a press in progress. */
+export function trackPress(el: HTMLElement,
+                           action: () => void): () => void {
+  let endPress: (() => void) | null = null;
+  const onDown = (e: PointerEvent) => {
     if (e.button !== 0 || isDisabled(el)) return;
     e.preventDefault(); // no focus ring or text selection from a click
     e.stopPropagation(); // e.g. a titlebar drag underneath
-    el.setPointerCapture(e.pointerId);
+    el.setPointerCapture?.(e.pointerId);
+    const stop = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+      el.removeEventListener("lostpointercapture", end);
+      el.classList.remove("osm-pressed");
+      if (endPress === stop) endPress = null;
+    };
     const move = (ev: PointerEvent) => {
       if (ev.pointerId === e.pointerId)
         el.classList.toggle("osm-pressed", inside(el, ev.clientX, ev.clientY));
     };
     const end = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", end);
-      el.removeEventListener("pointercancel", end);
-      el.classList.remove("osm-pressed");
+      stop();
       if (ev.type === "pointerup" && inside(el, ev.clientX, ev.clientY) &&
           !isDisabled(el))
         action();
     };
+    endPress?.();
+    endPress = stop;
     el.classList.add("osm-pressed");
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
-  });
-  el.addEventListener("click", (e) => {
+    el.addEventListener("lostpointercapture", end);
+  };
+  const onClick = (e: MouseEvent) => {
     if (e.detail === 0 && !isDisabled(el)) action();
-  });
+  };
+  el.addEventListener("pointerdown", onDown);
+  el.addEventListener("click", onClick);
+  return () => {
+    endPress?.();
+    el.removeEventListener("pointerdown", onDown);
+    el.removeEventListener("click", onClick);
+  };
 }
 
 /** Pressed highlight only, for controls whose activation is native
