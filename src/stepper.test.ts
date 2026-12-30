@@ -171,6 +171,97 @@ describe("mountStepper", () => {
     expect(steps).toEqual([1]);
   });
 
+  it("stops repeating when onStep disables the stepper synchronously", () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    document.body.append(host);
+    let count = 0;
+    let s: ReturnType<typeof mountStepper>;
+    s = mountStepper(host, { label: "Copies", onStep: () => {
+      count++;
+      if (count === 2) s.setDisabled(true);
+    } });
+    const up = host.querySelector<HTMLButtonElement>(".osm-step-up")!;
+    up.getBoundingClientRect = () => new DOMRect(0, 0, 16, 15);
+    const at = (type: string, x: number, y: number) =>
+      up.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y,
+      }));
+    at("pointerdown", 5, 5);
+    expect(count).toBe(1);
+    vi.advanceTimersByTime(250);
+    expect(count).toBe(2);
+    expect(up.disabled).toBe(true);
+    expect(up.classList.contains("osm-pressed")).toBe(false);
+    // Release and move away, then re-enable: no timer survives.
+    at("pointermove", 30, 30);
+    at("pointerup", 30, 30);
+    vi.advanceTimersByTime(520);
+    expect(count).toBe(2);
+    s.setDisabled(false);
+    vi.advanceTimersByTime(1000);
+    expect(count).toBe(2);
+    // A new press still works and repeats normally.
+    at("pointerdown", 5, 5);
+    expect(count).toBe(3);
+    vi.advanceTimersByTime(250);
+    expect(count).toBe(4);
+    at("pointerup", 5, 5);
+  });
+
+  it("does not schedule a repeat when the first step disables or destroys", () => {
+    vi.useFakeTimers();
+    for (const action of ["disable", "destroy"] as const) {
+      document.body.textContent = "";
+      const host = document.createElement("div");
+      document.body.append(host);
+      let count = 0;
+      let s: ReturnType<typeof mountStepper>;
+      s = mountStepper(host, { label: "Copies", onStep: () => {
+        count++;
+        if (action === "disable") s.setDisabled(true);
+        else s.destroy();
+      } });
+      const up = host.querySelector<HTMLButtonElement>(".osm-step-up")!;
+      up.getBoundingClientRect = () => new DOMRect(0, 0, 16, 15);
+      up.dispatchEvent(new PointerEvent("pointerdown", {
+        bubbles: true, button: 0, pointerId: 1, clientX: 5, clientY: 5,
+      }));
+      expect(count, action).toBe(1);
+      // Re-enable before releasing the pointer: no timer may survive.
+      if (action === "disable") s.setDisabled(false);
+      vi.advanceTimersByTime(1000);
+      expect(count, action).toBe(1);
+      expect(up.classList.contains("osm-pressed"), action).toBe(false);
+      up.dispatchEvent(new PointerEvent("pointerup", {
+        bubbles: true, button: 0, pointerId: 1, clientX: 5, clientY: 5,
+      }));
+    }
+  });
+
+  it("stops repeating when a repeated step destroys the stepper", () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    document.body.append(host);
+    let count = 0;
+    let s: ReturnType<typeof mountStepper>;
+    s = mountStepper(host, { label: "Copies", onStep: () => {
+      count++;
+      if (count === 2) s.destroy();
+    } });
+    const up = host.querySelector<HTMLButtonElement>(".osm-step-up")!;
+    up.getBoundingClientRect = () => new DOMRect(0, 0, 16, 15);
+    up.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true, button: 0, pointerId: 1, clientX: 5, clientY: 5,
+    }));
+    expect(count).toBe(1);
+    vi.advanceTimersByTime(250);
+    expect(count).toBe(2);
+    expect(host.children).toHaveLength(0);
+    vi.advanceTimersByTime(1000);
+    expect(count).toBe(2);
+  });
+
   it("stops a press on destroy and restores existing attributes", () => {
     vi.useFakeTimers();
     const host = document.createElement("div");
