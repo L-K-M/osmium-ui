@@ -31,7 +31,7 @@ export function checkbox(title: string, checked: boolean): HTMLLabelElement {
 export function slider(title: string, ends: readonly [string, string],
                        value: number): { unit: HTMLElement;
                                          input: HTMLInputElement } {
-  const unit = el("div", "demo-slider");
+  const unit = el("div", "demo-slider osm-slider-group");
   const input = el("input");
   input.type = "range";
   input.min = "0";

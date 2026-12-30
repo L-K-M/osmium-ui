@@ -421,6 +421,17 @@
 .osm-inactive .osm-slider::before, .osm-slider.osm-disabled::before {
   border-image-source: var(--osm-sprite-slider-track-dimmed);
 }
+/* The ticks dim with the track and thumb. The dimmed tick sprite is
+   derived from the measured dimmed palette, not captured. */
+.osm-inactive .osm-slider::after, .osm-slider.osm-disabled::after {
+  background-image: var(--osm-sprite-slider-ticks-dimmed);
+}
+/* A slider's captions (title and end labels) sit outside .osm-slider;
+   wrap them with it in .osm-slider-group so setEnabled() can dim
+   them, or mark them .osm-disabled. */
+.osm-slider-group.osm-disabled,
+.osm-caption.osm-disabled, .osm-label.osm-disabled,
+label.osm-disabled { color: #888; }
 .osm-inactive .osm-slider input::-webkit-slider-thumb,
 .osm-slider input:disabled::-webkit-slider-thumb {
   background-image: var(--osm-sprite-slider-thumb-dimmed);
@@ -1150,6 +1161,18 @@
 .osm-kbd .osm-colhead:focus-visible {
   outline: 2px solid var(--osm-focus-ring); outline-offset: 1px;
 }
+/* An inactive window shows no focus, and a disabled control takes no
+   keyboard focus: its ring goes too. */
+.osm-kbd .osm-inactive :is(.osm-button, .osm-popup, .osm-bevel,
+  .osm-checkbox input, .osm-slider input, .osm-list, .osm-colhead):focus-visible,
+.osm-kbd .osm-inactive .osm-tab:focus-visible::after {
+  outline: none;
+}
+.osm-kbd :is(.osm-button, .osm-popup, .osm-bevel,
+  .osm-checkbox input, .osm-slider input, .osm-list, .osm-colhead):disabled:focus-visible,
+.osm-kbd .osm-tab:disabled:focus-visible::after {
+  outline: none;
+}
 /* Headers run edge to edge under the placard: ring them inside. */
 .osm-kbd .osm-colhead:focus-visible { outline-offset: -3px; }
 .osm-kbd .osm-menubar-title:focus-visible {
@@ -1288,8 +1311,12 @@
    its .osm-edit-area (:has() would need Safari 15.4, see the
    checkboxes), so the disabled attribute alone dims only its text. */
 .osm-edit:disabled, .osm-edit-area.osm-disabled { border-color: #888; }
+.osm-edit:disabled:focus, .osm-edit-area.osm-disabled:focus-within {
+  box-shadow: var(--osm-edit-bevel); outline: none;
+}
 .osm-edit:disabled, .osm-edit-area > textarea:disabled {
   color: #888; -webkit-text-fill-color: #888; opacity: 1;
+  caret-color: transparent;
   cursor: default;
 }
 .osm-edit:disabled::placeholder,
