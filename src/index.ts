@@ -40,6 +40,8 @@ export type {
   CommandKey, KeyDispatch, Menu, MenuBarOptions, MenuEntry, MenuItem,
   OsmiumMenuBar,
 } from "./menubar.js";
+export { windowMenu, windowMenuItems } from "./windowmenu.js";
+export type { WindowMenuEntry } from "./windowmenu.js";
 export { showContextMenu } from "./contextmenu.js";
 export type {
   ContextMenuOptions, MenuPoint, OsmiumContextMenu,

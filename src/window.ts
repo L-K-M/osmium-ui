@@ -34,6 +34,11 @@ export interface WindowOptions {
 export interface OsmiumWindow {
   readonly element: HTMLElement;
   readonly content: HTMLElement;
+  /** Whether the window is drawn active (what setActive last set, or
+   * what "page" activation decided). A Window menu uses it to check
+   * the front window. Provided by mountWindow; optional so objects
+   * built to the older interface still type-check. */
+  readonly active?: boolean;
   setTitle(text: string): void;
   setShaded(on: boolean): void;
   /** Draw the window active or inactive (with "manual" activation).
@@ -130,8 +135,11 @@ export function mountWindow(el: HTMLElement,
     })
     .finally(() => { if (!destroyed) layout(); });
 
-  const setActive = (on: boolean) =>
+  let active = true;
+  const setActive = (on: boolean) => {
+    active = on;
     el.classList.toggle("osm-inactive", !on);
+  };
   // An inline height (a grow in a browser tab, say) would beat the
   // shaded height: park it while the window is folded.
   let parkedH = "";
@@ -164,6 +172,7 @@ export function mountWindow(el: HTMLElement,
   return {
     element: el,
     content,
+    get active() { return active; },
     setTitle(text) { title.textContent = text; layout(); },
     setShaded,
     setActive,
