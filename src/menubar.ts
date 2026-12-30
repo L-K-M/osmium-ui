@@ -88,7 +88,9 @@ export interface MenuBarOptions {
 export interface OsmiumMenuBar {
   readonly element: HTMLElement;
   /** Replace the menus (an application's own while its window is in
-   * front, say). An open menu closes first. */
+   * front, say). An open menu closes first; if a title or an open menu
+   * had the keyboard, the new title at the same position (or the last
+   * one) takes focus back. */
   setMenus(menus: readonly Menu[]): void;
 }
 
@@ -429,8 +431,22 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
   return {
     element: bar,
     setMenus(next) {
+      const before = document.activeElement;
+      let focusIndex = before instanceof HTMLElement
+        ? titles.indexOf(before as HTMLButtonElement) : -1;
+      const menuOpen = open >= 0;
       close();
+      if (focusIndex < 0 && menuOpen) {
+        const restored = document.activeElement;
+        if (restored instanceof HTMLElement)
+          focusIndex = titles.indexOf(restored as HTMLButtonElement);
+      }
       build(next);
+      if (focusIndex >= 0 && titles.length) {
+        const i = Math.min(focusIndex, titles.length - 1);
+        titles.forEach((t, k) => { t.tabIndex = k === i ? 0 : -1; });
+        titles[i]?.focus();
+      }
     },
   };
 }
