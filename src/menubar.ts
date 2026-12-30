@@ -277,6 +277,8 @@ export function mountMenuBar(bar: HTMLElement, initial: readonly Menu[],
     layout();
   });
   resize.observe(bar);
+  // A menu bar destroyed elsewhere dispatches this so the observer stops.
+  bar.addEventListener("osm-menubar-destroy", () => resize.disconnect());
   void installOsmium().catch(() => {}).finally(layout);
 
   function show(i: number): void {
