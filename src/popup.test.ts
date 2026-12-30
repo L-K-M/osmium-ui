@@ -128,6 +128,59 @@ describe("close from code", () => {
   });
 });
 
+describe("stale press after close", () => {
+  let btn: HTMLButtonElement;
+  let chosen: number[];
+  let popup: Popup;
+
+  beforeEach(() => {
+    document.body.textContent = "";
+    Element.prototype.setPointerCapture ??= () => {};
+    btn = document.createElement("button");
+    document.body.append(btn);
+    chosen = [];
+    popup = mountPopup(btn, {
+      items: ["One", "Two", "Three", "Four"], selected: 0,
+      onChange: (i) => chosen.push(i),
+    });
+  });
+  afterEach(() => { popup.destroy(); vi.restoreAllMocks(); });
+
+  it("cannot choose in a menu reopened before the pointer is released",
+    async () => {
+      // happy-dom lays nothing out: the menu at the origin, four 16px
+      // items stacked.
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.classList.contains("osm-menu"))
+            return new DOMRect(0, 0, 100, 64);
+          if (!this.parentElement?.classList.contains("osm-menu"))
+            return new DOMRect(0, 0, 0, 0);
+          const i = Array.from(this.parentElement.children).indexOf(this);
+          return new DOMRect(0, i * 16, 100, 16);
+        });
+      press(btn, "pointerdown", 5); // opens the menu; the press goes on
+      popup.close();
+      btn.focus();
+      key(btn, "ArrowDown"); // reopen before releasing the old press
+      expect(isMenuOpen()).toBe(true);
+      press(window, "pointermove", 40); // third item, index 2
+      expect(lit()).toBe("One"); // the old drag must not move the new one
+      press(window, "pointerup", 40);
+      await blink();
+      expect(chosen).toEqual([]);
+      expect(document.querySelector(".osm-menu")).not.toBeNull();
+      // A new press still works: one press closes, the next chooses.
+      press(btn, "pointerdown", 5);
+      press(btn, "pointerdown", 5);
+      press(window, "pointermove", 40);
+      press(window, "pointerup", 40);
+      await blink();
+      expect(chosen).toEqual([2]);
+      expect(btn.textContent).toBe("Three");
+    });
+});
+
 describe("dimmed items", () => {
   let btn: HTMLButtonElement;
   let chosen: number[];
