@@ -497,10 +497,12 @@ export function mountListView<T>(host: HTMLElement,
   // would keep the browser from sharing styles across 4096 rows (it
   // made their layout about ten times slower in Chromium). A content
   // security policy that refuses inline style sheets leaves that sheet
-  // inaccessible; then the rules go in another sheet the document
-  // already has (the last modifiable one, nearest where its own sheet
-  // would have been), which the policy itself loaded. destroy() removes
-  // them there too.
+  // inaccessible; then the rules go in the last modifiable unconditional
+  // sheet the document already has (nearest where its own sheet would
+  // have been), which the policy itself loaded. A conditional sheet is
+  // no fallback: its media query can stop matching after the list is
+  // mounted and take the row pitch and column widths with it. destroy()
+  // removes the rules wherever they went.
   const sheetEl = document.createElement("style");
   sheetEl.dataset["osmiumListView"] = id;
   document.head.append(sheetEl);
@@ -510,9 +512,8 @@ export function mountListView<T>(host: HTMLElement,
     for (const candidate of Array.from(document.styleSheets).reverse()) {
       if ((candidate.ownerNode as Node | null) === sheetEl ||
           candidate.disabled) continue;
-      const media = candidate.media.mediaText;
-      if (media && media !== "all" && !window.matchMedia(media).matches)
-        continue;
+      const media = candidate.media.mediaText.trim().toLowerCase();
+      if (media && media !== "all") continue;
       try {
         void candidate.cssRules; // a cross-origin sheet throws here
         sheet = candidate;
@@ -523,7 +524,8 @@ export function mountListView<T>(host: HTMLElement,
   }
   if (!sheet) {
     sheetEl.remove();
-    throw new Error("a list view needs a modifiable style sheet");
+    throw new Error(
+      "a list view needs an unconditional modifiable style sheet");
   }
   host.classList.add("osm-listview");
   host.classList.toggle("osm-lv-has-icon", !!opts.icon);

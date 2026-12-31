@@ -1419,9 +1419,10 @@ Browser find-in-page doesn't see rows without elements; pass
 The widths, row pitch and icon images are shared CSS rules rather than
 per-cell inline styles; this sharing is part of the speed. If a content
 security policy refuses inline style sheets, the rules go into the last
-modifiable style sheet the document already loaded (the same-origin
-osmium.css link, in practice) and `destroy()` removes them. The list
-needs no `unsafe-inline` exception for that.
+modifiable unconditional style sheet the document already loaded (the
+same-origin osmium.css link, in practice) and `destroy()` removes them.
+A sheet behind a media query is not used: the query can stop matching
+after mounting. The list needs no `unsafe-inline` exception for that.
 
 **Assistive technology.** The rows form a `grid` with the headers as
 its first row. The selected row is the grid's active descendant, row

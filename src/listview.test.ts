@@ -206,6 +206,51 @@ describe("mountListView structure", () => {
     }
   });
 
+  it("uses an unconditional sheet ahead of a matching conditional one", () => {
+    vi.spyOn(HTMLStyleElement.prototype, "sheet", "get")
+      .mockReturnValue(null);
+    const fakeSheet = (mediaText: string) => {
+      const rules: CSSStyleRule[] = [];
+      const sheet = {
+        cssRules: rules,
+        disabled: false,
+        media: { mediaText },
+        insertRule(cssText: string, index: number) {
+          const rule = { cssText, selectorText: cssText.split(" {")[0],
+                         style: {} as Record<string, string> };
+          rules.splice(index, 0, rule as unknown as CSSStyleRule);
+          return index;
+        },
+        deleteRule(index: number) { rules.splice(index, 1); },
+      } as unknown as CSSStyleSheet;
+      return { rules, sheet };
+    };
+    const unconditional = fakeSheet("");
+    const conditional = fakeSheet("(min-width: 800px)");
+    Object.defineProperty(document, "styleSheets", {
+      value: [unconditional.sheet, conditional.sheet], configurable: true });
+    vi.spyOn(window, "matchMedia").mockReturnValue(
+      { matches: true } as MediaQueryList);
+    try {
+      const first = mount({ rowHeight: 23 }, hosts(1));
+      const second = mount({ rowHeight: 24 }, hosts(1));
+      const firstSeq = first.host.dataset["osmLv"];
+      const secondSeq = second.host.dataset["osmLv"];
+      const forList = (seq: string) => unconditional.rules.filter((r) =>
+        r.selectorText.includes(`[data-osm-lv="${seq}"]`));
+      expect(conditional.rules).toEqual([]);
+      expect(forList(firstSeq!).length).toBeGreaterThan(0);
+      expect(forList(secondSeq!).length).toBeGreaterThan(0);
+      first.list.destroy();
+      expect(forList(firstSeq!)).toEqual([]);
+      expect(forList(secondSeq!).length).toBeGreaterThan(0);
+      second.list.destroy();
+      expect(unconditional.rules).toEqual([]);
+    } finally {
+      delete (document as { styleSheets?: unknown }).styleSheets;
+    }
+  });
+
   it("rejects bad options", () => {
     const host = document.createElement("div");
     const base = { label: "x", key: (h: Host) => h.ip, cell: () => "" };
