@@ -17,6 +17,10 @@ export { mountWindow } from "./window.js";
 export type {
   Activation, OsmiumWindow, WindowKind, WindowOptions,
 } from "./window.js";
+export { attachWindowMovement } from "./windowmovement.js";
+export type {
+  WindowMovement, WindowMovementOptions,
+} from "./windowmovement.js";
 export { hostWindow } from "./host.js";
 export type {
   EscapeKey, HostOptions, HostedWindow, Size, WindowOp,

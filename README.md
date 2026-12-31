@@ -276,6 +276,47 @@ const win = mountWindow(document.getElementById("win")!, {
 win.setActive(true);
 ```
 
+For a floating window in a browser tab, `attachWindowMovement` supplies
+the browser half of the drag, grow and zoom callbacks. Use it with an
+absolutely positioned element whose containing block is the viewport.
+
+```ts
+import { attachWindowMovement, mountWindow } from "osmium-ui";
+
+const winEl = document.getElementById("win")!;
+const moves = attachWindowMovement(winEl, {
+  top: 20, // keep the menu bar clear; omit it when the page has none
+  minSize: { w: 240, h: 140 },
+  standardSize: { w: 520, h: 360 },
+});
+const win = mountWindow(winEl, {
+  title: "Document",
+  activation: "manual",
+  onClose: () => {
+    win.destroy();
+    moves.destroy();
+    winEl.remove();
+  },
+  onDrag: moves.drag,
+  onGrow: moves.grow,
+  onZoom: moves.zoom,
+});
+```
+
+Pass the callbacks you need. Dragging keeps the menu bar clear and
+leaves 40px of the window on screen by default. Growing keeps the top
+left corner fixed and respects both `minSize` and the visible strip.
+Zoom alternates between the user's frame and `standardSize`, which can
+also be a function of the current size. The standard frame leaves an
+8px margin by default. If the viewport shrinks, restoring the user's
+frame keeps the title bar within reach. Zooming from a manually moved
+or resized frame makes that the next user frame.
+
+The 40px strip and 8px margin are conveniences for browser pages, not
+measurements of Mac OS 8. Sizes exclude the one-pixel shadow. Moving
+switches the element to left/top positioning. Call `moves.destroy()`
+along with `win.destroy()` to stop any drag or grow in progress.
+
 `mountWindow`, `pushButton` and `centerText` call `installOsmium()` for
 you. It registers the bitmap fonts and the sprites the stylesheet
 draws with. Call it yourself if you use other controls without a
