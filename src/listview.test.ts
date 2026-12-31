@@ -166,6 +166,46 @@ describe("mountListView structure", () => {
     expect(rule.selectorText).toContain(`[data-osm-lv="${at}"]`);
   });
 
+  it("uses an accessible document sheet when its own sheet is blocked", () => {
+    vi.spyOn(HTMLStyleElement.prototype, "sheet", "get")
+      .mockReturnValue(null);
+    const donorRules: CSSStyleRule[] = [];
+    const donor = {
+      cssRules: donorRules,
+      disabled: false,
+      media: { mediaText: "" },
+      insertRule(cssText: string, index: number) {
+        const rule = { cssText, selectorText: cssText.split(" {")[0],
+                       style: {} as Record<string, string> };
+        donorRules.splice(index, 0, rule as unknown as CSSStyleRule);
+        return index;
+      },
+      deleteRule(index: number) { donorRules.splice(index, 1); },
+    } as unknown as CSSStyleSheet;
+    Object.defineProperty(document, "styleSheets", {
+      value: [donor], configurable: true });
+    try {
+      const { list } = mount({ rowHeight: 23, icon: () => ({
+        image: "url(icon.png)", label: "host" }) }, hosts(2));
+      const width = donorRules.find((r) => r.selectorText.endsWith(".osm-lv-c0"));
+      const last = donorRules.find((r) =>
+        r.selectorText.endsWith(".osm-lv-head.osm-lv-c3"));
+      const row = donorRules.find((r) => r.selectorText.endsWith(".osm-lv-row"));
+      const cell = donorRules.find((r) => r.selectorText.endsWith(".osm-lv-cell"));
+      const icon = donorRules.find((r) => /\.osm-lv-i\d+$/.test(r.selectorText));
+      expect(width?.selectorText).toContain(".osm-listview[data-osm-lv=");
+      expect(width?.style.width).toBe("24px");
+      expect(last?.style.minWidth).toBe("75px");
+      expect(row?.style.height).toBe("23px");
+      expect(cell?.style.height).toBe("22px");
+      expect(icon?.style.backgroundImage).toBe("url(icon.png)");
+      list.destroy();
+      expect(donorRules).toEqual([]);
+    } finally {
+      delete (document as { styleSheets?: unknown }).styleSheets;
+    }
+  });
+
   it("rejects bad options", () => {
     const host = document.createElement("div");
     const base = { label: "x", key: (h: Host) => h.ip, cell: () => "" };

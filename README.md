@@ -939,6 +939,12 @@ and about 30 ms to reorder in Chromium, WebKit and Firefox, where every
 row in the DOM costs WebKit 24 ms per update and 0.7 s to reorder.
 Browser find-in-page doesn't see rows without elements; pass
 `rendering: "all"` to keep them all. `cell` must be cheap either way.
+The widths, row pitch and icon images are shared CSS rules rather than
+per-cell inline styles; this sharing is part of the speed. If a content
+security policy refuses inline style sheets, the rules go into the last
+modifiable style sheet the document already loaded (the same-origin
+osmium.css link, in practice) and `destroy()` removes them. The list
+needs no `unsafe-inline` exception for that.
 
 **Assistive technology.** The rows form a `grid` with the headers as
 its first row. The selected row is the grid's active descendant, row
