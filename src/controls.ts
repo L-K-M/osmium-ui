@@ -117,10 +117,14 @@ export function centerText(el: HTMLElement, roundUp = false): void {
     el.style.textIndent = `${centeredOffset(inner, adv, roundUp)}px`;
   };
   if (!centered.has(el)) {
-    const ro = new ResizeObserver(apply);
+    let ro: ResizeObserver;
+    const currentApply = () => {
+      if (centered.get(el) === ro) apply();
+    };
+    ro = new ResizeObserver(currentApply);
     centered.set(el, ro);
     ro.observe(el);
-    void installOsmium().catch(() => {}).finally(apply);
+    void installOsmium().catch(() => {}).finally(currentApply);
   }
   apply();
 }
