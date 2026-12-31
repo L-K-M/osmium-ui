@@ -17,8 +17,9 @@ export interface WindowMovementOptions {
   /** Highest y a drag or zoom uses, typically the menu bar's height.
    * Default 0. */
   readonly top?: number;
-  /** How much of a dragged window stays visible in either direction.
-   * Default 40. */
+  /** How much of the window stays visible in either direction while
+   * dragging, when its position is restored, and at the left edge while
+   * growing. Default 40. */
   readonly keepVisible?: number;
   /** Room kept between a zoomed window and the screen's edges. Default 8. */
   readonly margin?: number;
@@ -29,7 +30,7 @@ export interface WindowMovement {
    * `keepVisible` pixels of the window on screen. */
   drag(e: PointerEvent): void;
   /** mountWindow's onGrow: follow this press from the pinned top left,
-   * no smaller than `minSize`. */
+   * no smaller than `minSize` or the strip still visible at the left edge. */
   grow(e: PointerEvent): void;
   /** mountWindow's onZoom: alternate the user frame and the standard
    * frame, kept on screen with `margin` around it. */

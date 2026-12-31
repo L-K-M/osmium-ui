@@ -213,7 +213,8 @@ bindDialogKeys(ok, null, {
 });
 ```
 
-For a floating window in a browser tab, use this alternative with an
+For a floating window in a browser tab, `attachWindowMovement` supplies
+the browser half of the drag, grow and zoom callbacks. Use it with an
 absolutely positioned element whose containing block is the viewport.
 
 ```ts
@@ -245,13 +246,13 @@ left corner fixed and respects both `minSize` and the visible strip.
 Zoom alternates between the user's frame and `standardSize`, which can
 also be a function of the current size. The standard frame leaves an
 8px margin by default. If the viewport shrinks, restoring the user's
-frame keeps the title bar within reach. Moving or resizing the window
-by hand sets a new frame for the next zoom.
+frame keeps the title bar within reach. Zooming from a manually moved
+or resized frame makes that the next user frame.
 
-The 40px strip and 8px margin are conveniences for browser pages.
-Sizes exclude the one-pixel shadow. Moving switches the element to
-left/top positioning. Call `moves.destroy()` along with `win.destroy()`
-to stop any drag or grow in progress.
+The 40px strip and 8px margin are conveniences for browser pages, not
+measurements of Mac OS 8. Sizes exclude the one-pixel shadow. Moving
+switches the element to left/top positioning. Call `moves.destroy()`
+along with `win.destroy()` to stop any drag or grow in progress.
 
 `mountWindow`, `pushButton` and `centerText` call `installOsmium()` for
 you. It registers the bitmap fonts and the sprites the stylesheet
