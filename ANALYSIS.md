@@ -62,7 +62,7 @@ Check the draft links for the latest state of each change. The sections below de
 | [#91](https://github.com/L-K-M/osmium-ui/pull/91) | Keep the demo app's version with the package's |
 | [#92](https://github.com/L-K-M/osmium-ui/pull/92) | Keep list views working without inline styles |
 | [#93](https://github.com/L-K-M/osmium-ui/pull/93) | Export centerText teardown |
-| [#94](https://github.com/L-K-M/osmium-ui/pull/94) | Keep the user's frame when zoom restores it |
+| [#94](https://github.com/L-K-M/osmium-ui/pull/94) | Add browser window movement helpers |
 
 ### Checks when combining drafts
 
