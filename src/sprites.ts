@@ -14,6 +14,7 @@
 // palette of their own.
 import { ALERT_SPRITES } from "./alertsprites.js";
 import { CONTROL_SPRITES } from "./controlsprites.js";
+import { STATUS_ICON_SPRITES } from "./statusiconsprites.js";
 
 /** Extra palette keys for a sprite: one character (a letter from g to
  * z, or uppercase; 0-9 and a-f are grays, '.' transparent) -> CSS
@@ -282,7 +283,18 @@ export function allSprites(): [string, readonly string[]][] {
       [name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()), rows]),
     ...Object.entries(CONTROL_SPRITES),
     ...Object.entries(ALERT_SPRITES),
+    ...Object.entries(STATUS_ICON_SPRITES),
   ];
+}
+
+/** The custom properties for a set of sprites: the built-in sprites,
+ * or `sprites` drawn with `palette`. */
+export function spriteProperties(
+  sprites: Iterable<[string, readonly string[]]> = allSprites(),
+  palette: Palette = {},
+): [string, string][] {
+  return [...sprites].map(([name, rows]) =>
+    [`--osm-sprite-${name}`, spriteUrl(rows, palette)]);
 }
 
 /** `--osm-sprite-<name>: url(...)` declarations, ready to drop into a
@@ -291,6 +303,6 @@ export function spriteCss(
   sprites: Iterable<[string, readonly string[]]> = allSprites(),
   palette: Palette = {},
 ): string {
-  return [...sprites].map(([name, rows]) =>
-    `--osm-sprite-${name}: ${spriteUrl(rows, palette)};`).join("\n");
+  return spriteProperties(sprites, palette)
+    .map(([name, url]) => `${name}: ${url};`).join("\n");
 }

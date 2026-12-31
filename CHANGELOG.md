@@ -2,6 +2,75 @@
 
 ## Unreleased
 
+- Add `attachWindowMovement(el, options)` for a window that floats in a
+  browser tab: it returns the `onDrag`, `onGrow` and `onZoom` callbacks
+  to give `mountWindow`, plus `destroy()` for a press in progress.
+  Dragging, growing and zooming keep the title bar reachable, and a
+  zoom restores the frame the previous zoom reached.
+- Add `mountIconView`: a Finder-style icon view over keyed rows, with
+  keyboard selection, type-select, `reveal(key)`, context menus and its
+  own empty and loading text.
+- Add `showModalDialog`: movable modal dialogs with content of one's own,
+  `bindKeys(ok, cancel, actions)` and a place in the alert modal stack.
+  The frame is the document window's, without its boxes.
+- Add `mountDisclosure`, `mountStepper` (little arrows beside a number
+  field) and `mountStatusIcon` (stop, caution and note), and radio
+  buttons drawn with `.osm-radio` markup. Their bitmaps are drawn from
+  the Mac OS 8 Human Interface Guidelines, not captured from Mac OS 8;
+  `NOTICE` and the README say so.
+- Add a Window menu of open windows (`windowMenu`, `windowMenuItems`,
+  `WindowMenuEntry`); `OsmiumWindow.active` reports the active window.
+- Add utility windows: `mountWindow({ kind: "utility" })` draws the
+  crosshatched drag region, and the native host floats such a window.
+- List views take `selection: "multiple"` with `selectedKeys`,
+  `selectKeys` and `onSelectionChange`; tree rows take `depth`,
+  `disclosure`, `onDisclosure` and `indent`; `reveal(key)` scrolls a row
+  into view without selecting it, and the menu key opens the row menu.
+- Menus take `submenu` entries; menu bar titles move with the arrow
+  keys; `setMenus` keeps the focused title; `OsmiumMenuBar.destroy()`
+  removes everything the bar added; `Popup.close()` closes without
+  choosing; `isMenuOpen()` is exported; menus stay inside the viewport
+  and follow the title or button they belong to.
+- Menu key equivalents also match the physical key on layouts that type
+  a non-Latin script, after an exact character match fails.
+- `setEnabled` takes a push button or pop-up as well as an input, and a
+  control that dims while it has the keyboard keeps the focus and is
+  marked `aria-disabled` until focus leaves. Dimmed slider ticks and the
+  focus rings of inactive windows follow the measured artwork.
+- `HostOptions.beforeClose` lets a page ask before its window closes,
+  from its own close box, Escape, `hosted.close()` and the native
+  shell's Close command.
+- `WindowOptions.onResize` makes the grow box usable from the keyboard,
+  the titlebar boxes are real buttons with larger pointer targets, and
+  long or empty titles stay inside the frame.
+- Startup works under a strict Content-Security-Policy, a refused font
+  install can be retried, list views work without inline style sheets,
+  and two copies of the library in one page share one installation,
+  appearance, list numbering and open-menu registry.
+- Balloon Help attached to a `<label>` describes the control the label
+  belongs to, and an attachment is released when its target leaves the
+  page.
+- A scroll bar track press pages in the direction it started and stops
+  when the thumb passes the pointer; a press ends when its element
+  leaves the page; a wheel over list view headers scrolls the rows.
+- Keyboard and reading order: text views show a focus ring and draw
+  right-to-left selections correctly, forced colors redraw the chrome
+  with system colors, a sorted column header keeps a readable focus
+  ring, lists keep focus when their rows change, checked menu items are
+  named by their title, and an alert without a message keeps an
+  accessible name.
+- `stopCentering` is exported, `OsmiumTabs.destroy()` restores what the
+  mount changed, and `trackPress` returns a function that ends a press
+  and removes its listeners.
+- The library no longer needs `Array.prototype.at` or `Object.hasOwn`,
+  so list views, text views and `setAppearance` work in WebKit before
+  Safari 15.4, and the package ships `osmium.css.d.ts` so that
+  `import "osmium-ui/osmium.css"` type-checks.
+- Demo, docs and packaging: a control gallery page, a complete Notes
+  example under `examples/notes`, a phone layout, refreshed pictures in
+  `docs/` with their generator `scripts/docs.mjs`, a README quick start
+  and contents, and a demo app whose version follows the package's.
+
 - The package ships `NOTICE`, and the README's License section says
   the same: the Unlicense covers Osmium UI's own code, not the Mac OS 8
   bitmap fonts, icons and control and window bitmaps it reproduces

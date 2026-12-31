@@ -31,6 +31,8 @@ import {
 } from "./controls.js";
 import type { ListScrollbars } from "./controls.js";
 import { installOsmium } from "./install.js";
+import { commandModifier } from "./menubar.js";
+import { runtime } from "./runtime.js";
 
 /** Which way a column's values run in its normal order, for assistive
  * technology. The Finder's normal orders: names A to Z, sizes largest
@@ -70,6 +72,19 @@ export type RowHighlight =
 
 /** Whether select() reports the change to onSelect. */
 export type SelectMode = "notify" | "silent";
+
+/** How many rows the list selects at a time. */
+export type ListViewSelection =
+  /** One row, the List Manager's way (the default). */
+  | "single"
+  /** Several rows, the Finder's way: Shift-click a range, Command-click
+   * (Control-click where there is no Command key) to toggle, drag across
+   * rows for a range, and Shift with the arrow, Home, End and Page keys
+   * to extend. */
+  | "multiple";
+
+/** A tree row's disclosure triangle: absent, pointing right, or down. */
+export type DisclosureState = "none" | "collapsed" | "expanded";
 
 /** Where the scroll position lands when setRows replaces the rows. */
 export type ListViewScroll =
@@ -164,8 +179,26 @@ export interface ListViewOptions<T> {
   rowClass?(row: T): readonly string[];
   /** The text type-select matches. Default: the primary column's text. */
   typeSelect?(row: T): string;
+  /** The row's disclosure triangle: "none" (default), "collapsed" or
+   * "expanded". Turning it on makes the grid a treegrid with aria-level
+   * and aria-expanded rows; the app keeps the state and passes the
+   * visible rows to setRows. The triangle is drawn in CSS (the Mac OS 8
+   * guidelines' disclosure triangle, not measured from a capture). */
+  disclosure?(row: T): DisclosureState;
+  /** The reader activated `row`'s disclosure triangle (clicked it,
+   * pressed Space on the row, or used Left/Right): toggle the state and
+   * call setRows. Required with `disclosure`. */
+  onDisclosure?(row: T): void;
+  /** The row's indent level, a whole number 0 or more (default 0). Rows
+   * with a depth below a parent are its children for Left/Right. */
+  depth?(row: T): number;
+  /** Pixels per indent level, a whole number 0 or more (default 12, not
+   * measured from Mac OS 8). */
+  readonly indent?: number;
   /** Default "row". */
   readonly highlight?: RowHighlight;
+  /** Default "single". */
+  readonly selection?: ListViewSelection;
   /** The sort shown at first; default none. */
   readonly sort?: ListViewSort | null;
   /** Default "shown". */
@@ -180,9 +213,15 @@ export interface ListViewOptions<T> {
   readonly emptyText?: string;
   /** Placeholder shown while there are no rows yet (setLoading). */
   readonly loadingText?: string;
-  /** The reader selected `key` (null: the selection was cleared). Once
-   * per press, however many rows a drag crossed. */
+  /** The reader selected `key` (null: the selection was cleared), or
+   * with "multiple" selection the lead row. Once per press, however many
+   * rows a drag crossed. */
   onSelect?(key: string | null): void;
+  /** The reader changed the selection: every selected key in display
+   * order, selected rows filtered out last. Once per press or key, in
+   * "single" as well as "multiple" mode, whenever `onSelect` would be
+   * called or the selection's keys changed. */
+  onSelectionChange?(keys: readonly string[]): void;
   /** A double-click on the selected row, or Return. */
   onOpen?(key: string): void;
   /** A contextual menu request (Control-click, right-click, the menu
@@ -207,10 +246,14 @@ export interface OsmiumListView<T> {
   readonly element: HTMLElement;
   /** The rows as last passed to setRows, in display order. */
   readonly rows: readonly T[];
-  /** The selected key, or null. It may name a key no row has (filtered
-   * out): nothing shows selected then, and it shows again if the row
-   * comes back. */
+  /** The selected key, or the lead row's key with "multiple"
+   * selection, or null. It may name a key no row has (filtered out):
+   * nothing shows selected then, and it shows again if the row comes
+   * back. */
   readonly selected: string | null;
+  /** Every selected key, in display order (selected keys no row has now
+   * last). With "single" selection, [] or [selected]. */
+  readonly selectedKeys: readonly string[];
   readonly sort: ListViewSort | null;
   /** Current widths by column id. */
   readonly columnWidths: Readonly<Record<string, number>>;
@@ -229,9 +272,16 @@ export interface OsmiumListView<T> {
   /** Render every row again (cells, icons, classes), after state the
    * renderers read changed (favorites, say). */
   refresh(): void;
-  /** Select `key` (null clears) and scroll it into view. Default
-   * "notify" reports it to onSelect. */
+  /** Select `key` (null clears) and scroll it into view, replacing the
+   * selection. Default "notify" reports it to onSelect. */
   select(key: string | null, mode?: SelectMode): void;
+  /** Select exactly `keys` and scroll the lead (the last key) into view.
+   * With "single" selection, more than one key throws a RangeError.
+   * Default "notify" reports it. */
+  selectKeys(keys: readonly string[], mode?: SelectMode): void;
+  /** Scroll `key`'s row into view without selecting or reporting it.
+   * Does nothing if no row has the key. */
+  reveal(key: string): void;
   /** Show `sort` in the headers, the shaded column and the sort order
    * button, without reporting it. Throws for a column that doesn't
    * sort. */
@@ -309,11 +359,15 @@ interface RowDom {
   /** Where the primary column's content and the "label" highlight go. */
   readonly label: HTMLElement;
   readonly icon: HTMLElement | null;
+  /** The disclosure button, or null when the list has no `disclosure`. */
+  readonly disclosure: HTMLButtonElement | null;
   /** What each cell holds, as `cell` returned it. */
   readonly content: (string | Node | null)[];
   classes: readonly string[];
   /** The icon's image class, or "". */
   iconClass: string;
+  /** The row's depth class, or "". */
+  depthClass: string;
 }
 
 interface Row<T> {
@@ -327,7 +381,6 @@ interface Row<T> {
   text: string | null;
 }
 
-let viewSeq = 0;
 let rowSeq = 0;
 
 /** Column widths for a list `avail` px wide: each growing column gets a
@@ -366,7 +419,10 @@ export function stayingRows(seq: readonly number[]): boolean[] {
     tails[lo] = i;
   });
   const keep = new Array<boolean>(seq.length).fill(false);
-  for (let i = tails.at(-1) ?? -1; i >= 0; i = prev[i]!) keep[i] = true;
+  // Indexing, not Array.prototype.at, which WebKit before Safari 15.4
+  // lacks (older-webkit.test.ts).
+  const last = tails[tails.length - 1] ?? -1;
+  for (let i = last; i >= 0; i = prev[i]!) keep[i] = true;
   return keep;
 }
 
@@ -417,32 +473,75 @@ export function mountListView<T>(host: HTMLElement,
   const primaryId = opts.primary ?? columns[0]!.id;
   const primary = columns.findIndex((c) => c.id === primaryId);
   if (primary < 0) throw new Error(`no column "${primaryId}" to be primary`);
+  const selection = opts.selection ?? "single";
+  if (selection !== "single" && selection !== "multiple")
+    throw new RangeError('selection must be "single" or "multiple"');
+  const multiple = selection === "multiple";
+  if (opts.disclosure && !opts.onDisclosure)
+    throw new Error("disclosure needs onDisclosure");
+  const indent = opts.indent ?? 12;
+  if (!Number.isInteger(indent) || indent < 0)
+    throw new RangeError("indent must be a whole number, 0 or more");
+  const tree = opts.disclosure !== undefined || opts.depth !== undefined;
   let sort = opts.sort ?? null;
   if (sort) sortDirection(sort, columns);
   void installOsmium().catch(() => {}); // the sort order button's sprites
 
   // This list's number, for rules added later too (iconClass), when
   // other lists may have taken the next ones.
-  const seq = ++viewSeq;
+  const seq = ++runtime().listSeq;
   const id = `osm-lv-${seq}`;
-  host.classList.add("osm-listview");
-  host.classList.toggle("osm-lv-has-icon", !!opts.icon);
-  host.dataset["highlight"] = opts.highlight ?? "row";
-  host.dataset["osmLv"] = String(seq);
 
   // Widths, the row pitch and icon images go in rules of the list's own
   // style sheet, shared by class: an inline style or var() per cell
   // would keep the browser from sharing styles across 4096 rows (it
-  // made their layout about ten times slower in Chromium).
+  // made their layout about ten times slower in Chromium). A content
+  // security policy that refuses inline style sheets leaves that sheet
+  // inaccessible; then the rules go in the last modifiable unconditional
+  // sheet the document already has (nearest where its own sheet would
+  // have been), which the policy itself loaded. A conditional sheet is
+  // no fallback: its media query can stop matching after the list is
+  // mounted and take the row pitch and column widths with it. destroy()
+  // removes the rules wherever they went.
   const sheetEl = document.createElement("style");
   sheetEl.dataset["osmiumListView"] = id;
   document.head.append(sheetEl);
-  const sheet = sheetEl.sheet!;
+  let sheet = sheetEl.sheet;
+  let donor: CSSStyleSheet | null = null;
+  if (!sheet) {
+    for (const candidate of Array.from(document.styleSheets).reverse()) {
+      if ((candidate.ownerNode as Node | null) === sheetEl ||
+          candidate.disabled) continue;
+      const media = candidate.media.mediaText.trim().toLowerCase();
+      if (media && media !== "all") continue;
+      try {
+        void candidate.cssRules; // a cross-origin sheet throws here
+        sheet = candidate;
+        donor = candidate;
+        break;
+      } catch {}
+    }
+  }
+  if (!sheet) {
+    sheetEl.remove();
+    throw new Error(
+      "a list view needs an unconditional modifiable style sheet");
+  }
+  host.classList.add("osm-listview");
+  host.classList.toggle("osm-lv-has-icon", !!opts.icon);
+  host.classList.toggle("osm-lv-tree", tree);
+  host.classList.toggle("osm-lv-has-disclosure", opts.disclosure !== undefined);
+  host.dataset["highlight"] = opts.highlight ?? "row";
+  host.dataset["osmLv"] = String(seq);
+
+  const donorRules: CSSStyleRule[] = [];
   const rule = (selector: string): CSSStyleRule => {
     const at = sheet.insertRule(
       `.osm-listview[data-osm-lv="${seq}"] ${selector} {}`,
       sheet.cssRules.length);
-    return sheet.cssRules[at] as CSSStyleRule;
+    const r = sheet.cssRules[at] as CSSStyleRule;
+    donorRules.push(r);
+    return r;
   };
   if (rowH !== DEFAULT_ROW_H) {
     rule(".osm-lv-row").style.height = `${rowH}px`;
@@ -466,10 +565,40 @@ export function mountListView<T>(host: HTMLElement,
     iconClasses.set(image, cls);
     return cls;
   };
+  const depthRules = new Map<number, string>();
+  /** The class that sets a whole-pixel indent for `depth`. */
+  const depthClass = (depth: number): string => {
+    if (!depth) return "";
+    let cls = depthRules.get(depth);
+    if (cls) return cls;
+    cls = `osm-lv-d${depth}`;
+    rule(`.${cls}`).style.setProperty("--osm-lv-indent",
+                                      `${depth * indent}px`);
+    depthRules.set(depth, cls);
+    return cls;
+  };
+  function depthOf(row: T): number {
+    const d = opts.depth?.(row) ?? 0;
+    if (!Number.isInteger(d) || d < 0)
+      throw new RangeError("row depth must be a whole number, 0 or more");
+    return d;
+  }
+  function disclosureOf(row: T): DisclosureState {
+    const state = opts.disclosure?.(row) ?? "none";
+    if (state !== "none" && state !== "collapsed" && state !== "expanded")
+      throw new RangeError(
+        'disclosure must be "none", "collapsed" or "expanded"');
+    return state;
+  }
+  function toggleDisclosure(r: Row<T>): void {
+    if (disclosureOf(r.data) === "none") return;
+    opts.onDisclosure?.(r.data);
+  }
 
   const grid = part("div", "osm-lv-grid");
-  grid.setAttribute("role", "grid");
+  grid.setAttribute("role", tree ? "treegrid" : "grid");
   grid.setAttribute("aria-label", opts.label);
+  if (multiple) grid.setAttribute("aria-multiselectable", "true");
   grid.tabIndex = 0;
   const heads = part("div", "osm-colheads osm-lv-heads");
   heads.setAttribute("role", "row");
@@ -503,6 +632,10 @@ export function mountListView<T>(host: HTMLElement,
                  scroll: ListViewScroll } | null = null;
   let pendingRefresh = false;
   let selectedKey: string | null = null;
+  /** All selected keys; selectedKey is the lead, always in this set. */
+  const selectedSet = new Set<string>();
+  /** Where a Shift-click or Shift-arrow range starts. */
+  let anchorKey: string | null = null;
   let loadState: ListLoadState = "loaded";
   let emptyText = opts.emptyText;
   let loadingText = opts.loadingText;
@@ -562,7 +695,8 @@ export function mountListView<T>(host: HTMLElement,
     const changed = next.flatMap((w, i) => (w !== widths[i] ? [i] : []));
     widths = next;
     widths.forEach((w, i) => { widthRules[i]!.style.width = `${w}px`; });
-    lastHeadRule.style.minWidth = `${widths.at(-1)! + SCROLLBAR_W}px`;
+    lastHeadRule.style.minWidth =
+      `${widths[widths.length - 1]! + SCROLLBAR_W}px`;
     rowsEl.style.minWidth = `${widths.reduce((a, b) => a + b, 0)}px`;
     for (const i of changed)
       for (const r of rendered) if (r.dom) renderCell(r.dom, r.data, i);
@@ -673,11 +807,23 @@ export function mountListView<T>(host: HTMLElement,
     const el = part("div", "osm-lv-row");
     el.id = `${id}-r${++rowSeq}`;
     el.setAttribute("role", "row");
-    el.setAttribute("aria-selected", String(r.key === selectedKey));
-    el.classList.toggle("osm-selected", r.key === selectedKey);
+    el.setAttribute("aria-selected", String(selectedSet.has(r.key)));
+    el.classList.toggle("osm-selected", selectedSet.has(r.key));
     const label = part("span", "osm-lv-label");
     const icon = opts.icon ? part("span", "osm-lv-icon") : null;
     icon?.setAttribute("role", "img");
+    const disclosure = opts.disclosure
+      ? part("button", "osm-lv-disclosure") as HTMLButtonElement : null;
+    if (disclosure) {
+      disclosure.type = "button";
+      disclosure.tabIndex = -1;
+      // Keep focus on the grid when the pointer clicks the triangle.
+      disclosure.addEventListener("mousedown", (e) => e.preventDefault());
+      disclosure.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleDisclosure(r);
+      });
+    }
     const cells = columns.map((c, i) => {
       const cell = part("div", `osm-lv-cell osm-lv-c${i}`);
       cell.setAttribute("role", "gridcell");
@@ -685,6 +831,7 @@ export function mountListView<T>(host: HTMLElement,
       if (i === sortedIndex) cell.classList.add("osm-lv-sorted");
       if (i === primary) {
         cell.classList.add("osm-lv-primary");
+        if (disclosure) cell.append(disclosure);
         if (icon) cell.append(icon);
         cell.append(label);
       }
@@ -692,8 +839,8 @@ export function mountListView<T>(host: HTMLElement,
       return cell;
     });
     const dom: RowDom = {
-      el, cells, label, icon, content: columns.map(() => null), classes: [],
-      iconClass: "",
+      el, cells, label, icon, disclosure, content: columns.map(() => null),
+      classes: [], iconClass: "", depthClass: "",
     };
     byElement.set(el, r);
     r.dom = dom;
@@ -736,6 +883,34 @@ export function mountListView<T>(host: HTMLElement,
       }
       if (ic) dom.icon.setAttribute("aria-label", ic.label);
       else dom.icon.removeAttribute("aria-label");
+    }
+    if (tree) {
+      const d = depthOf(r.data);
+      const cls = depthClass(d);
+      if (cls !== dom.depthClass) {
+        if (dom.depthClass) dom.el.classList.remove(dom.depthClass);
+        if (cls) dom.el.classList.add(cls);
+        dom.depthClass = cls;
+      }
+      dom.el.setAttribute("aria-level", String(d + 1));
+    }
+    if (dom.disclosure) {
+      const state = disclosureOf(r.data);
+      const b = dom.disclosure;
+      if (state === "none") {
+        b.remove();
+        b.removeAttribute("data-state");
+        b.removeAttribute("aria-label");
+        dom.el.removeAttribute("aria-expanded");
+      } else {
+        const cell = dom.cells[primary]!;
+        if (b.parentNode !== cell) cell.prepend(b);
+        b.dataset["state"] = state;
+        b.setAttribute("aria-label",
+                       state === "expanded" ? "Collapse" : "Expand");
+        dom.el.setAttribute("aria-expanded",
+                            String(state === "expanded"));
+      }
     }
     const classes = opts.rowClass?.(r.data) ?? [];
     for (const c of dom.classes)
@@ -801,6 +976,8 @@ export function mountListView<T>(host: HTMLElement,
    * the view, the selected row (the grid's active descendant) and,
    * while a press lasts, every row that has elements now. */
   function renderRows(): void {
+    const active = document.activeElement;
+    const hadFocus = active instanceof Node && rowsEl.contains(active);
     let lo = 0;
     let hi = shown.length - 1;
     if (windowed) {
@@ -831,6 +1008,7 @@ export function mountListView<T>(host: HTMLElement,
     });
     placeRows(doms);
     rendered = list;
+    restoreRowFocus(active, hadFocus);
   }
 
   function keysOf(rows: readonly T[]): string[] {
@@ -864,6 +1042,8 @@ export function mountListView<T>(host: HTMLElement,
 
   function apply(rows: readonly T[], keys: readonly string[],
                  scroll: ListViewScroll, rerender: boolean): void {
+    const active = document.activeElement;
+    const hadFocus = active instanceof Node && rowsEl.contains(active);
     const top = view.scrollTop;
     let anchor: { key: string; offset: number } | null = null;
     if (scroll === "anchor" && top > 0 && shown.length) {
@@ -900,7 +1080,7 @@ export function mountListView<T>(host: HTMLElement,
     const place = () => {
       if (scroll === "top") {
         view.scrollTop = 0;
-        if (selectedKey !== null) reveal(selectedKey);
+        if (selectedKey !== null) revealKey(selectedKey);
       } else if (anchor) {
         const r = byKey.get(anchor.key);
         view.scrollTop = r ? r.index * rowH + anchor.offset : top;
@@ -920,6 +1100,7 @@ export function mountListView<T>(host: HTMLElement,
     sb.update();
     hsb?.update();
     heads.scrollLeft = view.scrollLeft;
+    restoreRowFocus(active, hadFocus);
   }
 
   // ---- presses in progress ---------------------------------------------
@@ -964,6 +1145,7 @@ export function mountListView<T>(host: HTMLElement,
 
   // Capture phase: trackPress stops pointerdown from bubbling.
   host.addEventListener("pointerdown", (e) => {
+    keyMenuAt = -Infinity;
     if (!rowsEl.contains(e.target as Node)) return;
     if (!pressing.size) {
       window.addEventListener("pointerup", endPress, true);
@@ -974,7 +1156,20 @@ export function mountListView<T>(host: HTMLElement,
   }, { capture: true, signal });
 
   function rerenderAll(): void {
+    const active = document.activeElement;
+    const hadFocus = active instanceof Node && rowsEl.contains(active);
     for (const r of shown) renderRow(r);
+    restoreRowFocus(active, hadFocus);
+  }
+
+  /** After rows update, keep focus where it was: on a control that is
+   * still in its row, or on the grid when its row or control left. */
+  function restoreRowFocus(active: Element | null, hadFocus: boolean): void {
+    if (!hadFocus || rowsEl.contains(document.activeElement)) return;
+    if (active instanceof HTMLElement && active.isConnected &&
+        rowsEl.contains(active))
+      active.focus({ preventScroll: true });
+    else grid.focus({ preventScroll: true });
   }
 
   // ---- selection -------------------------------------------------------
@@ -985,7 +1180,7 @@ export function mountListView<T>(host: HTMLElement,
     else grid.removeAttribute("aria-activedescendant");
   }
 
-  function reveal(key: string): void {
+  function revealKey(key: string): void {
     const r = byKey.get(key);
     if (!r) return;
     const y = r.index * rowH;
@@ -994,25 +1189,160 @@ export function mountListView<T>(host: HTMLElement,
       view.scrollTop = y + rowH - view.clientHeight;
   }
 
-  function select(key: string | null, mode: SelectMode): void {
-    if (key === selectedKey) {
-      // Chosen again (type-select, an arrow key at the end, select()):
-      // nothing to report, but it comes back into view.
-      if (key !== null) reveal(key);
-      return;
+  function orderedSelection(): string[] {
+    const present: { key: string; index: number }[] = [];
+    const hidden: string[] = [];
+    for (const key of selectedSet) {
+      const r = byKey.get(key);
+      if (r) present.push({ key, index: r.index });
+      else hidden.push(key);
     }
-    const old = selectedRow()?.dom?.el;
-    old?.classList.remove("osm-selected");
-    old?.setAttribute("aria-selected", "false");
-    selectedKey = key;
-    const el = selectedRow()?.dom?.el;
-    el?.classList.add("osm-selected");
-    el?.setAttribute("aria-selected", "true");
-    if (key !== null) reveal(key);
-    // Windowed, the selected row gets elements even out of view.
+    present.sort((a, b) => a.index - b.index);
+    return [...present.map((p) => p.key), ...hidden];
+  }
+
+  function sameKeys(a: ReadonlySet<string>, b: Iterable<string>): boolean {
+    const list = [...b];
+    return a.size === list.length && list.every((k) => a.has(k));
+  }
+
+  function snapshotSelection(): { keys: Set<string>; lead: string | null } {
+    return { keys: new Set(selectedSet), lead: selectedKey };
+  }
+
+  /** Report what changed since `before`, once per completed gesture. */
+  function reportSelection(before: { keys: Set<string>;
+                                      lead: string | null },
+                           mode: SelectMode): void {
+    if (mode !== "notify") return;
+    const lead = selectedKey;
+    const keysChanged = !sameKeys(before.keys, selectedSet);
+    const keys = keysChanged ? orderedSelection() : null;
+    if (lead !== before.lead) opts.onSelect?.(lead);
+    if (keys) opts.onSelectionChange?.(keys);
+  }
+
+  function paintRow(key: string, on: boolean): void {
+    const el = byKey.get(key)?.dom?.el;
+    if (!el) return;
+    el.classList.toggle("osm-selected", on);
+    el.setAttribute("aria-selected", String(on));
+  }
+
+  /** Set the whole selection without reporting it, painting only rows
+   * whose membership changed and revealing `lead` when asked. */
+  function applySelection(nextKeys: Iterable<string>, lead: string | null,
+                          revealLead = false): void {
+    const next = new Set(nextKeys);
+    if (lead !== null && !next.has(lead))
+      throw new Error("the lead row must be selected");
+    if (next.size === 0) lead = null;
+    for (const key of selectedSet) if (!next.has(key)) paintRow(key, false);
+    for (const key of next) if (!selectedSet.has(key)) paintRow(key, true);
+    selectedSet.clear();
+    for (const key of next) selectedSet.add(key);
+    selectedKey = lead;
+    if (revealLead && lead !== null) revealKey(lead);
+    // Windowed, the lead row gets elements even out of view.
     if (windowed) renderRows();
     showActive();
-    if (mode === "notify") opts.onSelect?.(key);
+  }
+
+  /** A still-selected row nearest `aroundKey`, for when a Command-click
+   * removes the lead row. */
+  function leadNear(keys: ReadonlySet<string>, aroundKey: string):
+      string | null {
+    if (!keys.size) return null;
+    const around = byKey.get(aroundKey)?.index ?? -1;
+    let best: string | null = null;
+    let bestDist = Infinity;
+    for (const key of keys) {
+      const r = byKey.get(key);
+      if (!r) {
+        if (best === null) best = key;
+        continue;
+      }
+      const d = Math.abs(r.index - around);
+      if (d < bestDist) {
+        best = key;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  function select(key: string | null, mode: SelectMode): void {
+    if (key === selectedKey &&
+        selectedSet.size === (key === null ? 0 : 1) &&
+        (key === null || selectedSet.has(key))) {
+      // Chosen again (type-select, an arrow key at the end, select()):
+      // nothing to report, but it comes back into view.
+      if (key !== null) revealKey(key);
+      return;
+    }
+    const before = snapshotSelection();
+    anchorKey = key;
+    applySelection(key === null ? [] : [key], key, key !== null);
+    reportSelection(before, mode);
+  }
+
+  function selectKeys(keys: readonly string[], mode: SelectMode): void {
+    const unique = [...new Set(keys)];
+    if (!multiple && unique.length > 1)
+      throw new RangeError("a single-selection list takes at most one key");
+    if (unique.length <= 1) {
+      select(unique[0] ?? null, mode);
+      return;
+    }
+    const before = snapshotSelection();
+    const lead = unique[unique.length - 1]!;
+    if (lead === selectedKey && sameKeys(selectedSet, unique)) {
+      revealKey(lead);
+      return;
+    }
+    anchorKey = unique[0]!;
+    applySelection(unique, lead, true);
+    reportSelection(before, mode);
+  }
+
+  /** Command/Ctrl-click: add or remove one row, keeping the others. */
+  function toggleRow(key: string, mode: SelectMode): void {
+    const before = snapshotSelection();
+    const next = new Set(selectedSet);
+    let lead = selectedKey;
+    if (next.has(key)) {
+      next.delete(key);
+      if (lead === key) lead = leadNear(next, key);
+    } else {
+      next.add(key);
+      lead = key;
+    }
+    anchorKey = key;
+    applySelection(next, lead, lead === key);
+    reportSelection(before, mode);
+  }
+
+  /** Shift-click or Shift-arrow: select the range from the anchor row
+   * to `r`, which becomes the lead. */
+  function extendRangeTo(r: Row<T>, mode: SelectMode): void {
+    if (!shown.length) return;
+    const before = snapshotSelection();
+    let a = anchorKey !== null ? byKey.get(anchorKey) : undefined;
+    if (!a) {
+      const lead = selectedRow();
+      if (lead) {
+        a = lead;
+        anchorKey = lead.key;
+      } else {
+        a = r;
+        anchorKey = r.key;
+      }
+    }
+    const lo = Math.min(a.index, r.index);
+    const hi = Math.max(a.index, r.index);
+    const keys = shown.slice(lo, hi + 1).map((row) => row.key);
+    applySelection(keys, r.key, true);
+    reportSelection(before, mode);
   }
 
 
@@ -1036,6 +1366,25 @@ export function mountListView<T>(host: HTMLElement,
     heads.scrollLeft = view.scrollLeft;
     if (windowed) renderRows();
   }, { passive: true });
+  // A wheel over the header strip (or the sort order button in it) scrolls
+  // the rows beneath it, as it would over the rows themselves.
+  function wheelScroll(e: WheelEvent): void {
+    const vLine = e.deltaMode === 1 ? rowH
+      : e.deltaMode === 2 ? view.clientHeight : 1;
+    const hLine = e.deltaMode === 1 ? rowH
+      : e.deltaMode === 2 ? view.clientWidth : 1;
+    // Shift with a wheel that has no sideways delta turns it.
+    const shiftX = hsb !== null && e.shiftKey && e.deltaX === 0;
+    const dx = shiftX ? e.deltaY : e.deltaX;
+    const dy = shiftX ? 0 : e.deltaY;
+    const canV = view.scrollHeight > view.clientHeight;
+    const canH = hsb !== null && view.scrollWidth > view.clientWidth;
+    if (canH && dx !== 0) view.scrollLeft += dx * hLine;
+    if (canV && dy !== 0) view.scrollTop += dy * vLine;
+    if ((canH && dx !== 0) || (canV && dy !== 0)) e.preventDefault();
+  }
+  heads.addEventListener("wheel", wheelScroll, { passive: false });
+  sortButton?.addEventListener("wheel", wheelScroll, { passive: false });
 
   // When the view last scrolled as part of a run of scrolls (a coasting
   // flick), as in mountList.
@@ -1048,8 +1397,12 @@ export function mountListView<T>(host: HTMLElement,
   }, { passive: true });
 
   view.addEventListener("pointerdown", (e) => {
-    // Control-click is the contextual menu's (contextmenu selects).
-    if (e.button !== 0 || e.ctrlKey || cellControl(e.target)) return;
+    // On a Mac, Control-click is the contextual menu's (contextmenu
+    // selects); elsewhere Control toggles a row like Command does.
+    const toggle = multiple &&
+      (commandModifier(navigator.platform) === "meta" ? e.metaKey : e.ctrlKey);
+    if (e.button !== 0 || (e.ctrlKey && !toggle) || cellControl(e.target))
+      return;
     if (e.pointerType !== "mouse") {
       // Touch and pen, as in mountList: a tap selects, a swipe scrolls,
       // and a tap on a coasting list only stops it.
@@ -1075,22 +1428,36 @@ export function mountListView<T>(host: HTMLElement,
     }
     // The mouse, as the List Manager tracks it: the selection follows
     // the pointer while the button is down and is reported on release.
+    // With multiple selection a drag from a row selects the range from
+    // it (or from the Shift-click anchor), and Command-click toggles.
     grid.focus({ preventScroll: true });
-    const before = selectedKey;
+    const before = snapshotSelection();
     const r = rowAt(e.clientY);
-    if (r) select(r.key, "silent");
+    let mode: "single" | "range" | "toggle" = "single";
+    if (toggle && r) {
+      toggleRow(r.key, "silent");
+      mode = "toggle";
+    } else if (multiple && r && e.shiftKey) {
+      extendRangeTo(r, "silent");
+      mode = "range";
+    } else {
+      if (r) select(r.key, "silent");
+      if (multiple) mode = "range";
+    }
     view.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
+      if (ev.pointerId !== e.pointerId || mode === "toggle") return;
       const m = rowAt(ev.clientY, true);
-      if (m) select(m.key, "silent");
+      if (!m) return;
+      if (mode === "range") extendRangeTo(m, "silent");
+      else select(m.key, "silent");
     };
     const end = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
       view.removeEventListener("pointermove", move);
       view.removeEventListener("pointerup", end);
       view.removeEventListener("pointercancel", end);
-      if (selectedKey !== before) opts.onSelect?.(selectedKey);
+      reportSelection(before, "notify");
     };
     view.addEventListener("pointermove", move);
     view.addEventListener("pointerup", end);
@@ -1100,11 +1467,40 @@ export function mountListView<T>(host: HTMLElement,
   view.addEventListener("dblclick", (e) => {
     if (cellControl(e.target)) return;
     const r = rowAt(e.clientY);
-    if (r && r.key === selectedKey) opts.onOpen?.(r.key);
+    if (r && selectedSet.has(r.key)) opts.onOpen?.(r.key);
   });
+
+  // A menu key press opens the selected row's menu itself, because
+  // WebKit sends no contextmenu event for the key. A contextmenu event
+  // arriving just after it is the same request and is dropped.
+  const KEY_MENU_MS = 500;
+  let keyMenuAt = -Infinity;
+
+  function openKeyMenu(): void {
+    const r = selectedRow();
+    if (!r) return;
+    revealKey(r.key);
+    if (windowed) renderRows();
+    const label = r.dom?.label.getBoundingClientRect();
+    const row = r.dom?.el.getBoundingClientRect();
+    const at = label ?? row;
+    keyMenuAt = performance.now();
+    const ev = new MouseEvent("contextmenu", {
+      bubbles: false, cancelable: true, view: window,
+      clientX: Math.round(at?.left ?? 0), clientY: Math.round(at?.bottom ?? 0),
+      button: 2, buttons: 2,
+    });
+    ev.preventDefault();
+    opts.onContextMenu?.(r.key, ev);
+  }
 
   host.addEventListener("contextmenu", (e) => {
     if (!opts.onContextMenu || e.defaultPrevented) return;
+    if (performance.now() - keyMenuAt < KEY_MENU_MS) {
+      keyMenuAt = -Infinity;
+      e.preventDefault();
+      return;
+    }
     const t = e.target as Node;
     // From the keyboard (the menu key) the event targets the grid.
     const rowEl = t instanceof Element && rowsEl.contains(t)
@@ -1113,7 +1509,8 @@ export function mountListView<T>(host: HTMLElement,
       : rowEl ? byElement.get(rowEl) : undefined;
     if (!r) return;
     e.preventDefault();
-    select(r.key, "notify");
+    // A contextual menu on one of several selected rows keeps the group.
+    if (!multiple || !selectedSet.has(r.key)) select(r.key, "notify");
     opts.onContextMenu(r.key, e);
   }, { signal });
 
@@ -1141,6 +1538,12 @@ export function mountListView<T>(host: HTMLElement,
     const fromControl = !fromGrid && e.target instanceof Element &&
       rowsEl.contains(e.target) && e.target.matches(KEY_PASSING_CONTROL);
     if (!fromGrid && !(fromControl && NAV_KEYS.has(e.key))) return;
+    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      if (!selectedRow() || !opts.onContextMenu) return;
+      e.preventDefault();
+      if (!e.repeat) openKeyMenu();
+      return;
+    }
     if (NAV_KEYS.has(e.key)) {
       if (!shown.length) return;
       e.preventDefault();
@@ -1154,7 +1557,42 @@ export function mountListView<T>(host: HTMLElement,
         : e.key === "PageDown" ? Math.min(last, Math.max(0, at) + page)
         : Math.max(0, (at < 0 ? last : at) - page);
       if (fromControl) grid.focus({ preventScroll: true });
-      select(shown[i]!.key, "notify");
+      if (multiple && e.shiftKey) extendRangeTo(shown[i]!, "notify");
+      else select(shown[i]!.key, "notify");
+      return;
+    }
+    if (tree && fromGrid &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      const r = selectedRow();
+      if (!r) return;
+      const state = disclosureOf(r.data);
+      if (e.key === "ArrowRight") {
+        if (state === "collapsed") {
+          e.preventDefault();
+          opts.onDisclosure?.(r.data);
+        } else if (state === "expanded") {
+          const next = shown[r.index + 1];
+          if (next && depthOf(next.data) > depthOf(r.data)) {
+            e.preventDefault();
+            select(next.key, "notify");
+          }
+        }
+        return;
+      }
+      if (state === "expanded") {
+        e.preventDefault();
+        opts.onDisclosure?.(r.data);
+        return;
+      }
+      const d = depthOf(r.data);
+      for (let i = r.index - 1; i >= 0 && d > 0; i--) {
+        const p = shown[i]!;
+        if (depthOf(p.data) < d) {
+          e.preventDefault();
+          select(p.key, "notify");
+          break;
+        }
+      }
       return;
     }
     if (e.key === "Enter") {
@@ -1166,9 +1604,14 @@ export function mountListView<T>(host: HTMLElement,
     }
     if (e.key === " " && !typing()) {
       // The keyboard's way to a row's control (a favorite toggle): Space
-      // clicks the selected row's first control, as a click would.
-      const c = selectedRow()?.dom?.el
-        .querySelector<HTMLElement>(CONTROL_SELECTOR);
+      // clicks the selected row's disclosure triangle when it has one,
+      // even if another control sits in an earlier column; a leaf uses
+      // its first control, as a click would.
+      const dom = selectedRow()?.dom;
+      if (!dom) return;
+      const disclosure = dom.disclosure?.parentNode ? dom.disclosure : null;
+      const c = disclosure ?? dom.el.querySelector<HTMLElement>(
+        CONTROL_SELECTOR);
       if (!c) return;
       e.preventDefault();
       if (!e.repeat) c.click();
@@ -1182,12 +1625,24 @@ export function mountListView<T>(host: HTMLElement,
 
   // ---- placeholder -----------------------------------------------------
 
+  /** The placeholder text last centered, so an unchanged one is left
+   * alone instead of re-measured on every update. */
+  let centeredText = "";
   function showEmpty(): void {
     const text = shown.length ? ""
       : (loadState === "loading" ? loadingText : emptyText) ?? "";
+    const wasShown = !empty.hidden;
     if (empty.textContent !== text) empty.textContent = text;
     empty.hidden = !text;
-    if (text) centerText(empty);
+    if (!text) {
+      centeredText = "";
+      return;
+    }
+    // Shown again after a hide, its width may have changed meanwhile.
+    if (text !== centeredText || !wasShown) {
+      centerText(empty);
+      centeredText = text;
+    }
   }
 
   showSort();
@@ -1203,6 +1658,7 @@ export function mountListView<T>(host: HTMLElement,
     element: host,
     get rows() { return data; },
     get selected() { return selectedKey; },
+    get selectedKeys() { return orderedSelection(); },
     get sort() { return sort; },
     get columnWidths() {
       return Object.fromEntries(columns.map((c, i) => [c.id, widths[i]!]));
@@ -1232,6 +1688,15 @@ export function mountListView<T>(host: HTMLElement,
     select(key, mode = "notify") {
       alive();
       select(key, mode);
+    },
+    selectKeys(keys, mode = "notify") {
+      alive();
+      selectKeys(keys, mode);
+    },
+    reveal(key) {
+      alive();
+      revealKey(key);
+      if (windowed) renderRows();
     },
     setSort(next) {
       alive();
@@ -1273,10 +1738,24 @@ export function mountListView<T>(host: HTMLElement,
       rendered = [];
       byKey.clear();
       host.replaceChildren();
-      host.classList.remove("osm-listview", "osm-lv-has-icon");
+      host.classList.remove("osm-listview", "osm-lv-has-icon",
+                            "osm-lv-tree", "osm-lv-has-disclosure");
       delete host.dataset["highlight"];
       delete host.dataset["osmLv"];
       sheetEl.remove();
+      if (donor) {
+        // The sheet may have been replaced by the page; then the rules
+        // are gone with it already.
+        try {
+          for (let j = donorRules.length - 1; j >= 0; j--) {
+            for (let i = donor.cssRules.length - 1; i >= 0; i--) {
+              if (donor.cssRules[i] !== donorRules[j]) continue;
+              donor.deleteRule(i);
+              break;
+            }
+          }
+        } catch {}
+      }
     },
   };
 }

@@ -37,8 +37,10 @@ const built = spec.build(content, {
               : {}),
 });
 const minus1 = (s: { w: number; h: number }) => ({ w: s.w - 1, h: s.h - 1 });
+const confirmClose = built.confirmClose;
 hosted = hostWindow(win, {
   title: spec.title,
+  ...(confirmClose ? { beforeClose: () => confirmClose() } : {}),
   ...(spec.zoom ? { zoom: { standard: spec.standard ?? spec.size } } : {}),
   // The in-tab resize bounds the drawn window, without its shadow.
   ...(spec.min ? { grow: { min: minus1(spec.min) } } : {}),

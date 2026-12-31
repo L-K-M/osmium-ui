@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from "vitest";
 import {
-  MENU_SEPARATOR, centeredOffset, entryTop, menuTop, thumbStart,
+  MENU_SEPARATOR, centerText, centeredOffset, entryTop, menuTop, thumbStart,
 } from "./controls.js";
 
 describe("centeredOffset", () => {
@@ -17,6 +18,39 @@ describe("centeredOffset", () => {
   });
   it("never starts before the box", () => {
     expect(centeredOffset(20, 60)).toBe(0);
+  });
+});
+
+describe("centerText", () => {
+  it("exposes the teardown that disconnects its resize observer", async () => {
+    const observers: {
+      observe(el: Element): void;
+      disconnect(): void;
+      disconnected: boolean;
+    }[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      disconnected = false;
+      constructor(readonly callback: ResizeObserverCallback) {
+        observers.push(this);
+      }
+      observe(_el: Element): void {}
+      disconnect(): void { this.disconnected = true; }
+      unobserve(): void {}
+    });
+    try {
+      const el = document.createElement("div");
+      document.body.append(el);
+      centerText(el);
+      expect(observers.length).toBe(1);
+      const api = await import("./index.js") as unknown as {
+        stopCentering?: (el: HTMLElement) => void;
+      };
+      expect(api.stopCentering).toBeTypeOf("function");
+      api.stopCentering?.(el);
+      expect(observers[0]!.disconnected).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

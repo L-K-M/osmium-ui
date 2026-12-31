@@ -30,11 +30,14 @@
 // other than Lavender follow Mozilla's reverse engineering (see
 // controlsprites.ts).
 //
-// State: this module owns the page's current appearance and the app
-// sprites registered to follow the accent. It writes custom properties
-// inline on document.documentElement, which beat the :root defaults in
-// osmium.css and installOsmium()'s sprite rule whatever order they
-// load in.
+// State: the shared runtime (runtime.ts) holds the page's current
+// appearance and the app sprites registered to follow the accent, so
+// two copies of the library in one page agree. It writes custom
+// properties inline on document.documentElement, which beat the :root
+// defaults in osmium.css and installOsmium()'s sprite rule whatever
+// order they load in.
+import { runtime } from "./runtime.js";
+import type { RuntimeState } from "./runtime.js";
 import { allSprites, spriteUrl } from "./sprites.js";
 import type { Palette } from "./sprites.js";
 
@@ -259,7 +262,30 @@ const DEFAULT_APPEARANCE: Appearance = Object.freeze({
   highlight: Object.freeze({ release: "8.0", name: "Purple" } as const),
 });
 
-let current: Appearance = DEFAULT_APPEARANCE;
+function isDefault(a: Appearance): boolean {
+  const accent = a.accent, highlight = a.highlight;
+  return "name" in accent && accent.release === "8.0" &&
+    accent.name === "Lavender" && typeof highlight === "object" &&
+    "name" in highlight && highlight.release === "8.0" &&
+    highlight.name === "Purple";
+}
+
+type ActiveState = RuntimeState & { appearance: Appearance };
+
+/** The shared state, reset to the default if the root's inline style
+ * was cleared (which removes every custom property setAppearance wrote,
+ * so the page is back to what osmium.css's :root says). */
+function state(): ActiveState {
+  const s = runtime();
+  if (!s.appearance) {
+    s.appearance = DEFAULT_APPEARANCE;
+  } else if (document.documentElement.style.length === 0 &&
+             (!isDefault(s.appearance) || s.following.size > 0)) {
+    s.appearance = DEFAULT_APPEARANCE;
+    s.following.clear();
+  }
+  return s as ActiveState;
+}
 
 // ---- colors ---------------------------------------------------------------
 
@@ -388,7 +414,9 @@ function lookup<T>(table: Readonly<Record<string, T>>, name: unknown,
                    what: string): T {
   if (typeof name !== "string")
     throw new TypeError(`${what} name must be a string, not ${typeof name}`);
-  if (!Object.hasOwn(table, name))
+  // Not Object.hasOwn, which WebKit before Safari 15.4 lacks
+  // (older-webkit.test.ts).
+  if (!Object.prototype.hasOwnProperty.call(table, name))
     throw new RangeError(`unknown ${what} ${JSON.stringify(name)}`);
   return table[name]!;
 }
@@ -441,6 +469,8 @@ function normalizeHighlight(value: unknown): HighlightChoice {
 const RING_BACKGROUND = "#dddddd";
 /** WCAG 2.1 SC 1.4.11's minimum for a focus indicator. */
 const RING_CONTRAST = 3;
+/** WCAG 2.1 AA's minimum contrast for normal-size text. */
+const MENU_TEXT_CONTRAST = 4.5;
 
 /** The focus ring's color: A3, as Mac OS draws its rings (a Mac OS 9.0
  * edit text, measured), unless A3 falls short of 3:1 against the dialog
@@ -460,6 +490,8 @@ interface Resolved {
   readonly center: string;
   readonly highlight: string;
   readonly highlightText: string;
+  /** Text on a menu or menu-bar highlight (the accent's A4). */
+  readonly menuText: string;
 }
 
 function resolve(appearance: Appearance): Resolved {
@@ -487,6 +519,12 @@ function resolve(appearance: Appearance): Resolved {
   return {
     ramp, center, highlight: color,
     highlightText: color === "#000000" ? "#ffffff" : "#000000",
+    // Apple drew white menu text on every accent. On the light 8.5
+    // variations that falls below 4.5:1 (Pistachio 1.90:1, Sunny
+    // 2.22:1, Poppy 3.50:1); use black there, which reaches at least
+    // 4.5:1 on every table. Lavender and every 8.0 accent keep white.
+    menuText: contrast("#ffffff", ramp[4]) >= MENU_TEXT_CONTRAST
+      ? "#ffffff" : "#000000",
   };
 }
 
@@ -507,13 +545,8 @@ const ACCENT_SPRITES = new Set([
   "slider-thumb", "slider-thumb-pressed",
   "scroll-thumb", "scroll-thumb-pressed",
   "scroll-hthumb", "scroll-hthumb-pressed",
+  "disclosure-right", "disclosure-down",
 ]);
-
-/** App sprites registered to follow the accent, by name, so that
- * registering a name again replaces it. */
-const following = new Map<string, {
-  readonly rows: readonly string[]; readonly palette: Palette;
-}>();
 
 const spriteProperty = (name: string) => `--osm-sprite-${name}`;
 
@@ -524,12 +557,14 @@ function writeSprite(name: string, rows: readonly string[],
 }
 
 /** Write every custom property the appearance sets. */
-function write(appearance: Appearance): void {
+function write(appearance: Appearance,
+               following: RuntimeState["following"]): void {
   const resolved = resolve(appearance);
   const style = document.documentElement.style;
   resolved.ramp.forEach((c, i) => style.setProperty(`--osm-accent-${i}`, c));
   style.setProperty("--osm-highlight", resolved.highlight);
   style.setProperty("--osm-highlight-text", resolved.highlightText);
+  style.setProperty("--osm-menu-highlight-text", resolved.menuText);
   style.setProperty("--osm-focus-ring", focusRing(resolved.ramp));
   const palette = accentPalette(resolved);
   for (const [name, rows] of allSprites())
@@ -561,20 +596,21 @@ export function setAppearance(change: {
     if (key !== "accent" && key !== "highlight")
       throw new TypeError(`setAppearance has no ${JSON.stringify(key)}; ` +
                           "it takes { accent?, highlight? }");
+  const s = state();
   const next: Appearance = Object.freeze({
-    accent: change.accent === undefined ? current.accent
+    accent: change.accent === undefined ? s.appearance.accent
       : normalizeAccent(change.accent),
-    highlight: change.highlight === undefined ? current.highlight
+    highlight: change.highlight === undefined ? s.appearance.highlight
       : normalizeHighlight(change.highlight),
   });
-  write(next);
-  current = next;
+  write(next, s.following);
+  s.appearance = next;
 }
 
 /** The page's appearance: what setAppearance last set (colors as
  * lowercase #rrggbb), Lavender and Purple before that. */
 export function getAppearance(): Appearance {
-  return current;
+  return state().appearance;
 }
 
 /** The accent in Apple's `release` list closest in look to `color`: the
@@ -619,21 +655,23 @@ export function nearestAccent(color: string,
  * replaces them. */
 export function followAccent(sprites: Iterable<[string, readonly string[]]>,
                              palette: Palette): void {
-  const accent = accentPalette(resolve(current));
+  const s = state();
+  const accent = accentPalette(resolve(s.appearance));
   // Draw them all first, so a bad grid throws before anything changes.
   const drawn = [...sprites].map(([name, rows]) =>
     [name, rows, spriteUrl(rows, { ...accent, ...palette })] as const);
   for (const [name, rows, url] of drawn) {
     document.documentElement.style.setProperty(spriteProperty(name), url);
-    following.set(name, { rows, palette });
+    s.following.set(name, { rows, palette });
   }
 }
 
 /** Stop redrawing app sprites that now keep fixed colors, and drop
  * their inline value, which would outrank the fixed one. */
 export function unfollowAccent(names: Iterable<string>): void {
+  const s = state();
   for (const name of names) {
-    if (!following.delete(name)) continue;
+    if (!s.following.delete(name)) continue;
     document.documentElement.style.removeProperty(spriteProperty(name));
   }
 }

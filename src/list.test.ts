@@ -81,6 +81,133 @@ describe("mountList", () => {
     tap(view, 3 * ROW_H + 4, "mouse");
     expect(picked).toEqual([3]);
   });
+
+  it("keeps focus on the list when a focused row control leaves", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const list = mountList(host, { rowHeight: ROW_H, label: "Items" });
+    const button = document.createElement("button");
+    button.textContent = "Go";
+    const row = document.createElement("div");
+    row.append(button);
+    const other = document.createElement("div");
+    other.textContent = "Other";
+    list.setRows([row, other]);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    list.setRows([other]);
+    expect(document.activeElement).toBe(host);
+
+    // A control in a kept row keeps its own focus.
+    const keptButton = document.createElement("button");
+    keptButton.textContent = "Stay";
+    const keptRow = document.createElement("div");
+    keptRow.append(keptButton);
+    list.setRows([keptRow]);
+    keptButton.focus();
+    list.setRows([keptRow]);
+    expect(document.activeElement).toBe(keptButton);
+  });
+
+  it("leaves keys aimed at controls inside rows alone", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const opened: number[] = [];
+    const list = mountList(host, {
+      rowHeight: ROW_H, label: "Items", onOpen: (i) => opened.push(i),
+    });
+    const row0 = document.createElement("div");
+    row0.textContent = "A B";
+    const button = document.createElement("button");
+    button.textContent = "Go";
+    const row1 = document.createElement("div");
+    row1.append(button);
+    const input = document.createElement("input");
+    input.type = "text";
+    const row2 = document.createElement("div");
+    row2.append(input);
+    list.setRows([row0, row1, row2], { keep: 0 });
+
+    // The native button keeps Return, Space and its click.
+    button.focus();
+    for (const k of ["Enter", " "]) {
+      const e = new KeyboardEvent("keydown", {
+        key: k, bubbles: true, cancelable: true,
+      });
+      button.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    }
+    expect(opened).toEqual([]);
+    expect(list.selected).toBe(0);
+
+    // After typing in the host, Space on the button is still the button's.
+    host.focus();
+    host.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "a", bubbles: true, cancelable: true,
+    }));
+    button.focus();
+    const space = new KeyboardEvent("keydown", {
+      key: " ", bubbles: true, cancelable: true,
+    });
+    button.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(false);
+
+    // Arrow keys while typing in a field move the caret, not the list.
+    input.focus();
+    const arrow = new KeyboardEvent("keydown", {
+      key: "ArrowDown", bubbles: true, cancelable: true,
+    });
+    input.dispatchEvent(arrow);
+    expect(arrow.defaultPrevented).toBe(false);
+    expect(list.selected).toBe(0);
+
+    // An event a nested control already handled is left alone.
+    const handled = new KeyboardEvent("keydown", {
+      key: "ArrowDown", bubbles: true, cancelable: true,
+    });
+    handled.preventDefault();
+    host.dispatchEvent(handled);
+    expect(list.selected).toBe(0);
+  });
+
+  it("opens with Return and types spaces, ignoring IME composition", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const opened: number[] = [];
+    const list = mountList(host, {
+      rowHeight: ROW_H, label: "Items", onOpen: (i) => opened.push(i),
+    });
+    const rows = ["A B", "A C"].map((name) => {
+      const r = document.createElement("div");
+      r.textContent = name;
+      return r;
+    });
+    list.setRows(rows);
+    list.select(0);
+    host.focus();
+    const enter = new KeyboardEvent("keydown", {
+      key: "Enter", bubbles: true, cancelable: true,
+    });
+    host.dispatchEvent(enter);
+    expect(opened).toEqual([0]);
+    expect(enter.defaultPrevented).toBe(true);
+
+    // A space is part of a typed name, not a page scroll.
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+    for (const ch of "a c")
+      host.dispatchEvent(new KeyboardEvent("keydown", {
+        key: ch, bubbles: true, cancelable: true,
+      }));
+    expect(list.selected).toBe(1);
+    now.mockReturnValue(20_000);
+    const ime = new KeyboardEvent("keydown", {
+      key: "a", bubbles: true, cancelable: true, isComposing: true,
+    });
+    host.dispatchEvent(ime);
+    expect(list.selected).toBe(1);
+    expect(ime.defaultPrevented).toBe(false);
+    now.mockRestore();
+  });
 });
 
 describe("mountList's destroy", () => {

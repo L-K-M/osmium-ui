@@ -158,6 +158,49 @@ describe("attachScrollbar's destroy", () => {
       vi.useRealTimers();
     }
   });
+
+  it("stops repeating when its arrow leaves the document", () => {
+    vi.useFakeTimers();
+    try {
+      const { host, ta } = mountArea(400);
+      const sb = attachScrollbar(host, ta, 13);
+      const down = host.querySelectorAll(".osm-sb-down")[1]!;
+      vi.spyOn(down, "getBoundingClientRect")
+        .mockReturnValue(new DOMRect(0, 0, 16, 16));
+      down.dispatchEvent(new PointerEvent("pointerdown", {
+        button: 0, pointerId: 1, clientX: 5, clientY: 5 }));
+      vi.advanceTimersByTime(300);
+      const at = ta.scrollTop;
+      expect(at).toBeGreaterThan(13);
+      // Removed without destroy(): no pointerup will ever arrive.
+      down.remove();
+      vi.advanceTimersByTime(1000);
+      expect(ta.scrollTop).toBe(at);
+      sb.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends a thumb drag on lost pointer capture", () => {
+    const { host, ta } = mountArea(400);
+    const sb = attachScrollbar(host, ta, 13);
+    const bar = host.querySelectorAll(".osm-scrollbar")[1]!;
+    Object.defineProperty(bar, "offsetHeight", { value: 66 });
+    bar.getBoundingClientRect = () => new DOMRect(0, 0, 16, 66);
+    const thumb = bar.querySelector(".osm-sb-thumb")!;
+    thumb.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true, button: 0, pointerId: 1, clientX: 5, clientY: 20 }));
+    expect(thumb.classList.contains("osm-pressed")).toBe(true);
+    thumb.dispatchEvent(new PointerEvent("lostpointercapture", {
+      bubbles: true, pointerId: 1 }));
+    expect(thumb.classList.contains("osm-pressed")).toBe(false);
+    const at = ta.scrollTop;
+    thumb.dispatchEvent(new PointerEvent("pointermove", {
+      bubbles: true, pointerId: 1, clientX: 5, clientY: 60 }));
+    expect(ta.scrollTop).toBe(at);
+    sb.destroy();
+  });
 });
 
 describe("setEnabled on edit text", () => {
@@ -261,6 +304,14 @@ describe("bindDialogKeys with edit text", () => {
     const pressed = dialog();
     key("cancel", "Enter");
     expect(pressed).toEqual([]);
+  });
+
+  it("cancels with Escape and Command-period while a button has focus", () => {
+    const pressed = dialog();
+    key("cancel", "Escape");
+    key("ok", "Escape");
+    key("cancel", ".", { metaKey: true });
+    expect(pressed).toEqual(["cancel", "cancel", "cancel"]);
   });
 
   it("still works from a checkbox", () => {

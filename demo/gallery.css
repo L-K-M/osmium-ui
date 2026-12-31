@@ -1,0 +1,123 @@
+/* The control gallery page: Mac OS 8 face and desktop colours around a
+   two-column list of live controls and their code. */
+html { min-height: 100%; background: #9999cc; }
+body {
+  margin: 0; padding: 16px;
+  color: #000; font: var(--osm-font-small);
+  font-synthesis: none; -webkit-font-smoothing: none;
+}
+.gal {
+  max-width: 1120px; margin: 0 auto;
+  background: #ddd;
+  border: 1px solid #000;
+  box-shadow: 1px 1px 0 #000;
+}
+.gal-head {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid #888;
+  box-shadow: 0 1px #fff;
+}
+.gal-head h1 {
+  margin: 0 0 5px;
+  font: var(--osm-font-system); font-weight: normal;
+}
+.gal-head p { margin: 0; font: var(--osm-font-small); }
+.gal-head a, .gal-index a { color: #000; }
+.gal-index {
+  display: flex; flex-wrap: wrap; gap: 4px 14px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #888;
+  box-shadow: 0 1px #fff;
+  background: #eee;
+}
+.gal-row {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(280px, 460px);
+  gap: 16px;
+  align-items: start;
+  padding: 16px;
+  border-bottom: 1px solid #888;
+  box-shadow: 0 1px #fff;
+}
+.gal-row:last-child { border-bottom: 0; box-shadow: none; }
+.gal-info h2 {
+  margin: 0 0 4px;
+  font: var(--osm-font-system); font-weight: normal;
+}
+.gal-note { margin: 0 0 10px; }
+.gal-demo { min-width: 0; }
+.gal-status { margin-top: 6px; font: var(--osm-font-caption); min-height: 12px; }
+.gal-inline { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; }
+.gal-inline > label { margin-top: 2px; }
+/* The slider helper (demo/dom.ts) uses these caption rows. */
+.demo-slider { flex: none; width: 125px; }
+.demo-slider-title { display: block; padding-left: 4px; margin-bottom: 5px; }
+.demo-slider-ends {
+  display: flex; justify-content: space-between;
+  margin-top: 2px; padding: 0 1px 0 3px;
+}
+.gal-code {
+  margin: 0; padding: 8px 10px;
+  background: #fff; border: 1px solid #000;
+  overflow-x: auto;
+  font: 12px/16px ui-monospace, Menlo, Consolas, monospace;
+  -webkit-font-smoothing: antialiased;
+  white-space: pre;
+}
+.gal-menubar-host { width: 280px; max-width: 100%; }
+.gal-ctx {
+  width: 220px; padding: 10px; box-sizing: border-box;
+  background: #fff; border: 1px solid #000;
+  font: var(--osm-font-small); text-align: center;
+}
+.gal-ctx:focus-visible { outline: 2px solid var(--osm-focus-ring); outline-offset: 2px; }
+.gal-scroll {
+  position: relative; width: 200px; height: 80px;
+  box-sizing: border-box; border: 1px solid #000; background: #fff;
+}
+.gal-scroll-view {
+  position: absolute; inset: 0 15px 0 0;
+  padding: 4px; overflow-y: auto; scrollbar-width: none;
+  box-sizing: border-box; font: var(--osm-font-small);
+}
+.gal-scroll-view::-webkit-scrollbar { display: none; }
+.gal-scroll-view p { margin: 0 0 6px; }
+.gal-tabs { width: 220px; height: 96px; }
+.gal-pane { padding: 8px 10px; font: var(--osm-font-small); }
+.gal-tv { width: 100%; height: 104px; box-sizing: border-box; border: 1px solid #000; }
+.gal-group { width: 200px; box-sizing: border-box; padding: 12px 10px 8px; }
+.gal-fields { width: 240px; }
+.gal-bevel-unit { width: 40px; }
+@media (max-width: 760px) {
+  body { padding: 8px; }
+  .gal-row { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .gal-code { max-width: 100%; }
+}
+
+/* On narrow screens an alert's measured 374px box cannot fit 320px.
+   This gallery-only adaptation flows the icon, text and buttons inside
+   the viewport; the library's alerts keep their measured layout
+   everywhere else. */
+@media (max-width: 380px) {
+  html.gallery .osm-alert {
+    left: 8px !important; right: 8px !important;
+    width: auto !important; height: auto !important;
+  }
+  html.gallery .osm-alert-port {
+    position: relative; left: auto; top: auto; right: auto; bottom: auto;
+    box-sizing: border-box; padding: 8px 7px 7px;
+  }
+  html.gallery .osm-alert-icon {
+    left: 10px !important; top: 8px !important;
+  }
+  html.gallery .osm-alert-message,
+  html.gallery .osm-alert-explanation {
+    position: static !important; left: auto !important; top: auto !important;
+    width: auto !important; margin-left: 42px;
+  }
+  html.gallery .osm-alert-explanation { margin-top: 6px; }
+  html.gallery .osm-alert .osm-button {
+    position: static !important; left: auto !important; top: auto !important;
+    margin: 10px 8px 0 0; vertical-align: middle;
+  }
+}

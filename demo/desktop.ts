@@ -29,6 +29,7 @@ import { beep } from "./controls.js";
 import type { DocumentId } from "./documents.js";
 import { el, swallowClick } from "./dom.js";
 import { registerDemoSprites, sprite } from "./icons.js";
+import { desktopOptions } from "./options.js";
 import type { SpriteName } from "./icons.js";
 import { registerPatterns } from "./patterns.js";
 import type { Pattern } from "./patterns.js";
@@ -43,6 +44,10 @@ const MENU_H = 20;
 const MARGIN = 8;
 /** How much of a dragged window's titlebar stays on screen. */
 const KEEP_VISIBLE = 40;
+/** Below this width the desktop behaves as a phone: it opens clean,
+ * windows fit the viewport, and a touch tap opens an icon. */
+const PHONE_MAX_W = 700;
+const phone = window.matchMedia(`(max-width: ${PHONE_MAX_W}px)`).matches;
 /** Desktop icon cell width (the label may overhang it). */
 const ICON_CELL_W = 76;
 /** Where the Help menu's last item leads. */
@@ -159,9 +164,22 @@ function open(id: WindowId, doc?: DocumentId): void {
   else show(w);
 }
 
+/** Put an opening window on screen on a phone: centered if it fits,
+ * otherwise at the left edge, with the desktop scrollable to its right. */
+function placeForPhone(w: DeskWindow): void {
+  const f = frameOf(w);
+  setFrame(w, {
+    ...f,
+    x: Math.max(0, Math.floor((window.innerWidth - f.w) / 2)),
+    y: MENU_H + MARGIN,
+  });
+  desktop.scrollTo(0, 0);
+}
+
 function show(w: DeskWindow): void {
   const opening = w.el.hidden;
   w.el.hidden = false;
+  if (opening && phone) placeForPhone(w);
   activate(w);
   if (opening) w.content.shown?.();
 }
@@ -217,6 +235,15 @@ function grow(w: DeskWindow, e: PointerEvent): void {
       w: Math.max(min.w, Math.round(f.w + ev.clientX - e.clientX)),
       h: Math.max(min.h, Math.round(f.h + ev.clientY - e.clientY)) });
   });
+}
+
+/** Keyboard resize: the focused grow box's arrow keys. */
+function resizeBy(w: DeskWindow, dw: number, dh: number): void {
+  const min = noShadow(w.spec.min ?? w.spec.size);
+  const f = frameOf(w);
+  setFrame(w, { ...f,
+    w: Math.max(min.w, f.w + dw),
+    h: Math.max(min.h, f.h + dh) });
 }
 
 /** The zoomed frame: the content's standard size, kept on screen. */
@@ -280,7 +307,10 @@ for (const spec of WINDOWS) {
     onCollapse: () => shade(self()),
     onDrag: (e) => drag(self(), e),
     ...(spec.zoom ? { onZoom: () => zoom(self()) } : {}),
-    ...(spec.min ? { onGrow: (e: PointerEvent) => grow(self(), e) } : {}),
+    ...(spec.min ? {
+      onGrow: (e: PointerEvent) => grow(self(), e),
+      onResize: (dw: number, dh: number) => resizeBy(self(), dw, dh),
+    } : {}),
   });
   win.setActive(false);
   const w: DeskWindow = {
@@ -300,6 +330,16 @@ for (const spec of WINDOWS) {
   });
   frameBalloons(w);
 
+  // Double-clicking the title bar folds or unfolds the window, when
+  // the Appearance window's option is on. Boxes keep their own clicks,
+  // and content keeps its word selection.
+  node.addEventListener("dblclick", (e) => {
+    if (!desktopOptions.doubleClickShade) return;
+    const target = e.target as Element;
+    if (!target.closest(".osm-titlebar") || target.closest(".osm-box"))
+      return;
+    shade(self());
+  });
   // A press in a window behind brings it forward. In its content the
   // press does nothing else (Mac OS 8 spends that click on activation);
   // on the titlebar it goes on to drag the window.
@@ -369,7 +409,7 @@ function cleanUp(): void {
       x: Math.max(0, Math.min(s.x, window.innerWidth - size.w - MARGIN)),
       y: Math.max(MENU_H, Math.min(s.y, window.innerHeight - size.h - MARGIN)),
     });
-    if (!s.closed) open(s.id);
+    if (!s.closed && !phone) open(s.id);
   }
 }
 
@@ -400,10 +440,18 @@ for (const d of ICONS) {
   labels.push(label);
   icon.append(img, label);
   const target = { el: icon, id: d.id, ...(d.doc ? { doc: d.doc } : {}) };
+  let touchDown = false;
   icon.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
+    touchDown = e.pointerType === "touch";
     finderFront();
     selectIcon(target);
+  });
+  // A touch screen has no double-click: a tap opens the icon.
+  icon.addEventListener("click", (e) => {
+    if (!touchDown || e.detail === 0) return;
+    touchDown = false;
+    open(d.id, d.doc);
   });
   icon.addEventListener("dblclick", () => open(d.id, d.doc));
   icon.addEventListener("contextmenu", (e) => {
@@ -535,6 +583,9 @@ function finderMenus(): readonly Menu[] {
       balloonMenuItem(),
       MENU_SEPARATOR,
       { title: "Read Me", action: () => open("editor", "readme") },
+      { title: "Control Gallery", action: () => {
+        window.open("gallery.html", "_blank", "noopener");
+      } },
       { title: "Osmium UI Help", action: () => {
         window.open(README_URL, "_blank", "noopener");
       } },

@@ -461,6 +461,36 @@ describe("TextEdit highlight outline", () => {
     expect(highlightBands({ x: 10, line: 0 }, { x: 0, line: 1 }, false,
                           W, 16)).toHaveLength(1);
   });
+
+  it("mirrors the bands for right-to-left text", () => {
+    expect(highlightBands({ x: 521, line: 0 }, { x: 488, line: 0 },
+                          false, W, 16, true))
+      .toEqual([{ top: 0, bottom: 16, x0: 488, x1: 521 }]);
+    expect(highlightBands({ x: 500, line: 0 }, { x: 100, line: 2 },
+                          false, W, 16, true))
+      .toEqual([
+        { top: 0, bottom: 16, x0: 0, x1: 500 },
+        { top: 16, bottom: 32, x0: 0, x1: W },
+        { top: 32, bottom: 48, x0: 100, x1: W },
+      ]);
+    // Reaching the line's end runs to the left edge in RTL.
+    expect(highlightBands({ x: 500, line: 0 }, { x: 100, line: 0 },
+                          true, W, 16, true))
+      .toEqual([{ top: 0, bottom: 16, x0: 0, x1: 500 }]);
+  });
+
+  it("frames separate visual ranges on one line", () => {
+    const bands = [
+      { top: 0, bottom: 16, x0: 10, x1: 30 },
+      { top: 0, bottom: 16, x0: 50, x1: 80 },
+    ];
+    const rects = outlineRects(bands);
+    expect(rects).toContainEqual({ x: 10, y: 0, w: 20, h: 1 });
+    expect(rects).toContainEqual({ x: 50, y: 0, w: 30, h: 1 });
+    expect(rects).toContainEqual({ x: 29, y: 0, w: 1, h: 16 });
+    expect(rects).toContainEqual({ x: 50, y: 0, w: 1, h: 16 });
+    expect(rects).not.toContainEqual({ x: 30, y: 0, w: 20, h: 1 });
+  });
 });
 
 /** Lay the mirror out the way Chromium does, which happy-dom doesn't:
@@ -558,6 +588,169 @@ describe("measuring empty lines", () => {
     view.undo();
     // The caret sits on line 8, after the last newline.
     expect(ta.scrollTop).toBe(9 * 16 - 64);
+  });
+});
+
+describe("bidi highlight geometry", () => {
+  beforeEach(() => { document.body.textContent = ""; });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Lay out `chars` (x spans in a 275px rectangle) in the mirror and
+   * mock Range geometry for happy-dom. */
+  function layout(text: string, dir: "ltr" | "rtl",
+                  chars: readonly { x0: number; x1: number; line?: number }[]) {
+    const { host, ta, view } = mount({ text });
+    ta.style.direction = dir;
+    const mirror = host.querySelector(".osm-textview-mirror")!;
+    const layer = host.querySelector(".osm-textview-highlight")!;
+    const BOX = { left: 20, top: 100 };
+    const LH = 16;
+    vi.spyOn(mirror, "getBoundingClientRect").mockReturnValue(
+      { left: BOX.left, top: BOX.top, right: BOX.left + 275,
+        bottom: BOX.top + 80, width: 275, height: 80 } as DOMRect);
+    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(
+      function (this: Range) {
+        if (this.collapsed) {
+          const c = chars[this.startOffset];
+          if (!c) return [] as unknown as DOMRectList;
+          const line = c.line ?? 0;
+          return [new DOMRect(BOX.left + c.x0, BOX.top + line * LH,
+                              0, LH)] as unknown as DOMRectList;
+        }
+        const rects: DOMRect[] = [];
+        for (let i = this.startOffset;
+             i < this.endOffset && i < chars.length; i++) {
+          const c = chars[i]!;
+          const line = c.line ?? 0;
+          rects.push(new DOMRect(BOX.left + c.x0, BOX.top + line * LH,
+                                 c.x1 - c.x0, LH));
+        }
+        return rects as unknown as DOMRectList;
+      });
+    vi.spyOn(Range.prototype, "getBoundingClientRect").mockReturnValue(
+      { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 } as DOMRect);
+    Object.defineProperty(layer, "clientWidth", { value: 275 });
+    Object.defineProperty(ta, "clientHeight", { value: 80 });
+    const rects = () => Array.from(
+      host.querySelectorAll<HTMLElement>(".osm-textview-highlight > div"))
+      .map((d) => ({
+        x: parseFloat(d.style.left), y: parseFloat(d.style.top),
+        w: parseFloat(d.style.width), h: parseFloat(d.style.height),
+      }));
+    return { host, ta, view, rects };
+  }
+
+  // Positions measured in a 275px mirror for "ABC שלום" in an RTL field.
+  const RTL_CHARS = [
+    { x0: 250, x1: 259 }, { x0: 259, x1: 267 }, { x0: 267, x1: 275 },
+    { x0: 246, x1: 250 }, { x0: 237, x1: 246 }, { x0: 231, x1: 237 },
+    { x0: 227, x1: 231 }, { x0: 219, x1: 227 },
+  ];
+
+  it("selects a Latin run in an RTL field, and separate ranges", () => {
+    const { ta, view, rects } = layout("ABC שלום", "rtl", RTL_CHARS);
+    ta.setSelectionRange(0, 3); // ABC, a left-to-right run
+    view.update();
+    expect(rects()).toEqual([{ x: 250, y: 0, w: 25, h: 16 }]);
+    ta.setSelectionRange(0, 8); // all: full line
+    view.update();
+    expect(rects()).toEqual([{ x: 0, y: 0, w: 275, h: 16 }]);
+    // B through the end skips the unselected A visually between spans.
+    ta.setSelectionRange(1, 8);
+    view.update();
+    expect(rects()).toEqual([
+      { x: 0, y: 0, w: 250, h: 16 },
+      { x: 259, y: 0, w: 16, h: 16 },
+    ]);
+  });
+
+  // Positions measured for "abc שלום def" in an LTR field.
+  const LTR_CHARS = [
+    { x0: 1, x1: 8 }, { x0: 8, x1: 15 }, { x0: 15, x1: 22 },
+    { x0: 22, x1: 26 }, { x0: 45, x1: 53 }, { x0: 38, x1: 45 },
+    { x0: 34, x1: 38 }, { x0: 26, x1: 34 }, { x0: 53, x1: 57 },
+    { x0: 57, x1: 64 }, { x0: 64, x1: 71 }, { x0: 71, x1: 77 },
+  ];
+
+  it("selects a Hebrew run in an LTR field, and partial runs", () => {
+    const { ta, view, rects } = layout("abc שלום def", "ltr", LTR_CHARS);
+    ta.setSelectionRange(4, 8); // the whole Hebrew run
+    view.update();
+    expect(rects()).toEqual([{ x: 26, y: 0, w: 27, h: 16 }]);
+    // Through the first Hebrew letter only: ABC + space, then ש.
+    ta.setSelectionRange(0, 5);
+    view.update();
+    expect(rects()).toEqual([
+      { x: 1, y: 0, w: 25, h: 16 },
+      { x: 45, y: 0, w: 8, h: 16 },
+    ]);
+  });
+
+  it("lights only the trailing margin for a selected newline", () => {
+    const chars = [
+      { x0: 1, x1: 8 }, { x0: 8, x1: 15 }, { x0: 15, x1: 22 },
+      { x0: 22, x1: 26 }, { x0: 45, x1: 53 }, { x0: 38, x1: 45 },
+      { x0: 34, x1: 38 }, { x0: 26, x1: 34 },
+      { x0: 53, x1: 53 }, // newline, at the line's right text edge
+      { x0: 1, x1: 8, line: 1 }, { x0: 8, x1: 15, line: 1 },
+      { x0: 15, x1: 22, line: 1 }, { x0: 22, x1: 29, line: 1 },
+    ];
+    const { ta, view, rects } = layout("abc שלום\nnext", "ltr", chars);
+    ta.setSelectionRange(8, 9);
+    view.update();
+    expect(rects()).toEqual([{ x: 53, y: 0, w: 222, h: 16 }]);
+    ta.setSelectionRange(8, 10); // the newline and the next line's n
+    view.update();
+    expect(rects()).toEqual([
+      { x: 53, y: 0, w: 222, h: 16 },
+      { x: 0, y: 16, w: 8, h: 16 },
+    ]);
+  });
+
+  // The RTL version of "שלום ABC" followed by a second line.
+  const RTL_LINES = [
+    { x0: 266, x1: 275 }, { x0: 260, x1: 266 },
+    { x0: 256, x1: 260 }, { x0: 248, x1: 256 },
+    { x0: 244, x1: 248 }, { x0: 219, x1: 228 },
+    { x0: 228, x1: 236 }, { x0: 236, x1: 244 },
+    { x0: 244, x1: 244 }, // newline
+    { x0: 250, x1: 259, line: 1 }, { x0: 240, x1: 250, line: 1 },
+    { x0: 230, x1: 240, line: 1 }, { x0: 220, x1: 230, line: 1 },
+  ];
+
+  it("lights the left margin for a selected newline in RTL", () => {
+    const { ta, view, rects } =
+      layout("שלום ABC\nעולם", "rtl", RTL_LINES);
+    ta.setSelectionRange(8, 9);
+    view.update();
+    expect(rects()).toEqual([{ x: 0, y: 0, w: 219, h: 16 }]);
+  });
+
+  it("keeps a whole band for a truly empty line", () => {
+    const chars = [
+      { x0: 1, x1: 8 }, { x0: 8, x1: 15 },
+      { x0: 15, x1: 15 }, // newline ending line 0
+      { x0: 0, x1: 0, line: 1 }, // newline making line 1 empty
+      { x0: 1, x1: 8, line: 2 },
+    ];
+    const { ta, view, rects } = layout("ab\n\nש", "ltr", chars);
+    ta.setSelectionRange(2, 3); // the newline ending the text line
+    view.update();
+    expect(rects()).toEqual([{ x: 15, y: 0, w: 260, h: 16 }]);
+    ta.setSelectionRange(3, 4); // the newline on the truly empty line
+    view.update();
+    expect(rects()).toEqual([{ x: 0, y: 16, w: 275, h: 16 }]);
+  });
+
+  it("matches plain LTR bands without bidi characters", () => {
+    const text = "abc def";
+    const chars = Array.from(text, (_, i) => ({
+      x0: 1 + i * 7, x1: 1 + (i + 1) * 7,
+    }));
+    const { ta, view, rects } = layout(text, "ltr", chars);
+    ta.setSelectionRange(1, 5);
+    view.update();
+    expect(rects()).toEqual([{ x: 8, y: 0, w: 28, h: 16 }]);
   });
 });
 

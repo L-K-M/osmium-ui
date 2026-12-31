@@ -29,10 +29,15 @@ import WebKit
 public final class OsmiumWindow: NSWindow {
     /// The zoom box's frame toggle; nil for a fixed-size window.
     public var zoomAction: (@MainActor () -> Void)?
+    /// The shell's Close command (Command-W, the Window menu). When
+    /// set, this runs after the delegate allows the close. The host
+    /// uses it to ask the page whether the window may close.
+    public var closeRequest: (@MainActor () -> Void)?
     public override var canBecomeKey: Bool { true }
     public override var canBecomeMain: Bool { true }
     public override func performClose(_ sender: Any?) {
         if delegate?.windowShouldClose?(self) == false { return }
+        if let request = closeRequest { request(); return }
         close()
     }
     public override func performZoom(_ sender: Any?) { zoomAction?() }
@@ -129,15 +134,21 @@ public struct OsmiumWindowSpec: Sendable {
     /// For a file URL, the folder the page may read from (its own
     /// folder by default); nil for other URLs.
     public let readAccessURL: URL?
+    /// A utility window (a small floating palette, kind: "utility" on
+    /// the page): kept at the floating window level above document
+    /// windows.
+    public let utility: Bool
 
     public init(url: URL, title: String, frameKey: String, size: NSSize,
-                minSize: NSSize? = nil, readAccessURL: URL? = nil) {
+                minSize: NSSize? = nil, readAccessURL: URL? = nil,
+                utility: Bool = false) {
         self.url = url
         self.title = title
         self.frameKey = frameKey
         self.size = size
         self.minSize = minSize
         self.readAccessURL = readAccessURL
+        self.utility = utility
     }
 }
 
@@ -157,6 +168,8 @@ public final class OsmiumHostedWindow {
     /// The frame to go back to from the standard size (Mac OS 8 user
     /// state); set when the zoom box zooms out.
     var userFrame: NSRect?
+    /// A close question to the page is waiting for its answer.
+    var closePending = false
 
     init(_ spec: OsmiumWindowSpec) { self.spec = spec }
 }
@@ -216,7 +229,12 @@ public final class OsmiumFrameStore: Sendable {
     }
 }
 
-/// Opens Osmium windows and applies their pages' window ops.
+/// Opens Osmium windows and applies their pages' window ops. It belongs
+/// to the main actor: keep it in a class that is `@MainActor` too (an
+/// app delegate, as the README shows), or create it where AppKit already
+/// is, as the demo app does in applicationDidFinishLaunching. A stored
+/// property initialized in a class that is not `@MainActor` does not
+/// compile.
 @MainActor
 public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
                                      WKScriptMessageHandler {
@@ -319,6 +337,7 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         // Mac OS 8 windows cast a hard 1px shadow, which the page draws;
         // a soft AppKit shadow would ring it.
         w.hasShadow = false
+        if spec.utility { w.level = .floating }
         if let m = spec.minSize {
             w.minSize = m
             w.zoomAction = { [weak self, unowned hw] in self?.zoom(hw) }
@@ -327,6 +346,10 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         w.isReleasedWhenClosed = false // reopen reuses the window
         w.initialFirstResponder = v
         w.delegate = self
+        w.closeRequest = { [weak self, weak w, weak hw] in
+            guard let self, let w, let hw else { return }
+            self.askToClose(hw, window: w)
+        }
         frames.restore(w, key: spec.frameKey)
         if spec.minSize == nil {
             // Fixed size: a saved frame only places it.
@@ -360,6 +383,9 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         case "winShade": shade(hw, msg["on"] as? Bool == true)
         case "winZoom": zoom(hw)
         case "winGrow": grow(hw)
+        case "winResize":
+            resize(hw, dw: CGFloat((msg["dw"] as? NSNumber)?.doubleValue ?? 0),
+                   dh: CGFloat((msg["dh"] as? NSNumber)?.doubleValue ?? 0))
         case "dragWindow": OsmiumWindowHost.drag(w, firstResponder: hw.webView)
         default: return false
         }
@@ -385,6 +411,38 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         // Dragging leaves first responder off the web view (the page's
         // keys would go dead) — hand it back.
         w.makeFirstResponder(firstResponder)
+    }
+
+    /// Ask the page whether the window may close: pages made with
+    /// hostWindow and a beforeClose hook install window.__osmiumRequestClose;
+    /// one without it, or a script that cannot run, closes as before.
+    /// The page's hook resolves a boolean (a Promise when it shows an
+    /// alert), so Command-W waits for the reader's answer. A page-
+    /// initiated winClose op closes immediately: the page already asked.
+    private func askToClose(_ hw: OsmiumHostedWindow, window w: NSWindow) {
+        guard let v = hw.webView else { w.close(); return }
+        if hw.closePending { return }
+        hw.closePending = true
+        v.callAsyncJavaScript(
+            "return await (window.__osmiumRequestClose ? window.__osmiumRequestClose() : true)",
+            arguments: [:], in: nil, in: .page
+        ) { [weak w, weak hw] result in
+            MainActor.assumeIsolated {
+                guard let hw else { return }
+                hw.closePending = false
+                guard let w else { return }
+                let allowed: Bool
+                switch result {
+                case .success(let value):
+                    if let n = value as? NSNumber { allowed = n.boolValue }
+                    else if let b = value as? Bool { allowed = b }
+                    else { allowed = true }
+                case .failure:
+                    allowed = true
+                }
+                if allowed { w.close() }
+            }
+        }
     }
 
     // MARK: windowshade, zoom, grow
@@ -471,6 +529,20 @@ public final class OsmiumWindowHost: NSObject, NSWindowDelegate,
         r.origin.x = max(vis.minX, min(r.minX, vis.maxX - r.width))
         r.origin.y = min(vis.maxY - r.height, max(r.minY, vis.minY))
         return r
+    }
+
+    /// Keyboard resize from the focused grow box: arrow-key steps adjust
+    /// width and height with the top-left corner pinned, clamped to the
+    /// minimum size.
+    private func resize(_ hw: OsmiumHostedWindow, dw: CGFloat, dh: CGFloat) {
+        guard let w = hw.window, let min = hw.spec.minSize,
+              hw.preShadeH == nil, dw.isFinite, dh.isFinite else { return }
+        let f = w.frame
+        let nw = max(min.width, f.width + dw)
+        let nh = max(min.height, f.height + dh)
+        if nw == f.width && nh == f.height { return }
+        w.setFrame(NSRect(x: f.minX, y: f.maxY - nh, width: nw, height: nh),
+                   display: true)
     }
 
     /// Grow box: a modal mouse-tracking loop like AppKit's own resize —

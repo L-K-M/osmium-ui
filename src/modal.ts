@@ -1,22 +1,23 @@
-// The page's modal state while alerts are up (alert.ts). Every modal
-// alert joins one stack, and the stack alone decides what the rest of
-// the page looks like and takes:
+// The page's modal state while alerts (alert.ts) and movable modal
+// dialogs (modaldialog.ts) are up. Every modal box joins one stack, and
+// the stack alone decides what the rest of the page looks like and
+// takes:
 //
-//   html.osm-modal   while any alert is up: menu bar titles dim,
+//   html.osm-modal   while any modal is up: menu bar titles dim,
 //                    windows with "page" activation draw inactive,
 //                    bindDialogKeys and hostWindow's Escape stand down
-//   .osm-top         on the topmost alert, the only one that takes keys
-//   z-index          each alert above its own click-eating layer, the
+//   .osm-top         on the topmost modal, the only one that takes keys
+//   z-index          each modal above its own click-eating layer, the
 //                    n-th pair at 2000 + 2n and 2001 + 2n (menus are 1000)
-//   inert            on every other child of <body>, lower alerts
+//   inert            on every other child of <body>, lower modals
 //                    included, and on children added while it lasts
 //
-// Keeping this in one place lets alerts close in any order: closing a
-// lower alert first leaves the page blocked until the last one goes.
+// Keeping this in one place lets modals close in any order: closing a
+// lower one first leaves the page blocked until the last one goes.
 // Each change dispatches MODAL_CHANGE on window.
 import type { OsmiumWindow } from "./window.js";
 
-/** Dispatched on window whenever an alert opens or closes. */
+/** Dispatched on window whenever the modal state changes. */
 export const MODAL_CHANGE = "osm-modalchange";
 
 const MODAL_CLASS = "osm-modal";
@@ -24,16 +25,17 @@ const TOP_CLASS = "osm-top";
 /** Above pop-up and menu bar menus (1000). */
 const Z_BASE = 2000;
 
-/** Whether a modal alert is up. */
+/** Whether a modal alert or movable modal dialog is up. */
 export function isModal(): boolean {
   return document.documentElement.classList.contains(MODAL_CLASS);
 }
 
 /** Call `listener` with isModal()'s new value each time the page turns
- * modal (the first alert opens) or stops (the last one closes); alerts
- * opening over or closing under another don't call it. A parent window
- * (showAlert's `parent`) is already drawn as the alert left it when the
- * listener runs. Returns a function that unsubscribes it. */
+ * modal (the first alert or dialog opens) or stops (the last one closes);
+ * modals opening over or closing under another don't call it. A parent
+ * window (showAlert's or showModalDialog's `parent`) is already drawn as
+ * the modal left it when the listener runs. Returns a function that
+ * unsubscribes it. */
 export function onModalChange(listener: (modal: boolean) => void): () => void {
   let last = isModal();
   const changed = () => {
@@ -46,33 +48,50 @@ export function onModalChange(listener: (modal: boolean) => void): () => void {
   return () => window.removeEventListener(MODAL_CHANGE, changed);
 }
 
-// Open pop-up and menu bar menus register here, so an alert can close
-// them as it opens: a menu left open under it would keep taking Return
-// and Escape (menus listen in the capture phase).
-const menuClosers = new Set<() => void>();
+// Open pop-up, menu bar and contextual menus register here, so an alert
+// can close them as it opens: a menu left open under it would keep
+// taking Return and Escape (menus listen in the capture phase). The
+// registry lives on the current document under a versioned Symbol, so
+// two independently loaded copies of this module in one page see the
+// same menus. A fresh document starts with an empty registry.
+const MENU_CLOSERS_KEY = Symbol.for("osmium-ui.menu-closers.v1");
 
-/** Have `close` called when an alert opens; the returned function
- * unregisters it (call it when the menu closes). */
-export function closeWhenModal(close: () => void): () => void {
-  menuClosers.add(close);
-  return () => { menuClosers.delete(close); };
+function menuClosers(): Set<() => void> {
+  const store = document as unknown as Record<symbol, Set<() => void> | undefined>;
+  let set = store[MENU_CLOSERS_KEY];
+  if (!set) {
+    set = new Set();
+    Object.defineProperty(document, MENU_CLOSERS_KEY, {
+      value: set, configurable: true,
+    });
+  }
+  return set;
 }
 
-/** Whether a pop-up or menu bar menu is open (registered above). */
+/** Have `close` called when a modal opens; the returned function
+ * unregisters it (call it when the menu closes). */
+export function closeWhenModal(close: () => void): () => void {
+  const set = menuClosers();
+  set.add(close);
+  return () => { set.delete(close); };
+}
+
+/** Whether any pop-up, menu bar or contextual menu is open (registered
+ * above; shared with other copies of the library in the page). */
 export function isMenuOpen(): boolean {
-  return menuClosers.size > 0;
+  return menuClosers().size > 0;
 }
 
 export interface ModalSession {
-  /** Whether this session's alert is the topmost one. */
+  /** Whether this session's modal is the topmost one. */
   readonly isTop: boolean;
-  /** Route every keydown to `handler` while this alert is on top (it
+  /** Route every keydown to `handler` while this modal is on top (it
    * sees keys first, in the document's capture phase). Until this is
-   * called the alert takes no keys, so nothing unseen can be pressed. */
+   * called the modal takes no keys, so nothing unseen can be pressed. */
   takeKeys(handler: (e: KeyboardEvent) => void): void;
-  /** Leave the stack: release the page if no alert is left (else the
+  /** Leave the stack: release the page if no modal is left (else the
    * next one down takes over), reactivate the parent, and give focus
-   * back. Call after taking the alert's elements out of the page. */
+   * back. Call after taking the modal's elements out of the page. */
   end(): void;
 }
 
@@ -80,9 +99,12 @@ interface Entry {
   readonly box: HTMLElement;
   readonly layer: HTMLElement;
   readonly parent: OsmiumWindow | undefined;
-  /** Where focus goes back to when this alert closes on top. */
+  readonly kind: "alert" | "dialog";
+  /** Where focus goes back to when this modal closes on top. */
   returnFocus: HTMLElement | null;
   keys: ((e: KeyboardEvent) => void) | null;
+  /** Removes listeners this entry added itself (the dialog key guard). */
+  cleanup: (() => void) | null;
 }
 
 let stack: Entry[] = [];
@@ -98,19 +120,32 @@ const KEY_EVENTS = ["keydown", "keypress", "keyup"] as const;
 
 const supportsInert = () => "inert" in HTMLElement.prototype;
 
-/** Put an alert (`box`, over its full-page `layer`, both children of
+/** Put a modal (`box`, over its full-page `layer`, both children of
  * <body>) on top of the modal stack, drawing `parent` inactive. Open
  * menus close first, and whatever has focus now is where focus returns
- * to afterwards. */
+ * to afterwards. An alert takes every key itself; a dialog lets keys
+ * reach its own content, then keeps them from the page. */
 export function openModal(box: HTMLElement, layer: HTMLElement,
-                          parent?: OsmiumWindow): ModalSession {
-  for (const close of [...menuClosers]) close();
+                          parent?: OsmiumWindow,
+                          kind: "alert" | "dialog" = "alert"): ModalSession {
+  for (const close of [...menuClosers()]) close();
   const active = document.activeElement;
   const entry: Entry = {
-    box, layer, parent, keys: null,
+    box, layer, parent, kind, keys: null, cleanup: null,
     returnFocus: active instanceof HTMLElement && active !== document.body
       ? active : null,
   };
+  if (kind === "dialog") {
+    // Stop key events after the dialog's own target handlers, before
+    // they bubble on to the page's document and window listeners.
+    const guard = (e: Event) => {
+      if (e.target instanceof Node && box.contains(e.target)) e.stopPropagation();
+    };
+    for (const type of KEY_EVENTS) box.addEventListener(type, guard);
+    entry.cleanup = () => {
+      for (const type of KEY_EVENTS) box.removeEventListener(type, guard);
+    };
+  }
   stack.push(entry);
   if (stack.length === 1) start();
   if (parent) hold(parent);
@@ -127,6 +162,7 @@ function end(entry: Entry): void {
   const i = stack.indexOf(entry);
   if (i < 0) return;
   const wasTop = i === stack.length - 1;
+  entry.cleanup?.();
   stack.splice(i, 1);
   // A lower alert closing first: the alert above it was going to give
   // focus back to this one, so it gives it where this one would have.
@@ -248,10 +284,36 @@ const FUNCTION_KEY = /^F\d{1,2}$/;
 function onKey(e: KeyboardEvent): void {
   const top = stack[stack.length - 1];
   if (!top) return;
-  if (e.type === "keydown") top.keys?.(e);
+  const t = e.target;
+  const inBox = t instanceof Node && top.box.contains(t);
+  const inMenu = t instanceof Element && t.closest(".osm-menu") !== null;
+  if (e.type === "keydown") {
+    // A dialog's own content gets its keys first and its box handler
+    // acts afterwards (so a control can preventDefault); keys aimed
+    // outside it, or at an open menu, go to the dialog's key handler
+    // now.
+    if (top.kind !== "dialog" || (!inBox && !inMenu)) top.keys?.(e);
+  }
+  if (top.kind === "dialog") {
+    if (!inBox && !inMenu) {
+      e.stopPropagation();
+      if (e.metaKey || e.ctrlKey || e.altKey || FUNCTION_KEY.test(e.key)) return;
+      e.preventDefault();
+      return;
+    }
+    // Let the dialog's content or an open pop-up menu handle the key;
+    // its bubble guard or the menu keeps it from page listeners.
+    if (e.metaKey || e.ctrlKey || e.altKey || FUNCTION_KEY.test(e.key)) return;
+    // An open pop-up menu handles all its own keys, including scroll keys.
+    if (inMenu) return;
+    if (!SCROLL_KEYS.has(e.key)) return;
+    if (e.key === " " && t instanceof Element && t.closest("button")) return;
+    if (dialogScrollAllowed(t, top.box)) return;
+    e.preventDefault();
+    return;
+  }
   e.stopPropagation();
   if (e.metaKey || e.ctrlKey || e.altKey || FUNCTION_KEY.test(e.key)) return;
-  const t = e.target;
   if (!(t instanceof Node && top.box.contains(t))) {
     e.preventDefault();
     return;
@@ -259,4 +321,21 @@ function onKey(e: KeyboardEvent): void {
   if (!SCROLL_KEYS.has(e.key)) return;
   if (e.key === " " && t instanceof Element && t.closest("button")) return;
   e.preventDefault();
+}
+
+/** Whether a dialog key may use its default action instead of scrolling
+ * the page behind: text fields, and elements in a scrollable area. */
+const EDITABLE = "input, textarea, select, [contenteditable]";
+
+function dialogScrollAllowed(t: EventTarget, box: HTMLElement): boolean {
+  if (!(t instanceof Element)) return false;
+  if (t.closest(EDITABLE)) return true;
+  for (let el: Element | null = t; el && el !== box; el = el.parentElement) {
+    if (el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)
+      continue;
+    const style = getComputedStyle(el);
+    if (/(auto|scroll)/.test(style.overflowX) ||
+        /(auto|scroll)/.test(style.overflowY)) return true;
+  }
+  return false;
 }
