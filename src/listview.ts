@@ -491,6 +491,40 @@ export function mountListView<T>(host: HTMLElement,
   // other lists may have taken the next ones.
   const seq = ++viewSeq;
   const id = `osm-lv-${seq}`;
+
+  // Widths, the row pitch and icon images go in rules of the list's own
+  // style sheet, shared by class: an inline style or var() per cell
+  // would keep the browser from sharing styles across 4096 rows (it
+  // made their layout about ten times slower in Chromium). A content
+  // security policy that refuses inline style sheets leaves that sheet
+  // inaccessible; then the rules go in another sheet the document
+  // already has (the last modifiable one, nearest where its own sheet
+  // would have been), which the policy itself loaded. destroy() removes
+  // them there too.
+  const sheetEl = document.createElement("style");
+  sheetEl.dataset["osmiumListView"] = id;
+  document.head.append(sheetEl);
+  let sheet = sheetEl.sheet;
+  let donor: CSSStyleSheet | null = null;
+  if (!sheet) {
+    for (const candidate of Array.from(document.styleSheets).reverse()) {
+      if ((candidate.ownerNode as Node | null) === sheetEl ||
+          candidate.disabled) continue;
+      const media = candidate.media.mediaText;
+      if (media && media !== "all" && !window.matchMedia(media).matches)
+        continue;
+      try {
+        void candidate.cssRules; // a cross-origin sheet throws here
+        sheet = candidate;
+        donor = candidate;
+        break;
+      } catch {}
+    }
+  }
+  if (!sheet) {
+    sheetEl.remove();
+    throw new Error("a list view needs a modifiable style sheet");
+  }
   host.classList.add("osm-listview");
   host.classList.toggle("osm-lv-has-icon", !!opts.icon);
   host.classList.toggle("osm-lv-tree", tree);
@@ -498,19 +532,14 @@ export function mountListView<T>(host: HTMLElement,
   host.dataset["highlight"] = opts.highlight ?? "row";
   host.dataset["osmLv"] = String(seq);
 
-  // Widths, the row pitch and icon images go in rules of the list's own
-  // style sheet, shared by class: an inline style or var() per cell
-  // would keep the browser from sharing styles across 4096 rows (it
-  // made their layout about ten times slower in Chromium).
-  const sheetEl = document.createElement("style");
-  sheetEl.dataset["osmiumListView"] = id;
-  document.head.append(sheetEl);
-  const sheet = sheetEl.sheet!;
+  const donorRules: CSSStyleRule[] = [];
   const rule = (selector: string): CSSStyleRule => {
     const at = sheet.insertRule(
       `.osm-listview[data-osm-lv="${seq}"] ${selector} {}`,
       sheet.cssRules.length);
-    return sheet.cssRules[at] as CSSStyleRule;
+    const r = sheet.cssRules[at] as CSSStyleRule;
+    donorRules.push(r);
+    return r;
   };
   if (rowH !== DEFAULT_ROW_H) {
     rule(".osm-lv-row").style.height = `${rowH}px`;
@@ -1712,6 +1741,19 @@ export function mountListView<T>(host: HTMLElement,
       delete host.dataset["highlight"];
       delete host.dataset["osmLv"];
       sheetEl.remove();
+      if (donor) {
+        // The sheet may have been replaced by the page; then the rules
+        // are gone with it already.
+        try {
+          for (let j = donorRules.length - 1; j >= 0; j--) {
+            for (let i = donor.cssRules.length - 1; i >= 0; i--) {
+              if (donor.cssRules[i] !== donorRules[j]) continue;
+              donor.deleteRule(i);
+              break;
+            }
+          }
+        } catch {}
+      }
     },
   };
 }

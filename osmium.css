@@ -1248,8 +1248,8 @@ label.osm-disabled { color: #888; }
 /* A Finder list view over any data (listview.ts): the column headers
    above, then rows of an 18px cell over a 1px white rule, cells ee and
    the sort column's dd. Widths (whole pixels), a row pitch other than
-   19px and icon images come from listview.ts, in a style sheet of the
-   list's own. The header strip runs on over the vertical scroll bar;
+   19px and icon images come from listview.ts, in generated rules shared
+   by class. The header strip runs on over the vertical scroll bar;
    there the sort order button (Finder 8.1) covers it, 15px wide so that
    the list's own black edge is its 16th column, as in the Mac OS 9.0
    Finder (Sherlock 2 draws that column over the edge instead). Its
