@@ -193,7 +193,9 @@ around it:
 ```
 
 ```ts
-import { bindDialogKeys, mountWindow, pushButton } from "osmium-ui";
+import {
+  attachWindowMovement, bindDialogKeys, mountWindow, pushButton,
+} from "osmium-ui";
 
 let shaded = false;
 const win = mountWindow(document.getElementById("win")!, {
@@ -212,6 +214,41 @@ bindDialogKeys(ok, null, {
   active: () => !win.element.classList.contains("osm-inactive"),
 });
 ```
+
+For a window floating in a browser tab, `attachWindowMovement` supplies
+the usual browser half of the drag, grow and zoom callbacks:
+
+```ts
+const winEl = document.getElementById("win")!;
+const moves = attachWindowMovement(winEl, {
+  top: 20, // keep the menu bar clear; omit it when the page has none
+  minSize: { w: 240, h: 140 },
+  standardSize: { w: 520, h: 360 },
+});
+const win = mountWindow(winEl, {
+  title: "Document",
+  activation: "manual",
+  onClose: () => {
+    win.destroy();
+    moves.destroy();
+    winEl.remove();
+  },
+  onDrag: moves.drag,
+  onGrow: moves.grow,
+  onZoom: moves.zoom,
+});
+```
+
+Pass only the callbacks whose boxes or behavior the window should have.
+Dragging keeps `top` clear and 40px of the window on screen. Growing
+pins the top left and stops at `minSize`. Zooming alternates the user
+frame with `standardSize` (or the result of its callback), kept on
+screen with an 8px margin. Those 40px and 8px constraints are browser-
+page conveniences, not measurements of Mac OS 8. Sizes count the window
+element; its one-pixel drop shadow outside the element is not included.
+Moving a window converts it to left/top positioning. In teardown call
+`moves.destroy()` as well as `win.destroy()`; it ends a drag or grow in
+progress.
 
 `mountWindow`, `pushButton` and `centerText` call `installOsmium()` for
 you. It registers the bitmap fonts and the sprites the stylesheet
