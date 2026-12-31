@@ -219,7 +219,9 @@ draws with. Call it yourself if you use other controls without a
 window. If two copies of the library end up in one page (two bundles,
 say), they share one installation, one appearance setting and one
 registry of accent-following sprites, so `setAppearance` from either is
-seen by both and the sprites and fonts are added only once.
+seen by both and the sprites and fonts are added only once. Each list
+view gets a unique number across both copies so its column widths,
+row heights and active row ID stay separate.
 
 ### Controls at a glance
 
