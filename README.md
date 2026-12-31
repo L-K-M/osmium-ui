@@ -1842,8 +1842,11 @@ aquarium for macOS.
 Osmium UI's own code is released under the [Unlicense](LICENSE): the
 TypeScript and CSS, the Swift window host, the TrueType writer and the
 font encoding, the four arrow glyphs (U+2190..2193) added to Charcoal
-12 and Geneva 10, and the demo. The package bundles no third-party
-libraries.
+12 and Geneva 10, the radio button bitmaps in `src/radiosprites.ts`, the
+disclosure triangle bitmaps in `src/disclosuresprites.ts` and the little
+arrows in `src/steppersprites.ts` (drawn from the Mac OS 8 Human
+Interface Guidelines figures, not captured from the system), and the
+demo. The package bundles no third-party libraries.
 
 The Unlicense does not cover the Mac OS 8 bitmaps and icon figures that
 Osmium UI reproduces: the Charcoal 12 and Geneva 12, 10 and 9 strikes in
@@ -1851,8 +1854,10 @@ Osmium UI reproduces: the Charcoal 12 and Geneva 12, 10 and 9 strikes in
 `installOsmium()` builds browser fonts, the alert icons and the small
 status icons in `src/alertsprites.ts` and `src/statusiconsprites.ts`
 (the status icons are drawn in code from the HIG's alert-icon figures,
-not captured), and the control bitmaps and window sprites in
-`src/controlsprites.ts` and `src/sprites.ts`. They were captured,
+not captured), and the control bitmaps in `src/controlsprites.ts`
+(other than the radio button, disclosure triangle and little arrow
+bitmaps above) and the window sprites in `src/sprites.ts`. They were
+captured,
 redrawn or drawn from Apple's Mac OS 8.0, 8.5 and 9.0 screen output, the
 Mac OS 8 Human Interface Guidelines and Mac OS 8.0's Appearance
 Extension. This project does not dedicate them to the
