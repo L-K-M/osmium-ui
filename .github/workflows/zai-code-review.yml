@@ -52,6 +52,11 @@ jobs:
         # 5 requests. Measure GoodPrompt latency on large full PRs.
         timeout-minutes: 170
         # Pin privileged third-party actions to an immutable commit.
+        # 9a678e24 = the action's main after v0.0.17 (untagged). It adds the
+        # configurable primary endpoint (ZAI_API_URL) and non-streaming fast
+        # reviews (ZAI_STREAM_FAST), which this workflow relies on. Verify
+        # before bumping:
+        #   git ls-remote https://github.com/L-K-M/zai-code-review 'refs/heads/main'
         uses: L-K-M/zai-code-review@9a678e2433169a4dbed43cd7970032504bd16a4c
         with:
           ZAI_API_KEY: ${{ env.ZAI_API_KEY }}
