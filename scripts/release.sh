@@ -55,6 +55,27 @@ if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
   exit 1
 fi
 
+# A run that fails after rewriting files but before the release commit used
+# to leave them modified, so the next attempt stopped at the clean-tree
+# check. Restore exactly the files this script writes when it aborts early;
+# the tree was clean when the run started, so nothing of the caller's is
+# lost.
+declare -ar release_files=(
+  README.md demo/macos/Info.plist package.json package-lock.json
+)
+release_committed=""
+restore_release_files() {
+  local status=$?
+  trap - EXIT
+  if [[ -z "$release_committed" && $status -ne 0 ]]; then
+    git restore --source=HEAD --staged --worktree -- "${release_files[@]}" 2>/dev/null || true
+    rm -f "$REPOSITORY_ROOT/demo/macos/Info.plist.new"
+    echo "Release aborted; restored ${release_files[*]}." >&2
+  fi
+  exit "$status"
+}
+trap restore_release_files EXIT
+
 # Keep the README release marker in step with the tag. Update it before
 # package.json, so a missing marker aborts before any mutation (the sed is
 # a no-op then and nothing has been touched). Guard the version first so an
@@ -91,6 +112,7 @@ npm version "$version" --no-git-tag-version --allow-same-version
 git add package.json package-lock.json "$REPOSITORY_ROOT/README.md" "$plist"
 git commit -s -m "Release osmium-ui $version" \
   -m "Bump the package version and publish the release tag."
+release_committed=1
 git tag -a "$tag" -m "osmium-ui $version"
 
 if [[ "$push_option" == "--push" ]]; then
