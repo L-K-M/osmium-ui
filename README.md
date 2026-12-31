@@ -404,7 +404,7 @@ columns, icons, controls in rows and thousands of rows.
 | List-view header | `<div class="osm-colheads"><button class="osm-colhead">Name</button>…</div>`, add `osm-sorted` to one header | none |
 | List view | `<div>` with a size | `mountListView(el, { label, columns, key, cell })`, then `setRows(rows)`; see [List view](#list-view) |
 | Icon view | `<div>` with a size | `mountIconView(el, { label, key, name, icon, detail })`, then `setRows(rows)`; see [Icon view](#icon-view) |
-| Placard | `<div class="osm-placard">3 items</div>` | `centerText(el)` |
+| Placard | `<div class="osm-placard">3 items</div>` | `centerText(el)`, and `stopCentering(el)` when its owner goes away |
 | Progress bar | `.osm-progress > .osm-progress-track > .osm-progress-fill`, set `--osm-value` (0 to 1); add `osm-indeterminate` for the barber pole, see [Indeterminate progress bar](#indeterminate-progress-bar) | none |
 | Label/value rows | `<div class="osm-fields">` of `.osm-label` and value pairs | none |
 | Separator, well | `<div class="osm-separator">`, `<div class="osm-well">` | none |

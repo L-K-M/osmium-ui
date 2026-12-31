@@ -24,7 +24,7 @@ export type {
 export {
   MENU_SEPARATOR, attachScrollbar, bindDialogKeys, centerText, fitButton,
   mountList, mountPopup, pushButton, setButtonTitle, setEnabled,
-  trackHighlight, trackPress,
+  stopCentering, trackHighlight, trackPress,
 } from "./controls.js";
 export type {
   ListOptions, ListScroll, ListScrollbars, MenuSeparator, OsmiumList, Popup,
