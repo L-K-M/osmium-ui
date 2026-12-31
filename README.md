@@ -193,9 +193,7 @@ around it:
 ```
 
 ```ts
-import {
-  attachWindowMovement, bindDialogKeys, mountWindow, pushButton,
-} from "osmium-ui";
+import { bindDialogKeys, mountWindow, pushButton } from "osmium-ui";
 
 let shaded = false;
 const win = mountWindow(document.getElementById("win")!, {
@@ -215,10 +213,12 @@ bindDialogKeys(ok, null, {
 });
 ```
 
-For a window floating in a browser tab, `attachWindowMovement` supplies
-the usual browser half of the drag, grow and zoom callbacks:
+For a floating window in a browser tab, use this alternative with an
+absolutely positioned element whose containing block is the viewport.
 
 ```ts
+import { attachWindowMovement, mountWindow } from "osmium-ui";
+
 const winEl = document.getElementById("win")!;
 const moves = attachWindowMovement(winEl, {
   top: 20, // keep the menu bar clear; omit it when the page has none
@@ -239,16 +239,19 @@ const win = mountWindow(winEl, {
 });
 ```
 
-Pass only the callbacks whose boxes or behavior the window should have.
-Dragging keeps `top` clear and 40px of the window on screen. Growing
-pins the top left and stops at `minSize`. Zooming alternates the user
-frame with `standardSize` (or the result of its callback), kept on
-screen with an 8px margin. Those 40px and 8px constraints are browser-
-page conveniences, not measurements of Mac OS 8. Sizes count the window
-element; its one-pixel drop shadow outside the element is not included.
-Moving a window converts it to left/top positioning. In teardown call
-`moves.destroy()` as well as `win.destroy()`; it ends a drag or grow in
-progress.
+Pass the callbacks you need. Dragging keeps the menu bar clear and
+leaves 40px of the window on screen by default. Growing keeps the top
+left corner fixed and respects both `minSize` and the visible strip.
+Zoom alternates between the user's frame and `standardSize`, which can
+also be a function of the current size. The standard frame leaves an
+8px margin by default. If the viewport shrinks, restoring the user's
+frame keeps the title bar within reach. Moving or resizing the window
+by hand sets a new frame for the next zoom.
+
+The 40px strip and 8px margin are conveniences for browser pages.
+Sizes exclude the one-pixel shadow. Moving switches the element to
+left/top positioning. Call `moves.destroy()` along with `win.destroy()`
+to stop any drag or grow in progress.
 
 `mountWindow`, `pushButton` and `centerText` call `installOsmium()` for
 you. It registers the bitmap fonts and the sprites the stylesheet

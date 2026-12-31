@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 // happy-dom lays nothing out: these tests give the window element the
 // offset box a positioned browser window would have.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { attachWindowMovement } from "./index.js";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
 
 function positioned(x: number, y: number, w: number, h: number): HTMLElement {
   const el = document.createElement("div");
@@ -26,22 +32,9 @@ function pointer(type: string, x: number, y: number): PointerEvent {
   });
 }
 
-async function api() {
-  return await import("./index.js") as unknown as {
-    attachWindowMovement?: (el: HTMLElement, opts?: unknown) => {
-      drag(e: PointerEvent): void;
-      grow(e: PointerEvent): void;
-      zoom(): void;
-      destroy(): void;
-    };
-  };
-}
-
 describe("attachWindowMovement", () => {
-  it("is public and drags a positioned window inside the screen", async () => {
-    const { attachWindowMovement } = await api();
+  it("is public and drags a positioned window inside the screen", () => {
     expect(attachWindowMovement).toBeTypeOf("function");
-    if (!attachWindowMovement) return;
     const el = positioned(100, 50, 200, 100);
     const moves = attachWindowMovement(el, { top: 20 });
     moves.drag(pointer("pointerdown", 130, 80));
@@ -55,9 +48,7 @@ describe("attachWindowMovement", () => {
     moves.destroy();
   });
 
-  it("grows from the pinned top left, bounded by minSize", async () => {
-    const { attachWindowMovement } = await api();
-    if (!attachWindowMovement) throw new Error("missing public export");
+  it("grows from the pinned top left, bounded by minSize", () => {
     const el = positioned(100, 50, 300, 160);
     const moves = attachWindowMovement(el, {
       minSize: { w: 260, h: 150 } });
@@ -73,9 +64,7 @@ describe("attachWindowMovement", () => {
     moves.destroy();
   });
 
-  it("alternates the user and standard frames", async () => {
-    const { attachWindowMovement } = await api();
-    if (!attachWindowMovement) throw new Error("missing public export");
+  it("alternates the user and standard frames", () => {
     const el = positioned(100, 50, 300, 160);
     const moves = attachWindowMovement(el, {
       standardSize: { w: 680, h: 480 }, top: 20 });
@@ -88,9 +77,7 @@ describe("attachWindowMovement", () => {
     moves.destroy();
   });
 
-  it("keeps the standard frame on screen and validates sizes", async () => {
-    const { attachWindowMovement } = await api();
-    if (!attachWindowMovement) throw new Error("missing public export");
+  it("keeps the standard frame on screen and validates sizes", () => {
     const el = positioned(900, 700, 300, 160);
     let current: unknown;
     const moves = attachWindowMovement(el, {
@@ -115,9 +102,94 @@ describe("attachWindowMovement", () => {
     bare.destroy();
   });
 
-  it("stops an active drag when destroyed", async () => {
-    const { attachWindowMovement } = await api();
-    if (!attachWindowMovement) throw new Error("missing public export");
+  it("restores the user frame after a changing standardSize", () => {
+    const el = positioned(110, 60, 300, 190);
+    const moves = attachWindowMovement(el, {
+      standardSize: (current: { w: number; h: number }) => ({
+        w: current.w + 80, h: current.h + 60,
+      }),
+    });
+    moves.zoom();
+    expect([el.style.width, el.style.height]).toEqual(["380px", "250px"]);
+    moves.zoom();
+    expect([el.style.left, el.style.top, el.style.width, el.style.height])
+      .toEqual(["110px", "60px", "300px", "190px"]);
+    moves.destroy();
+  });
+
+  it("recognizes the zoomed frame across a viewport resize", () => {
+    const el = positioned(110, 60, 300, 190);
+    const moves = attachWindowMovement(el, {
+      standardSize: { w: 520, h: 360 }, top: 20 });
+    moves.zoom();
+    expect([el.style.width, el.style.height]).toEqual(["520px", "360px"]);
+    vi.stubGlobal("innerWidth", 572);
+    moves.zoom();
+    expect([el.style.left, el.style.top, el.style.width, el.style.height])
+      .toEqual(["110px", "60px", "300px", "190px"]);
+    moves.destroy();
+  });
+
+  it("leaves a draggable title bar when the old position is off screen", () => {
+    vi.stubGlobal("innerWidth", 1024);
+    vi.stubGlobal("innerHeight", 680);
+    const el = positioned(707, 510, 300, 190);
+    const moves = attachWindowMovement(el, {
+      standardSize: { w: 520, h: 360 }, top: 20,
+    });
+    moves.zoom();
+    vi.stubGlobal("innerWidth", 560);
+    vi.stubGlobal("innerHeight", 410);
+    moves.zoom();
+    expect([el.style.left, el.style.top, el.style.width, el.style.height])
+      .toEqual(["520px", "370px", "300px", "190px"]);
+    moves.destroy();
+  });
+
+  it("preserves a partially visible position on restore", () => {
+    const el = positioned(-200, 20, 300, 190);
+    const moves = attachWindowMovement(el, {
+      standardSize: { w: 520, h: 360 }, top: 20, keepVisible: 80,
+    });
+    moves.zoom();
+    moves.zoom();
+    expect([el.style.left, el.style.top]).toEqual(["-200px", "20px"]);
+    moves.destroy();
+  });
+
+  it("preserves a manual frame made while zoomed", () => {
+    const el = positioned(110, 60, 300, 190);
+    const moves = attachWindowMovement(el, {
+      standardSize: { w: 520, h: 360 }, top: 20 });
+    moves.zoom();
+    Object.assign(el.style, {
+      left: "150px", top: "80px", width: "400px", height: "300px",
+    });
+    moves.zoom();
+    expect([el.style.left, el.style.top, el.style.width, el.style.height])
+      .toEqual(["150px", "80px", "520px", "360px"]);
+    moves.zoom();
+    expect([el.style.left, el.style.top, el.style.width, el.style.height])
+      .toEqual(["150px", "80px", "400px", "300px"]);
+    moves.destroy();
+  });
+
+  it("keeps the visible strip while growing an edge-clamped window smaller", () => {
+    const el = positioned(-260, 60, 300, 190);
+    const moves = attachWindowMovement(el, {
+      minSize: { w: 180, h: 100 }, keepVisible: 40 });
+    moves.grow(pointer("pointerdown", 34, 249));
+    window.dispatchEvent(pointer("pointermove", 1, 249));
+    expect(el.style.left).toBe("-260px");
+    expect(el.style.width).toBe("300px");
+    window.dispatchEvent(pointer("pointermove", -90, 249));
+    expect(el.style.left).toBe("-260px");
+    expect(el.style.width).toBe("300px");
+    window.dispatchEvent(pointer("pointerup", -90, 249));
+    moves.destroy();
+  });
+
+  it("stops an active drag when destroyed", () => {
     const el = positioned(100, 50, 200, 100);
     const moves = attachWindowMovement(el);
     moves.drag(pointer("pointerdown", 130, 80));

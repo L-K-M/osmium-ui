@@ -3,7 +3,8 @@
 // shell moves its own windows instead; a page with one fixed window
 // needs none of this.
 
-interface Size { w: number; h: number }
+import type { Size } from "./host.js";
+
 interface Frame extends Size { x: number; y: number }
 
 export interface WindowMovementOptions {
@@ -65,13 +66,23 @@ export function attachWindowMovement(
     checkSize(opts.standardSize, "standardSize");
 
   let destroyed = false;
-  let userFrame: Frame | null = null;
+  let zoom: { user: Frame; standard: Frame } | null = null;
   const active = new Set<() => void>();
 
   const frame = (): Frame => ({
     x: el.offsetLeft, y: el.offsetTop,
     w: el.offsetWidth, h: el.offsetHeight,
   });
+
+  // Drag and restore share the same bounds. A saved position may be
+  // beyond the edge of a screen that has since become smaller.
+  function visiblePosition(x: number, y: number, width: number) {
+    const strip = Math.min(keepVisible, width, window.innerWidth);
+    return {
+      x: Math.min(window.innerWidth - strip, Math.max(strip - width, x)),
+      y: Math.max(top, Math.min(window.innerHeight - keepVisible, y)),
+    };
+  }
 
   function setFrame(f: Frame): void {
     Object.assign(el.style, {
@@ -135,28 +146,30 @@ export function attachWindowMovement(
       const dx = e.clientX - el.offsetLeft;
       const dy = e.clientY - el.offsetTop;
       track(e, (ev) => {
-        const x = Math.min(window.innerWidth - keepVisible,
-          Math.max(keepVisible - el.offsetWidth,
-                   Math.round(ev.clientX - dx)));
-        const y = Math.min(window.innerHeight - keepVisible,
-          Math.max(top, Math.round(ev.clientY - dy)));
+        const { x, y } = visiblePosition(
+          Math.round(ev.clientX - dx), Math.round(ev.clientY - dy),
+          el.offsetWidth,
+        );
         el.style.left = `${x}px`;
         el.style.top = `${y}px`;
       });
     },
     grow(e) {
       if (destroyed) return;
-      if (!opts.minSize)
-        throw new Error("window movement grow needs minSize");
+      const min = opts.minSize;
+      if (!min) throw new Error("window movement grow needs minSize");
       pin();
       const start = frame();
       const x0 = e.clientX;
       const y0 = e.clientY;
+      // The left edge stays pinned, so shrinking a partly hidden
+      // window must leave the right end of the title bar in reach.
+      const minW = start.x < 0 ? Math.max(min.w, keepVisible - start.x) : min.w;
       track(e, (ev) => {
-        el.style.width = `${Math.max(opts.minSize!.w,
+        el.style.width = `${Math.max(minW,
           Math.round(start.w + ev.clientX - x0))}px`;
         if (!el.classList.contains("osm-shaded")) {
-          el.style.height = `${Math.max(opts.minSize!.h,
+          el.style.height = `${Math.max(min.h,
             Math.round(start.h + ev.clientY - y0))}px`;
         }
       });
@@ -164,16 +177,19 @@ export function attachWindowMovement(
     zoom() {
       if (destroyed || el.classList.contains("osm-shaded")) return;
       const f = frame();
-      const standard = standardFrame(f);
-      const zoomed = f.x === standard.x && f.y === standard.y &&
-        f.w === standard.w && f.h === standard.h;
-      if (zoomed && userFrame) {
-        setFrame(userFrame);
-        userFrame = null;
-      } else {
-        userFrame = f;
-        setFrame(standard);
+      const standard = zoom?.standard;
+      if (zoom && standard && f.x === standard.x && f.y === standard.y &&
+          f.w === standard.w && f.h === standard.h) {
+        const { user } = zoom;
+        setFrame({ ...user, ...visiblePosition(user.x, user.y, user.w) });
+        zoom = null;
+        return;
       }
+
+      // A new viewport or a size callback can change the next target.
+      // Compare against the frame actually reached on this press.
+      setFrame(standardFrame(f));
+      zoom = { user: f, standard: frame() };
     },
     destroy() {
       if (destroyed) return;
