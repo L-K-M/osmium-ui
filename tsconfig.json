@@ -10,7 +10,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "verbatimModuleSyntax": true,
+    "paths": { "osmium-ui": ["./src/index.ts"] },
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "demo/**/*.ts"]
+  "include": ["src/**/*.ts", "demo/**/*.ts", "examples/**/*.ts"]
 }

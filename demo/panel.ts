@@ -8,8 +8,8 @@
 //   Monitor   color depth and resolution lists, a gamma pop-up
 //   Picture   sliders in group boxes adjusting a test card; Defaults
 import {
-  MENU_SEPARATOR, attachBalloon, centerText, mountList, mountPopup,
-  pushButton, setButtonTitle, trackPress,
+  MENU_SEPARATOR, attachBalloon, centerText, mountDisclosure, mountList,
+  mountPopup, pushButton, setButtonTitle, trackPress,
 } from "../src/index.js";
 import { button, el, group, slider } from "./dom.js";
 import { sprite } from "./icons.js";
@@ -216,9 +216,27 @@ export function buildPanel(content: HTMLElement,
     help(s.unit, h);
     groups[i >> 1]!.append(s.unit);
   });
-  picturePane.append(...groups, card);
+  const picDetails = el("div", "pnl-pic-details",
+    "Brightness, contrast, saturation and warmth filter the test card " +
+    "at right. Defaults returns every slider to its neutral position.");
+  picDetails.id = "pnl-pic-details";
+  picDetails.hidden = true;
+  const picDisc = el("button", "osm-disclosure pnl-pic-disclosure",
+                     "Show Picture Details");
+  picDisc.type = "button";
+  picDisc.setAttribute("aria-controls", picDetails.id);
+  mountDisclosure(picDisc, {
+    onToggle: (open) => {
+      picDetails.hidden = !open;
+      picDisc.textContent = open ? "Hide Picture Details"
+                                 : "Show Picture Details";
+    },
+  });
+  picturePane.append(...groups, card, picDisc, picDetails);
   help(card, () => ["Test card.",
     "Color bars and a gray ramp, drawn through the sliders' settings."]);
+  help(picDisc, () => ["Picture details.",
+    "Show or hide a description of the picture controls."]);
   applyFilter();
 
   // ---- panes and pane buttons ------------------------------------------

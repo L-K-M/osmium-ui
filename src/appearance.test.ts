@@ -165,7 +165,7 @@ describe("the default appearance", () => {
     A.setAppearance(A.getAppearance());
     for (const name of [...Array.from({ length: 8 }, (_, i) =>
       `--osm-accent-${i}`), "--osm-highlight", "--osm-highlight-text",
-                        "--osm-focus-ring"])
+                        "--osm-menu-highlight-text", "--osm-focus-ring"])
       expect(root, name).toContain(`${name}: ${prop(name)};`);
     expect(prop("--osm-highlight")).toBe("#ccccff");
     expect(prop("--osm-highlight-text")).toBe("#000000");
@@ -173,11 +173,23 @@ describe("the default appearance", () => {
 
   it("draws every built-in sprite byte for byte as before", () => {
     // SHA-256 of every built-in sprite's SVG, captured on main before
-    // the accent keys w and h replaced gray e and white f. Sprites added
-    // since (the list view's sort order button, the chasing arrows, the
-    // indeterminate progress bar) are left out.
+    // the accent keys w and h replaced gray e and white f. Exclude the
+    // sprites added since that reference image was recorded.
     const added = new Set(["sortdir", "sortdir-reversed", "arrows",
-                           "arrows-inactive", "barber", "barber-inactive"]);
+                           "arrows-inactive", "barber", "barber-inactive",
+                           "checkbox-mixed", "checkbox-mixed-pressed",
+                           "checkbox-mixed-dimmed",
+                           "slider-ticks-dimmed", "radio", "radio-on", "radio-pressed",
+                           "radio-on-pressed", "radio-mixed",
+                           "radio-mixed-pressed", "radio-dimmed",
+                           "radio-on-dimmed", "radio-mixed-dimmed",
+                           "disclosure-right", "disclosure-down",
+                           "disclosure-right-dimmed",
+                           "disclosure-down-dimmed",
+                           "stepper-up", "stepper-up-pressed",
+                           "stepper-up-disabled", "stepper-down",
+                           "stepper-down-pressed", "stepper-down-disabled",
+                           "status-stop", "status-caution", "status-note"]);
     const all = allSprites().filter(([n]) => !added.has(n))
       .map(([n, r]) => n + "\n" + spriteSvg(r)).join("\n");
     expect(createHash("sha256").update(all).digest("hex")).toBe(
@@ -342,6 +354,38 @@ describe("focus rings", () => {
   });
 });
 
+describe("menu highlight text", () => {
+  it("reaches 4.5:1 on every accent and keeps white where it did", () => {
+    for (const [release, list] of [["8.0", ACCENTS_80],
+                                   ["8.5", VARIATIONS_85]] as const) {
+      for (const [name, colors] of list) {
+        A.setAppearance({ accent: { release, name } as never });
+        const bg = ramp(colors)[4]!;
+        const white = contrast("#ffffff", bg) >= 4.5;
+        const expected = white ? "#ffffff" : "#000000";
+        expect(prop("--osm-menu-highlight-text"), name).toBe(expected);
+        expect(contrast(prop("--osm-menu-highlight-text"), bg), name)
+          .toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // The three 8.5 variations that pulled white below 4.5:1.
+    const text = (name: string) => {
+      A.setAppearance({ accent: { release: "8.5", name: name as never } });
+      return prop("--osm-menu-highlight-text");
+    };
+    expect([text("Pistachio"), text("Sunny"), text("Poppy")])
+      .toEqual(["#000000", "#000000", "#000000"]);
+    expect(text("Lavender")).toBe("#ffffff");
+  });
+
+  it("follows a derived accent that is light", () => {
+    A.setAppearance({ accent: { color: "#ffff00" } });
+    expect(prop("--osm-menu-highlight-text")).toBe("#000000");
+    A.setAppearance({ accent: { color: "#000080" } });
+    expect(prop("--osm-menu-highlight-text")).toBe("#ffffff");
+  });
+});
+
 describe("derived accents", () => {
   it("build a ramp around the color, which becomes A3", () => {
     const derived = (color: string) => {
@@ -460,5 +504,10 @@ describe("osmium.css", () => {
     expect(css).toMatch(/\.osm-row\.osm-selected \{\s*background: var\(--osm-highlight\); color: var\(--osm-highlight-text\);/);
     expect(css).toContain(
       "color-mix(in srgb, var(--osm-highlight) 99.6%, transparent)");
+  });
+
+  it("draws menu highlight text in its contrast-checked color", () => {
+    expect(css).toMatch(/\.osm-menu-item\.osm-highlight \{[^}]*color: var\(--osm-menu-highlight-text\);/);
+    expect(css).toMatch(/\.osm-menubar-title\.osm-open \{[^}]*color: var\(--osm-menu-highlight-text\);/);
   });
 });

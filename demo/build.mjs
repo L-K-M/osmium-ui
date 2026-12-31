@@ -19,7 +19,10 @@ const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist);
 await esbuild.build({
-  entryPoints: [join(demo, "desktop.ts"), join(demo, "page.ts")],
+  entryPoints: [
+    join(demo, "desktop.ts"), join(demo, "page.ts"),
+    join(demo, "gallery.ts"),
+  ],
   outdir: dist,
   bundle: true,
   format: "iife",
@@ -32,6 +35,7 @@ const pages = (await readdir(demo)).filter((f) => f.endsWith(".html"));
 await Promise.all([
   ...pages.map((f) => copyFile(join(demo, f), join(dist, f))),
   copyFile(join(demo, "demo.css"), join(dist, "demo.css")),
+  copyFile(join(demo, "gallery.css"), join(dist, "gallery.css")),
   copyFile(join(root, "osmium.css"), join(dist, "osmium.css")),
 ]);
 

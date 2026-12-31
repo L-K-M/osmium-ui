@@ -21,16 +21,50 @@ built on WKWebView it includes a native window host, so each page can
 be a real, borderless window that moves, zooms and windowshades like
 the original.
 
+## Contents
+
+Start with [Try the demo](#try-the-demo), then [Install](#install) and
+[Use it](#use-it) for a first window, a first button, dialog keys and a
+list view. The rest of the reference follows in the order a program
+usually needs it:
+
+- [What's in the box](#whats-in-the-box)
+- [Try the demo](#try-the-demo)
+- [Install](#install)
+- [Use it](#use-it): first window, first button, dialog keys, list view
+- [Controls at a glance](#controls-at-a-glance)
+- [Indeterminate progress bar](#indeterminate-progress-bar)
+- [Edit text](#edit-text)
+- [Text view](#text-view)
+- [Menu bar](#menu-bar)
+- [Window menu](#window-menu)
+- [Contextual menus](#contextual-menus)
+- [Balloon Help](#balloon-help)
+- [Chasing arrows](#chasing-arrows)
+- [Alerts](#alerts)
+- [Movable modal dialogs](#movable-modal-dialogs)
+- [Small status icons](#small-status-icons)
+- [Accent and highlight colors](#accent-and-highlight-colors)
+- [List view](#list-view)
+- [Icon view](#icon-view)
+- [Your own icons](#your-own-icons)
+- [Native windows on macOS](#native-windows-on-macos)
+- [Browser support](#browser-support)
+- [Development](#development), [Origin](#origin) and [License](#license)
+
 ## What's in the box
 
 **Windows.** Close, zoom and collapse boxes with their pressed states,
 a centered title that the pinstripes part around, the grow box, the
 1px drop shadow, inactive windows, windowshade, and a Get Info style
 information window (class `osm-info`, whose text dims when inactive).
+Utility windows (`kind: "utility"`), the small floating palettes of
+the time, replace the pinstripes with a crosshatch drag region across
+the top, drawn from the Mac OS 8 HIG.
 
 **Controls.**
 - Push buttons, including the default button's ring, pressed and dimmed.
-- Checkboxes and sliders with tick marks.
+- Checkboxes, radio buttons and sliders with tick marks.
 - Pop-up buttons with their menus, and separators and dimmed items in
   them.
 - The menu bar, with pull-down menus, check marks and keyboard
@@ -38,13 +72,17 @@ information window (class `osm-info`, whose text dims when inactive).
   front.
 - Contextual menus (Control-click or right-click), placed and tracked
   as Finder 8.0's are.
-- Group boxes and bevel buttons.
+- Group boxes, bevel buttons, disclosure triangles and little arrows beside a number field.
 - Tab controls, measured from Mac OS 8.5's Appearance control panel.
 - Scroll bars, vertical and horizontal, and list boxes.
 - Finder list-view headers and placards.
 - List views over any data: sortable columns, the Finder's sort order
   button, resizable columns, icons and controls in rows, and thousands
   of rows kept up to date by key.
+- Icon views over any data: keyed tiles with 32px icons, names wrapped
+  to two whole-pixel lines, an optional detail line, selection on the
+  label, keyboard navigation and type-select, contextual menus, a
+  scroll bar and placeholders.
 - Progress bars, including the indeterminate barber pole, separators,
   wells, and label/value rows.
 - Edit text fields, one-line and multi-line.
@@ -59,6 +97,11 @@ information window (class `osm-info`, whose text dims when inactive).
   modal frame, the stop and caution icons and the layout are measured
   from Mac OS 8.0's Finder; the movable title bar and the note icon
   come from the Mac OS 8 HIG's figures.
+- Movable modal dialogs with content of your own, sharing the alerts'
+  modal page blocking, stacking, focus return and parent handling.
+- Small status icons: 16 x 16 stop, caution and note icons for a header
+  or status line, drawn in code from the Mac OS 8 HIG's alert-icon
+  figures (not measured).
 
 **Colors.** The Appearance control panel's accent and highlight
 colors, from Apple's own tables for Mac OS 8.0 and 8.5, or any color
@@ -75,8 +118,13 @@ and ten punctuation marks (curly quotes, bullet, ellipsis, dashes, © and
 - Press tracking: releasing outside a control cancels.
 - Return and Escape flash the default and cancel buttons.
 - Pop-up and pull-down menus open on a click or a press-drag-release,
-  with keyboard navigation.
-- Lists support arrow keys, Home/End, Page Up/Down and typing a name.
+  with keyboard navigation. Menu bar titles move with the arrow keys
+  while closed (Home and End go to the ends), and open with Return,
+  Space or Down.
+- Lists support arrow keys, Home/End, Page Up/Down and typing a name
+  including spaces. Return opens the selected row when `onOpen` is set.
+  When a focused row control is removed, focus returns to the list.
+  Controls inside rows keep their own Return, Space and arrow keys.
 - Scroll bars have auto-repeating arrows and a draggable thumb.
 - Focus rings appear only while you use the keyboard, except on edit
   text: a field shows its ring however it got the focus, because the
@@ -103,7 +151,9 @@ it.
 
 Every bitmap was measured from Mac OS 8.0 itself: a running system in
 an emulator (for pressed, dimmed and inactive states) and reference
-screenshots. The emulator captures were gamma-corrected back to the
+screenshots. The radio button bitmaps are the exception: they are
+drawn from the Mac OS 8 Human Interface Guidelines figures and are not
+measured. The emulator captures were gamma-corrected back to the
 Platinum palette.
 
 During development, a harness rebuilt reference screens and compared
@@ -128,7 +178,9 @@ Appearance window that sets the accent and highlight colors, a File
 Sharing window full of edit text, an Alerts window and an About window
 (open them from their desktop icons or the crystal menu at the left of
 the menu bar). Double-click the Read Me icon for a tour: it lists every
-part of the kit and where the demo shows it.
+part of the kit and where the demo shows it. Control Gallery in the Help
+menu (or `gallery.html` in the served demo) shows every control live
+beside its markup and the call that wires it.
 
 You can drag the windows, click to bring them to the front, close them
 and windowshade them, and zoom and resize the Finder and Foolscap
@@ -139,12 +191,21 @@ menu, then rest the pointer on a control, a window's title bar or a
 desktop icon to see its help balloon. The Alerts window and Special >
 Empty Trash… bring up alerts.
 
+On a phone or a narrow window the desktop opens clean and scrolls: tap a
+desktop icon to open its window, and drag the desktop to see the part of a
+window that lies past the screen's edge.
+
 Foolscap (its desktop icon) is a small text editor in the manner of
 TeachText, built on the text view. While its window is in front the
 menu bar shows its own menus, with keyboard equivalents: New, Open…,
 Close (which asks about unsaved changes), Save and Save As… (which
 download a text file), Undo, Cut, Copy, Paste, and fonts and sizes. The
 Read Me is a read-only document: typing in it brings up an alert.
+
+`examples/notes` is a small complete program built on the kit: a notes
+window with a menu bar, edit text, a sortable list view, alerts and
+Balloon Help. Run it with `node examples/notes/build.mjs --serve`; its
+README explains what to try.
 
 On a Mac with the Xcode command line tools, the same pages run as
 native windows:
@@ -153,18 +214,23 @@ native windows:
 make -C demo/macos run
 ```
 
-The native demo's editor window has no menu bar and closes without
-asking about unsaved changes: `hostWindow` gives a page no say in
-closing its window.
+The native demo's editor window has no menu bar; its close box, Escape
+and the native Close command ask about unsaved changes through
+`hostWindow`'s `beforeClose` hook.
 
 ## Install
 
 Osmium UI ships as TypeScript source plus one stylesheet. Add it as a
-git dependency, pinned to a release tag:
+git dependency at the commit the quick start below is checked against:
 
 ```sh
-npm install git+https://github.com/L-K-M/osmium-ui.git#v0.1.0
+npm install git+https://github.com/L-K-M/osmium-ui.git#9df8ee9821c658eb5ed970b3da9db093569b26ae
 ```
+
+The newest tagged release, `v0.3.0`, predates `mountListView` and the
+unsubscribe function `bindDialogKeys` returns, so the four examples
+below need this newer source. Pin a newer release tag in place of the
+commit once a tag has the APIs you use.
 
 Use a bundler that compiles TypeScript inside `node_modules`, such as
 esbuild or Vite (with ts-loader, don't exclude `node_modules/osmium-ui`),
@@ -178,8 +244,10 @@ import "osmium-ui/osmium.css";
 
 ## Use it
 
+### A first window
+
 A window is an element with content. `mountWindow` adds the chrome
-around it:
+around it. Put the markup in your page:
 
 ```html
 <link rel="stylesheet" href="osmium.css">
@@ -192,8 +260,11 @@ around it:
 </div>
 ```
 
+Then mount the window. `"manual"` activation lets several windows share
+a page; the next two steps wire the button and the keyboard.
+
 ```ts
-import { bindDialogKeys, mountWindow, pushButton } from "osmium-ui";
+import { mountWindow } from "osmium-ui";
 
 let shaded = false;
 const win = mountWindow(document.getElementById("win")!, {
@@ -203,38 +274,178 @@ const win = mountWindow(document.getElementById("win")!, {
   onCollapse: () => win.setShaded((shaded = !shaded)),
 });
 win.setActive(true);
+```
+
+For a floating window in a browser tab, `attachWindowMovement` supplies
+the browser half of the drag, grow and zoom callbacks. Use it with an
+absolutely positioned element whose containing block is the viewport.
+
+```ts
+import { attachWindowMovement, mountWindow } from "osmium-ui";
+
+const winEl = document.getElementById("win")!;
+const moves = attachWindowMovement(winEl, {
+  top: 20, // keep the menu bar clear; omit it when the page has none
+  minSize: { w: 240, h: 140 },
+  standardSize: { w: 520, h: 360 },
+});
+const win = mountWindow(winEl, {
+  title: "Document",
+  activation: "manual",
+  onClose: () => {
+    win.destroy();
+    moves.destroy();
+    winEl.remove();
+  },
+  onDrag: moves.drag,
+  onGrow: moves.grow,
+  onZoom: moves.zoom,
+});
+```
+
+Pass the callbacks you need. Dragging keeps the menu bar clear and
+leaves 40px of the window on screen by default. Growing keeps the top
+left corner fixed and respects both `minSize` and the visible strip.
+Zoom alternates between the user's frame and `standardSize`, which can
+also be a function of the current size. The standard frame leaves an
+8px margin by default. If the viewport shrinks, restoring the user's
+frame keeps the title bar within reach. Zooming from a manually moved
+or resized frame makes that the next user frame.
+
+The 40px strip and 8px margin are conveniences for browser pages, not
+measurements of Mac OS 8. Sizes exclude the one-pixel shadow. Moving
+switches the element to left/top positioning. Call `moves.destroy()`
+along with `win.destroy()` to stop any drag or grow in progress.
+
+`mountWindow`, `pushButton` and `centerText` call `installOsmium()` for
+you. It registers the bitmap fonts and the sprites the stylesheet
+draws with. Call it yourself if you use other controls without a
+window. If two copies of the library end up in one page (two bundles,
+say), they share one installation, one appearance setting and one
+registry of accent-following sprites, so `setAppearance` from either is
+seen by both and the sprites and fonts are added only once. Each list
+view gets a unique number across both copies so its column widths,
+row heights and active row ID stay separate.
+
+A window's title is centered on the whole window, as the Window Manager
+does, and its pinstripes part around it. When a title is too long for
+the space between the boxes (including text in a fallback font for
+characters outside the bitmap strike, or a narrow window), it is kept
+inside that space and cut short with an ellipsis instead of running
+under the boxes or outside the frame. An empty title lets the
+pinstripes run across the center, and a window is at least 54px wide
+and 50px tall (22px while shaded) so its boxes and grow box fit. The
+centered title is measured; the truncation, the empty-title stripes and
+the minimum size are Osmium's, not measured from Mac OS 8.
+
+A window's close, zoom and collapse boxes are native buttons in the tab
+order with the kit's keyboard focus ring (the box still takes no focus
+from a mouse click). With the grow box focused, the arrow keys resize
+the window by 1px (10px with Shift): `hostWindow` and the native host
+do this, and `mountWindow` takes an `onResize(dw, dh)` option for it;
+the grow box joins the tab order only when that handler is given. Touch
+screens get larger invisible hit areas around the 13px boxes and the
+grow box, and a touch drag on a box doesn't pan the page, while the
+drawn pixels stay as measured. Mac OS 8 boxes took no keyboard focus;
+Tab focus, the focus ring and keyboard resizing are Osmium additions.
+
+### A first button
+
+Give the button above its behaviour. `pushButton` tracks the press the
+way the Control Manager did (releasing outside cancels), sizes the
+button around its title and sets the title on a whole pixel:
+
+```ts
+import { pushButton } from "osmium-ui";
 
 const ok = document.getElementById("ok") as HTMLButtonElement;
 pushButton(ok, () => console.log("OK"));
-// Return presses OK, while this window is the active one.
-bindDialogKeys(ok, null, {
+```
+
+To change the title later, call `setButtonTitle(ok, "Save")` rather
+than setting `textContent` yourself.
+
+### Dialog keys
+
+Return and Enter press the default button and Escape and Command-period
+press the cancel button, each flashing the button it presses:
+
+```ts
+import { bindDialogKeys } from "osmium-ui";
+
+// Return presses OK while this window is the active one.
+const unbind = bindDialogKeys(ok, null, {
   ok: () => console.log("OK"),
   active: () => !win.element.classList.contains("osm-inactive"),
 });
 ```
 
-`mountWindow`, `pushButton` and `centerText` call `installOsmium()` for
-you. It registers the bitmap fonts and the sprites the stylesheet
-draws with. Call it yourself if you use other controls without a
-window.
+Pass a cancel button in place of `null` to wire Escape to it.
+`bindDialogKeys` returns a function that removes its key handling.
+Single-line edit texts (`input.osm-edit`) in the dialog pass Return and
+Escape on to these buttons; text areas and other fields keep their own
+keys. While an alert is up the keys belong to the alert.
+
+### A list view
+
+A list view is a sized element plus your data. Give it columns, a key
+for each row and a cell function, then pass the rows:
+
+Placed below the window so the two snippets do not overlap:
+
+```html
+<div id="items" style="position: absolute; left: 40px; top: 220px; width: 300px; height: 120px"></div>
+```
+
+```ts
+import { mountListView } from "osmium-ui";
+
+type Item = { id: string; name: string; size: number; kind: string };
+const items: Item[] = [
+  { id: "notes", name: "Notes", size: 12, kind: "document" },
+  { id: "readme", name: "Read Me", size: 8, kind: "document" },
+];
+
+const list = mountListView<Item>(document.getElementById("items")!, {
+  label: "Items",
+  columns: [
+    { id: "name", title: "Name", width: 140 },
+    { id: "size", title: "Size", width: 60, align: "right" },
+    { id: "kind", title: "Kind", width: 80 },
+  ],
+  sortOrderButton: "none", // a static list; see List view for sorting
+  key: (item) => item.id,
+  cell: (item, column) =>
+    column.id === "size" ? String(item.size) :
+    column.id === "kind" ? item.kind : item.name,
+});
+list.setRows(items);
+```
+
+The [List view](#list-view) section below covers sorting, resizable
+columns, icons, controls in rows and thousands of rows.
 
 ### Controls at a glance
 
 | Control | Markup | Behavior |
 | --- | --- | --- |
 | Push button | `<button class="osm-button">`, add `osm-default` for the ring | `pushButton(el, action)`, `setButtonTitle(el, text)` |
-| Checkbox | `<label class="osm-checkbox"><input type="checkbox"> Title</label>` | `trackHighlight(label)` |
+| Checkbox | `<label class="osm-checkbox"><input type="checkbox"> Title</label>` | `trackHighlight(label)`; native `input.indeterminate = true` draws the mixed state |
+| Radio button | `<label class="osm-radio"><input type="radio" name="..."> Title</label>` | `trackHighlight(label)`; native radio keys and roles; add `osm-mixed` to an input for the mixed state |
 | Slider | `<div class="osm-slider"><input type="range" min="0" max="100"></div>` (125px wide, 100 steps) | native input |
-| Pop-up button | `<button class="osm-popup">`, with an optional `<label class="osm-popup-title">` | `mountPopup(el, { items, selected, onChange })`; put `MENU_SEPARATOR` among the items for a dividing line, and `{ title, disabled: true }` for a dimmed item that can't be chosen. `destroy()` closes its menu and removes its listeners |
-| Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, and `icon` names a 16x16 sprite to show instead of a title; see [Menu bar](#menu-bar) |
+| Pop-up button | `<button class="osm-popup">`, with an optional `<label class="osm-popup-title">` | `mountPopup(el, { items, selected, onChange })`; put `MENU_SEPARATOR` among the items for a dividing line, and `{ title, disabled: true }` for a dimmed item that can't be chosen. Tall menus scroll. The menu follows its button when the page scrolls or the window resizes and keeps the keyboard selection visible. You can still scroll the menu by hand. It closes if the button leaves view, is disabled or is removed. Call `close()` to dismiss the menu without choosing. `destroy()` also removes the listeners. |
+| Menu bar | a `<div>` along the top of the page | `mountMenuBar(el, [{ title, items: () => [{ title, action, key }, MENU_SEPARATOR, …] }])`; an item without an `action` or `submenu` is dimmed, `key` is its keyboard equivalent, `checked` draws a check mark, `submenu` gives it a submenu, and `icon` names a 16x16 sprite to show instead of a title. The handle’s `destroy()` closes the menu and removes its titles and listeners. See [Menu bar](#menu-bar) |
 | List box | `<div>` with a height | `mountList(el, { rowHeight, label, onSelect })`, then `setRows(rows)`. `scrollbars: "both"` adds a horizontal bar (give the rows a `min-width`), and `header` keeps a list view's column headers scrolled with the rows. `destroy()` takes it out of the element again |
-| Scroll bar | a positioned `host` with a scrolling child `view` that leaves 15px on the right (or, for a horizontal bar, at the bottom) and hides its native scroll bars (as `mountList` sets up) | `attachScrollbar(host, view, lineHeight)`, or `attachScrollbar(host, view, step, "horizontal")` |
-| Bevel button | `<button class="osm-bevel">`, a 32x32 icon in `--osm-icon`, `osm-selected` for pushed in, a `.osm-bevel-caption` below. 40x40 as in Monitors & Sound; set an even `width` for wider ones, such as Desktop Pictures' 54px | `trackPress(el, action)` |
+| Scroll bar | a positioned `host` with a scrolling child `view` that leaves 15px on the right (or, for a horizontal bar, at the bottom) and hides its native scroll bars (as `mountList` sets up) | `attachScrollbar(host, view, lineHeight)`, or `attachScrollbar(host, view, step, "horizontal")`; an arrow press or thumb drag also ends if the bar leaves the document |
+| Little arrows | `<div class="osm-stepper"></div>` | `mountStepper(el, { label, input?, onStep(delta) })` adds the two native arrow buttons and wires press/repeat and ArrowUp/ArrowDown; `setDisabled(on)`, `destroy()` |
+| Disclosure triangle | `<button class="osm-disclosure" aria-expanded="false">Show Details</button>` | `mountDisclosure(el, { open, onToggle })`; click, Enter/Space (native button), ArrowRight opens and ArrowLeft closes |
+| Bevel button | `<button class="osm-bevel">`, a 32x32 icon in `--osm-icon`, `osm-selected` for pushed in, a `.osm-bevel-caption` below. 40x40 as in Monitors & Sound; wider ones take any width, such as Desktop Pictures' 54px, and an odd width snaps the icon left to a whole pixel | `trackPress(el, action)` |
 | Group box | `<div class="osm-group"><div class="osm-group-title">Title</div>…</div>` | none |
-| Tab control | `<div>` holding `<div class="osm-tablist">` of `<button class="osm-tab">` and then `<div class="osm-tab-pane">` with one panel per tab, in order. Give the `<div>` a height to have the pane fill it | `mountTabs(el, { selected, onChange })`; the arrow keys, Home and End move between tabs |
+| Tab control | `<div>` holding `<div class="osm-tablist">` of `<button class="osm-tab">` and then `<div class="osm-tab-pane">` with one panel per tab, in order. Give the `<div>` a height to have the pane fill it | `mountTabs(el, { selected, onChange })`; the arrow keys, Home and End move between tabs. `destroy()` removes its listeners and restores the markup |
 | List-view header | `<div class="osm-colheads"><button class="osm-colhead">Name</button>…</div>`, add `osm-sorted` to one header | none |
 | List view | `<div>` with a size | `mountListView(el, { label, columns, key, cell })`, then `setRows(rows)`; see [List view](#list-view) |
-| Placard | `<div class="osm-placard">3 items</div>` | `centerText(el)` |
+| Icon view | `<div>` with a size | `mountIconView(el, { label, key, name, icon, detail })`, then `setRows(rows)`; see [Icon view](#icon-view) |
+| Placard | `<div class="osm-placard">3 items</div>` | `centerText(el)`, and `stopCentering(el)` when its owner goes away |
 | Progress bar | `.osm-progress > .osm-progress-track > .osm-progress-fill`, set `--osm-value` (0 to 1); add `osm-indeterminate` for the barber pole, see [Indeterminate progress bar](#indeterminate-progress-bar) | none |
 | Label/value rows | `<div class="osm-fields">` of `.osm-label` and value pairs | none |
 | Separator, well | `<div class="osm-separator">`, `<div class="osm-well">` | none |
@@ -243,15 +454,56 @@ window.
 | Chasing arrows | `<span class="osm-arrows" role="img" aria-label="Working">` (16 x 16); inside a placard it sits where the Finder puts it | `mountChasingArrows(el)`, then `start()` and `stop()`; see [Chasing arrows](#chasing-arrows) |
 | Help balloon | none: attach it to any element | `attachBalloon(el, { content })`, and `balloonMenuItem()` in a Help menu; see [Balloon Help](#balloon-help) |
 | Alert | built for you | `showAlert({ kind, message, explanation, buttons })`, see [Alerts](#alerts) |
+| Movable modal dialog | built for you | `showModalDialog({ title, width, height, parent?, position?, onBeep? })`, fill `.content`, `bindKeys(ok, cancel, actions)`, `close()`, see [Movable modal dialogs](#movable-modal-dialogs) |
+| Status icon | `<span class="osm-status-icon" data-kind="stop" role="img" aria-label="Stop"></span>` (16 x 16), `data-kind` `stop`, `caution` or `note` | `mountStatusIcon(el, kind)` sets the kind and label, `set(kind)` changes it; see [Small status icons](#small-status-icons) |
 
-Disable a checkbox, slider or edit text with `setEnabled(input, false)`
-so the whole control dims. The fonts are available as `osm-system` (Charcoal
+Disable a checkbox, radio button, slider, edit text, push button or pop-up with
+`setEnabled(control, false)` so the whole control dims. A slider's title label dims with it; wrap a
+slider and its captions in `.osm-slider-group` (or mark the captions
+`.osm-disabled`) so the end labels dim too. The dimmed tick marks are
+derived from the measured dimmed palette.
+
+Dimming a focused push button or pop-up keeps the keyboard there.
+While marked `aria-disabled` it ignores presses. It becomes disabled
+when the keyboard leaves. Holding Return activates a tracked button once.
+
+The radio buttons follow figures 2-4, 2-5 and 3-21/3-22 of the Mac OS 8 Human Interface Guidelines. The 12px circle is an estimate. It contains a dot when selected and a bar for the mixed state (`osm-mixed` on the input). Native radio inputs support Tab, arrow keys within the group and screen readers.
+
+A disclosure triangle is a native button with
+`mountDisclosure(el, { open, onToggle })`: its 10 x 10 sprite points right
+when collapsed and down when expanded, its fill follows the accent, and
+ArrowRight opens / ArrowLeft closes (Command-Right/Left too). The
+triangle bitmaps are drawn from the Mac OS 8 Human Interface Guidelines
+figures 2-23, 2-24 and 3-32, not captured or measured.
+
+Little arrows (`mountStepper`) are a 16 x 30
+stack of two native buttons; a press steps once and repeats while held
+(250ms, then every 50ms), and ArrowUp/ArrowDown step from the buttons or
+from the number field passed as `input`. Their bitmaps are drawn from
+the Mac OS 8 Human Interface Guidelines figures 2-20 and 2-21, not
+captured or measured.
+
+A checkbox with `input.indeterminate = true`
+shows the mixed state: the measured frame with the Mac OS 8 HIG figure
+2-8 bar, drawn from the guideline and not captured.
+
+The fonts are available as `osm-system` (Charcoal
 12), `osm-small` (Geneva 10), `osm-caption` (Geneva 9) and `osm-document`
 (Geneva 12 on 16px lines, the document font), or as the `--osm-font-*`
 custom properties.
 
-The demo's source (`demo/`) uses every control. It's the best place
-to see complete markup.
+The demo's source (`demo/`) uses every control except the icon view.
+It's the best place to see complete markup.
+
+Pass `kind: "utility"` to `mountWindow` or `hostWindow` for a utility
+window: the drag region across the top is crosshatched instead of
+pinstriped, with the same measured boxes, title, frame and content. It
+sits above document windows (`z-index: 20`; give it your own z-index to
+stack several). In a native app, `OsmiumWindowSpec(..., utility: true)`
+sets the NSWindow level to floating. The crosshatch pattern is drawn
+from the description and Figure 5-4 in Chapter 5 of the Mac OS 8 Human
+Interface Guidelines; it is not measured from Mac OS 8, while the rest
+of the window is.
 
 ### Indeterminate progress bar
 
@@ -351,8 +603,9 @@ notes.update();
 In a dialog bound with `bindDialogKeys`, Return and Escape typed in a
 one-line field press the default and cancel buttons, as the Mac OS 8
 Dialog Manager does, unless your own keydown handler on the field calls
-`preventDefault()` (to save on Return, say). Text areas and other text
-fields keep their keys.
+`preventDefault()` (to save on Return, say). Escape also cancels while
+a push button has the keyboard. Return activates that button. Text
+areas and other text fields keep their keys.
 
 An inactive window's fields hide their ring, caret and selection. With
 `activation: "manual"`, also blur a focused field when its window
@@ -474,12 +727,30 @@ What differs from TextEdit:
   55 in an inactive window, which wasn't captured.
 - Tab moves the keyboard to the next control, as in any web page, where
   TextEdit types a tab. Plain text only: no styles.
+- While the keyboard drives, a focus ring outlines the view; TextEdit
+  drew none, and a read-only document shows no caret. Right-to-left
+  text and mixed-direction selections follow the browser's visual runs:
+  in an RTL field a Latin run is highlighted left to right, in an LTR
+  field a Hebrew run right to left, and when a selection skips an
+  unselected glyph visually between runs it gets separate rectangles.
+  On a plain RTL line the highlight extends to the left edge where
+  TextEdit's LTR highlight extends to the right. A selected line break
+  lights only the trailing margin of its line; a truly empty selected
+  line lights its whole band.
 
 ### Menu bar
 
 `mountMenuBar` returns a handle whose `setMenus` replaces the menus, so
 an application can show its own while its window is in front, as the
-demo's Foolscap does. A menu item's `key` is its keyboard equivalent,
+demo's Foolscap does, and whose `destroy()` closes an open menu, removes
+its title buttons and listeners and takes the `osm-menubar` class and
+role off the element (after which `setMenus` throws).
+If a title or an open menu had keyboard focus, the new title in that
+position takes focus. A shorter menu bar uses its last title. Focus
+elsewhere stays put.
+With the menus closed, Left and Right move focus between titles. Home
+and End go to the first and last title. Enter, Space or Down opens the
+focused title's menu. A menu item's `key` is its keyboard equivalent,
 drawn after the command key symbol in the columns SimpleText's menus use
 in Mac OS 8.0:
 
@@ -506,7 +777,13 @@ Command and the key (Control where there is no Command key; pass
 argument to choose) chooses the item and flashes its menu's title. The
 command key symbol is drawn for either modifier; `aria-keyshortcuts`
 names the one that works. Letters match without Shift; another
-character matches as typed. Only an enabled item takes
+character matches as typed; on a layout that types a non-Latin letter
+or number, an ASCII letter or digit also matches its key position
+(`e.code`), and an exact enabled match across every menu (submenus
+included) takes priority over that fallback. Punctuation never matches a digit's key position. Each menu's items and each
+submenu's list are built once per keystroke. An enabled nested item
+takes its key and keeps its `keyDispatch`; a dimmed item does not.
+Only an enabled item takes
 its key, so a dimmed item, and any key no item claims, leaves the
 keystroke to the browser and to text fields. Keys a control already
 handled (`preventDefault`), keys typed while an alert is up or a pop-up
@@ -521,6 +798,76 @@ Mac) open and close windows and tabs.
 Menu bar menus leave 9px after an item without a key and fit a key
 equivalent in 32px more, as SimpleText's File, Edit and Help menus do;
 rendered, they match those menus with 0 differing pixels.
+
+`isMenuOpen()` says whether a pop-up menu, a menu bar menu or a
+contextual menu is open, so a page can stand its own shortcuts and
+focus tracking down while one is. The open-menu registry lives on the
+current document, so two independently bundled copies of the library in
+one page see each other's open menus and either copy's alert closes
+them. A checked or current menu item's accessible name is its title:
+`aria-checked` or `aria-selected` announces the state, and the drawn
+check mark is kept out of the name.
+
+An open menu stays inside the viewport: pushed left off the right edge,
+and scrolling vertically when it is taller than the space below the bar.
+It follows the bar when the page scrolls and closes if the bar leaves
+the view. When the window resizes it refits and moves back inside.
+A keyboard-highlighted item stays visible when the menu is resized or
+repositioned; scrolling the menu yourself is left alone. These viewport
+rules are Osmium's, not Mac OS 8's; a menu taller than the screen
+scrolls with the browser's scroll bar rather than Mac OS's scroll
+arrows.
+
+An item can take a `submenu` instead of an `action`: an array of entries
+or a function returning one, called once per open menu. It gets a
+right-pointing triangle and is dimmed when none of its entries is
+enabled. Hovering it, clicking it, pressing Return or pressing the Right
+Arrow opens the submenu beside the menu; the Left Arrow closes it and
+returns to the parent item. Selecting a submenu item runs its action and
+closes every panel; an open pop-up menu and an alert clear them as
+usual. The submenu's triangle is drawn from the Mac OS 8 HIG's submenu
+indicator (4 x 8 pixels, white on a highlight or
+`--osm-menu-highlight-text` when a page sets it), not measured; its
+side placement, flip to the left at the right edge and hover opening are
+Osmium's, not captured from Mac OS 8. When the window resizes, an open
+submenu refits into the viewport and keeps its highlighted row visible,
+or closes if its parent item leaves view.
+
+On a page too narrow for the measured title spacing, the bar closes
+the gaps between titles and their padding while keeping a readable gap
+and never letting one title's box cover its neighbour's letters, then
+scrolls sideways (wheel or trackpad over the bar) when even the minimum
+spacing does not fit; the bar never widens the page. An open menu
+follows its title when the bar relayouts. The exact spacing is kept
+whenever it fits. This narrow-page rule is Osmium's, not Mac OS 8's.
+
+### Window menu
+
+`windowMenu` builds a `Menu` for `mountMenuBar` listing an application's
+open windows. Its items are built each time the menu opens, so opening,
+closing and switching windows needs no rebuild. The active window
+(`OsmiumWindow.active`, kept current by `setActive` and by `"page"`
+activation) gets a check mark, and choosing an item calls its `activate`.
+`windowMenuItems` returns just the items, for a Window menu with your own
+commands (Close, Zoom, a separator) above them:
+
+```ts
+import { mountMenuBar, windowMenu } from "osmium-ui";
+
+mountMenuBar(bar, [
+  // ... File, Edit ...
+  windowMenu(() => wins.map((w) => ({
+    title: w.title,
+    active: w.win.active === true,
+    activate: () => bringToFront(w),
+  }))),
+]);
+```
+
+The menu and its items are drawn by the menu bar's measured code, so
+this adds no pixels; the order of a Window menu (the open windows below
+an application's own commands, checked on the active one) follows Mac
+OS 8 applications' Window menus and was not measured here.
 
 ### Contextual menus
 
@@ -546,8 +893,11 @@ const list = mountListView(el, {
 ```
 
 The Mac OS 8 guidelines make the first item Help, and put every item in
-the menu bar too. `onClose(chosen)` is called once, after a chosen
-item's action. The returned handle has the menu's `element`, `open` and
+the menu bar too. Items can have `submenu` entries like the menu bar's
+(see [Menu bar](#menu-bar)); the drawn triangle, side placement and
+hover opening are Osmium's, not measured. `onClose(chosen)` is called
+once, after a chosen item's action; selecting a submenu item closes all
+its panels. The returned handle has the menu's `element`, `open` and
 `close()`. One contextual menu is open at a time; an alert
 (`showAlert`) closes it like other menus, and while one is up nothing
 opens (`open` is false and `onClose(false)` comes in a microtask). The
@@ -570,13 +920,15 @@ Measured in Mac OS 8.0 with Finder 8.0 (in an emulator, 640 x 480):
   included. A click on a separator closes it too.
 - **Look.** A menu bar menu's: outline, bevel, shadow, 16px items,
   6px separators, and the widest item plus 29px. A highlighted first or
-  last item also colors the bevel row it sits on (Mac OS 8.0's menu bar
-  menus do so too; Osmium's don't yet). Rendered at 1x,
+  last item also colors the bevel row it sits on, as in Mac OS 8.0's
+  menu bar menus. Rendered at 1x,
   five captured menus (a list-view row, an icon, empty window space,
   the desktop and the Trash, two of them flipped and two pushed back)
   and five highlights (first, middle and last items) match with 0
-  differing pixels, with the submenu triangles Osmium doesn't draw and
-  the emulator's pointer masked out.
+  differing pixels, with the captured submenu triangles and the
+  emulator's pointer masked out. Osmium draws a submenu triangle of its
+  own from the Mac OS 8 HIG's indicator (see Menu bar); it is not
+  measured.
 
 Not measured, or not Mac OS 8.0:
 - The Finder's contextual menus have no dimmed items or check marks.
@@ -596,7 +948,10 @@ Not measured, or not Mac OS 8.0:
   are kept inside the window.
 - Menus taller than the window (not captured; Mac OS presumably
   scrolls them with scroll arrows): here the menu scrolls with a scroll
-  bar, and has no shadow while it does.
+  bar, and has no shadow while it does. A scroll of the page or a
+  container around it closes the menu. Scrolling the menu or a submenu
+  keeps it open. On a window resize a single menu closes. An open
+  submenu and its parent are fitted to the new window size.
 - Keys: Mac OS 8.0 ignores the keyboard while a menu is open. Here the
   menu bar menus' keys work (the arrow keys, Return, Space, Escape and
   Tab), and typing an item's first letter highlights it, which only
@@ -634,7 +989,8 @@ attachBalloon(wake, {
 A `content` function runs again whenever the target's attributes change
 (`disabled` above), it fires `input` or `change` (a checkbox's checked
 state), or it gets focus, so the message stays current whether or not
-the balloon is open. State kept anywhere else needs
+the balloon is open. When the target is a `<label>`, changes to the
+control it labels are followed too. State kept anywhere else needs
 `balloon.setContent(fn)` to refresh it.
 
 As in Mac OS 8, balloons open only while Balloon Help is on
@@ -656,14 +1012,17 @@ pointer rests instead. `content` can also be a DOM node, for bold text
 
 The balloon is the target's `aria-describedby` description, so screen
 readers read it whether or not Balloon Help is on. Attach it to the
-focusable control itself (a checkbox's `<input>`, not the `<label>`
-around it), because a description on a wrapper reaches no screen
-reader; pointing at the control's `<label>` opens the balloon too. It
-also opens when a control gets keyboard focus while the keyboard is
-driving, and Escape closes it without cancelling the dialog around it.
-Call `detach()` when you remove the target: until then its balloon
-element stays in the page. Drop the target's `title` attribute, or the
-browser shows its own tooltip too.
+focusable control itself or to its `<label>`. In either case the
+description goes on the control, whether nested or named with `for`.
+Pointing at either the label or the control opens its balloon. So does
+moving keyboard focus to the control. Help attached directly to the
+control takes precedence. Escape closes the balloon without cancelling
+the dialog around it.
+When its target leaves the page, the balloon closes and its attachment
+is released. Call `detach()` to remove the help while the target stays.
+Both paths preserve other descriptions on the control.
+Drop the target's `title` attribute, or the browser shows its own
+tooltip too.
 
 What differs from Mac OS 8, on purpose or for want of a measurement:
 
@@ -774,16 +1133,113 @@ buttons. While it is up the rest of the page is `inert`, menu bar
 titles dim, `bindDialogKeys` handlers stand down, and a window with
 `"page"` activation draws inactive.
 
-`isModal()` says whether an alert is up. `onModalChange(listener)`
-calls `listener(true)` when the first alert opens and `listener(false)`
-when the last one closes, not for alerts opening over or closing under
-another; the function it returns unsubscribes. By then a `parent` is
-drawn as the alert left it: [Native windows](#native-windows-on-macos)
-shows a `"manual"` window following both its shell and the alerts.
+`isModal()` says whether an alert or movable modal dialog is up.
+`onModalChange(listener)` calls `listener(true)` when the first alert
+or dialog opens and `listener(false)` when the last one closes, not for
+modals opening over or closing under another; the function it returns
+unsubscribes. By then a `parent` is drawn as the modal left it:
+[Native windows](#native-windows-on-macos) shows a `"manual"` window
+following both its shell and the alerts.
 
 Some of the alert is derived rather than measured (the explanation's
 spacing, the third button's place, how buttons and the alert grow);
-the CHANGELOG lists which parts.
+the CHANGELOG lists which parts. A message may be empty (or only
+whitespace) when the explanation or icon says enough: the blank
+message line is left out, and the explanation becomes the alert's
+accessible name (or, with neither text, the movable title, else
+"Stop alert", "Caution alert", "Note alert" or "Alert"). Text with
+visible characters keeps its original spacing. Long unbroken words
+wrap inside the text column.
+
+### Movable modal dialogs
+
+`showModalDialog` puts up a movable modal dialog with a title bar to
+drag it by and content of your own, holding the rest of the page until
+`close()`:
+
+```ts
+import { pushButton, showModalDialog } from "osmium-ui";
+
+const dlg = showModalDialog({
+  title: "Save As", width: 321, height: 161,
+  parent: win, // drawn inactive while the dialog is up
+  onBeep: () => beep(), // presses outside the dialog
+});
+const label = document.createElement("label");
+label.htmlFor = "name";
+label.textContent = "Save this document as:";
+const field = document.createElement("input");
+field.id = "name";
+field.className = "osm-edit";
+const cancel = document.createElement("button");
+cancel.className = "osm-button";
+cancel.textContent = "Cancel";
+const ok = document.createElement("button");
+ok.className = "osm-button osm-default";
+ok.textContent = "Save";
+dlg.content.append(label, field, cancel, ok);
+pushButton(ok, save);
+pushButton(cancel, () => dlg.close());
+dlg.bindKeys(ok, cancel, { ok: save, cancel: () => dlg.close() });
+field.focus();
+field.select();
+```
+
+The dialog joins the alerts' modal stack: the rest of the page is
+`inert`, menu bar titles dim and its key equivalents stand down, open
+menus close, a window with `"page"` activation and the `parent` draw
+inactive, `bindDialogKeys` handlers stand down, and an alert opens over
+the dialog. Tab and Shift-Tab stay among the dialog's focusable
+controls, skipping invisible and inert ones and making a native radio
+group one stop; `bindKeys` gives Return/Enter and Escape/Command-period
+the Dialog Manager's rules (including one-line `input.osm-edit` fields
+and input methods), keeps a focused button's native Enter/Space
+activation, still cancels on Escape/Command-period from a focused button
+or radio, and returns a function that removes the binding. A pop-up
+menu opened from a control inside the dialog is drawn above the dialog
+and its Escape closes the menu before the dialog.
+Presses on the layer outside call `onBeep` and swallow the click;
+wheels over non-scrolling parts do not scroll the page behind.
+`position: "parent"` centers on `parent`, else `"screen"` is used.
+Dragging the title bar keeps the box below the menu bar and in the
+viewport. `close()` takes the dialog down, restores the page, parent
+and focus, calls `onClose` once, and does nothing afterwards.
+
+The dialog draws the document window's measured frame and title bar
+without boxes, as the demo's dialogs did before; Mac OS 8's movable
+modal dialog frame (kWindowMovableModalDialogProc) was not captured from
+a running system. The modal behaviour, placement and drag are derived
+from the alerts' rules, not a new measurement.
+
+### Small status icons
+
+For a window header or status line that needs a small alert icon, a
+16 x 16 sprite shows a stop octagon, a caution triangle or a note speech
+balloon. Use the markup with `role="img"` and a label, or let
+`mountStatusIcon` add the class, `data-kind`, `role` and label:
+
+```html
+<span class="osm-status-icon" data-kind="caution" role="img"
+      aria-label="Caution"></span>
+```
+
+```ts
+import { mountStatusIcon } from "osmium-ui";
+
+const icon = mountStatusIcon(element, "stop");
+icon.set("caution"); // updates data-kind and the label
+// icon.destroy() removes the class, data-kind, role and label it added
+// (restoring any they had before).
+```
+
+The stop, caution and note icons are drawn in code for Osmium UI in
+`src/statusiconsprites.ts`, at 16 x 16, using the kit's palette. They
+follow the Mac OS 8 HIG's alert-icon figures and are not copied or
+captured from Mac OS 8, and were not measured: their size and pixel
+layout are this kit's own. They are not dimmed in an inactive window,
+and there are no other sizes or disabled variants. For a decorative
+icon, use the markup without `role`/`aria-label` and add
+`aria-hidden="true"`.
 
 ### Accent and highlight colors
 
@@ -830,13 +1286,19 @@ Not Mac OS:
   machine show Black & White, from another Purple. Osmium uses Purple,
   the default of Mac OS 8.5's standard theme.
 
-Menu highlights keep Apple's white text on every accent, which is hard
-to read on the light 8.5 variations: about 1.9:1 on Pistachio, 2.2:1 on
-Sunny and 3.5:1 on Poppy.
+Menu and menu-bar highlights (text on the accent's A4) keep Apple's
+white text on every 8.0 accent and on Lavender, but where white falls
+below 4.5:1 they use black instead: Pistachio (1.90:1 white, 11.06:1
+black), Sunny (2.22:1, 9.46:1) and Poppy (3.50:1, 5.99:1) in Mac OS
+8.5, and derived accents that are as light. That is a deliberate
+departure from Mac OS 8.5, which kept white text on them; every
+8.5 variation now reaches 4.5:1.
 
 Your own styles can follow the setting through custom properties on
 the root: `--osm-accent-0` (lightest) to `--osm-accent-7` (black),
-`--osm-highlight` and `--osm-highlight-text`, and `--osm-focus-ring`.
+`--osm-highlight` and `--osm-highlight-text`,
+`--osm-menu-highlight-text` (menu highlight text) and
+`--osm-focus-ring`.
 
 ### List view
 
@@ -890,15 +1352,32 @@ the column's normal order, turn the whole list over when it is
 reversed, and pass them to `setRows`. A column's `sort` names its
 normal direction, which screen readers hear as `aria-sort`.
 
+**Selecting rows.** By default one row is selected at a time, as a
+List Manager list does. Pass `selection: "multiple"` for Finder-style
+group selection: Shift-click selects the range from the anchor row,
+Command-click (Control-click where there is no Command key) toggles a
+row, dragging across rows selects a range, and Shift with the arrow,
+Home, End, Page Up and Page Down keys extends the range. `selected` is
+the lead row's key (null when none), `selectedKeys` lists every selected
+key in display order (keys with no row now after the rest), and
+`selectKeys(keys)` replaces the selection (more than one key throws in
+`"single"` mode). `onSelect(lead)` and `onSelectionChange(keys)` report
+changes once per press or key; `onSelectionChange` also works in
+`"single"` mode. Rows carry `aria-selected`, and in `"multiple"` mode the
+grid is `aria-multiselectable="true"`.
+
 **Updates.** `setRows` takes the rows in display order. A row whose
 object is the same (`===`) as before keeps its cells untouched, so treat
 rows as immutable values and call `refresh()` when something else that
-`cell` or `rowClass` reads has changed. The selection stays with its key,
+`cell`, `icon`, `disclosure`, `depth` or `rowClass` reads has changed. The selection stays with its key,
 even while the row is filtered out. While the list is scrolled, the row
 at the top of the view stays put as rows arrive above it; at the very
 top, arrivals show. `{ scroll: "top" }` goes back to the top and then to
 the selection, for a new order. `cell` gets the cell's width, so you can
-shorten a date as its column narrows, as the Finder does.
+shorten a date as its column narrows, as the Finder does. Focus stays on
+a control in a row that is kept; when its row or control leaves, the
+grid takes the keyboard back instead of losing focus to the page.
+`reveal(key)` scrolls a row into view without changing the selection or notifying the caller.
 
 **Controls in rows.** A press on a button, input, label, link or an
 element marked `data-osm-control` inside a cell belongs to that
@@ -914,18 +1393,57 @@ selection, Return calls `onOpen`, and typing selects the first row whose
 primary text (or `typeSelect(row)`) starts with what you typed within
 the last second, spaces included. A space while you type is part of the
 name; Space on its own goes to the row's control. A contextual menu
-request from the keyboard (the menu key or Shift-F10, where the system
-sends one) is for the selected row.
+request from the keyboard (the menu key or Shift-F10) is for the selected
+row: the list opens it at the row's name itself where the browser sends
+no `contextmenu` event (WebKit sends none for the menu key), and drops
+the duplicate event where it does.
 
 **Resize to fit.** `contentHeight` is the height the rows need (or the
 placeholder's, while there are none) and `viewportHeight` the height
 they have now; a zoom box or "resize to fit" adds the difference.
+
+A wheel over the column headers, or over the sort order button, scrolls
+the rows; a sideways wheel or trackpad gesture there scrolls the columns.
 
 **Placeholders.** While there are no rows, the list shows `loadingText`
 after `setLoading("loading")` and `emptyText` after
 `setLoading("loaded")` (the default). `setEmptyText` and
 `setLoadingText` change them later (to show a scan's progress, say),
 updating a shown placeholder in place; `""` shows none.
+
+**Folders in place.** Pass `disclosure` and `onDisclosure` for tree
+rows, and `depth` for each row's indent level (0 at the top level). The
+list draws a disclosure triangle in the primary column, indents by
+`indent` pixels per level (default 12), and makes the grid a
+`treegrid` with `aria-level` and `aria-expanded` rows. The application
+owns the expanded state and which rows are visible: `disclosure(row)`
+returns `"collapsed"`, `"expanded"` or `"none"`, and `onDisclosure(row)`
+asks the application to toggle the state and call `setRows` with the
+new visible rows.
+
+```ts
+list = mountListView(host, {
+  // …
+  depth: (r) => r.depth,
+  disclosure: (r) => !r.children?.length ? "none"
+    : expanded.has(r) ? "expanded" : "collapsed",
+  onDisclosure(r) {
+    if (expanded.has(r)) expanded.delete(r);
+    else expanded.add(r);
+    list.setRows(visibleRows());
+    list.refresh(); // expanded lives outside the row objects
+  },
+});
+```
+
+Clicking a triangle, pressing Space on the selected expandable row, or
+ArrowRight on a collapsed row and ArrowLeft on an expanded one calls
+`onDisclosure`. ArrowRight on an expanded row selects its first child,
+and ArrowLeft on a nested row selects its parent. `disclosure` needs
+`onDisclosure`; depths are whole numbers 0 or more. The triangle is
+drawn in CSS from the Mac OS 8 guidelines' disclosure triangle; its
+exact size and place, and the default 12px indent, were not measured
+from a running system.
 
 **Taking it down.** `destroy()` releases every node from `cell`,
 destroys the scroll bars, disconnects the observers, removes the
@@ -939,6 +1457,13 @@ and about 30 ms to reorder in Chromium, WebKit and Firefox, where every
 row in the DOM costs WebKit 24 ms per update and 0.7 s to reorder.
 Browser find-in-page doesn't see rows without elements; pass
 `rendering: "all"` to keep them all. `cell` must be cheap either way.
+The widths, row pitch and icon images are shared CSS rules rather than
+per-cell inline styles; this sharing is part of the speed. If a content
+security policy refuses inline style sheets, the rules go into the last
+modifiable unconditional style sheet the document already loaded (the
+same-origin osmium.css link, in practice) and `destroy()` removes them.
+A sheet behind a media query is not used: the query can stop matching
+after mounting. The list needs no `unsafe-inline` exception for that.
 
 **Assistive technology.** The rows form a `grid` with the headers as
 its first row. The selected row is the grid's active descendant, row
@@ -967,9 +1492,17 @@ What differs from Mac OS 8:
 - The divider's hit zone (7px), its cursor (the browser's `col-resize`)
   and the 24px narrowest column are guesses. Mac OS 8.5's theme cursor
   wasn't captured.
-- One row is selected at a time. A mouse drag moves the selection, as
-  in a List Manager list; the Finder's drag selects a group of items,
-  which isn't reproduced.
+- The default selects one row at a time and a mouse drag moves the
+  selection, as in a List Manager list. `selection: "multiple"` adds
+  Shift- and Command-click, dragging a range, and Shift with the
+  movement keys. A marquee frame and dragging rows themselves are not
+  drawn or handled; group selection uses the same highlight color.
+- Folders opening in place (`disclosure`, `depth`) are Osmium's, with
+  the application supplying the visible rows and expanded state. The
+  disclosure triangle is drawn from the guidelines rather than a
+  capture, so its exact size and place are approximations, as is the
+  12px default indent; Left and Right moving between child and parent
+  and Space toggling follow the WAI-ARIA treegrid pattern.
 - Home, End and the Page keys move the selection, like `mountList`;
   the Finder only scrolled. Type-select matches the start of a name
   rather than the List Manager's nearest match, and Tab doesn't move
@@ -979,6 +1512,91 @@ What differs from Mac OS 8:
 - Text insets follow the kit's earlier Finder window (text 4px in, the
   icon at 26px, the name at 48px); Mac OS 9.0 measures 6 or 7, 22 and
   42.
+
+### Icon view
+
+`mountIconView` builds a Finder-style icon view from your data: a keyed
+grid of 32px icons with names wrapped to at most two lines and an
+optional smaller detail line, single selection highlighted on the label
+with the icon darkened, keyboard navigation, type-select, contextual
+menus and a scroll bar. Give the host a size.
+
+```ts
+import { mountIconView } from "osmium-ui";
+
+const view = mountIconView<Host>(document.getElementById("hosts")!, {
+  label: "Hosts",
+  key: (h) => h.ip,
+  name: (h) => h.name || h.ip,
+  detail: (h) => h.name ? h.ip : "",
+  icon: (h) => ({ image: "var(--osm-sprite-icon-printer)", label: "Printer" }),
+  rowClass: (h) => (h.stale ? ["stale"] : []),
+  rowLabel: (h) => `${h.name || h.ip}, ${h.ip}, ${h.icon.label}`,
+  typeSelect: (h) => h.name || h.ip,
+  onSelect: (ip) => showDetails(ip),
+  onOpen: (ip) => openHost(ip),
+  onContextMenu: (ip, e) => openMenu(ip, e.clientX, e.clientY),
+  emptyText: "No hosts yet. Start a scan.",
+  loadingText: "Scanning...",
+});
+view.setRows(hosts);
+```
+
+**Updates.** Rows are matched by key; a row whose object is the same
+(`===`) as before keeps its tile element untouched, so treat rows as
+immutable values and call `refresh()` when state that `name`, `detail`,
+`icon`, `rowClass` or `rowLabel` reads has changed elsewhere. The
+selection stays with its key while the row is filtered out, and shows
+again when it returns. Moving or removing the focused tile keeps the
+keyboard in the grid: on the same tile if it stayed, else on the
+selected tile if it is still there, else on the grid itself; focus on a
+control outside the grid is left alone. New rows arrive without moving
+the scroll position; `{ scroll: "top" }` goes back to the top and then
+to the selection. `reveal(key)` scrolls a tile into view without
+selecting it.
+
+**Keyboard and pointer.** The view is a `listbox` of `option` tiles with
+a roving tab index: one tile (or the grid when empty) is in the Tab
+order. The arrow keys, Home, End and Page Up/Down move the selection;
+Return or a double-click calls `onOpen` (once, not on a repeated key);
+typing selects the first tile whose `typeSelect` text (default `name`)
+starts with what you typed within the last second, spaces included. A
+press selects and focuses the tile. A contextual menu request on a tile
+(Control-click, right-click, the Menu key or Shift-F10) selects it and
+calls `onContextMenu`; a request on empty space is left to the page, as
+is a menu key press with nothing selected. The tiles carry an
+`aria-label` from `rowLabel`, or by default the name, detail and icon
+label joined with commas.
+
+**Placeholders and taking it down.** While there are no rows, the list
+shows `loadingText` after `setLoading("loading")` and `emptyText` after
+`setLoading("loaded")` (the default); `setEmptyText` and
+`setLoadingText` update a shown placeholder in place, and `""` shows
+none. `contentHeight` and `viewportHeight` give the tiles' height and
+the view's. `focus()` gives the keyboard to the selected tile or the
+grid. `destroy()` removes the tiles, scroll bar and listeners, takes
+out the style sheet it added and restores the host so it can be
+mounted again.
+
+What was measured and what wasn't:
+
+- No Mac OS 8 icon-view capture was measured for this kit. The 112px
+  columns 6px apart, 72px tiles 14px apart, 12px/14px padding, the 32px
+  icon 40px in, the 3px label padding and two-line wrapping with an
+  ellipsis follow the kit's earlier Finder-style icon grid and the
+  Mac OS 8 HIG's icon-view layout; they are this kit's own numbers.
+- The title and detail lines are centred on whole pixels in the caption
+  font (Geneva 9), measured with the font in the tile so weight set on
+  the tile or `.osm-iv-name` by a row class is taken into account.
+- Selection highlights the label's lines in `--osm-highlight` with
+  `--osm-highlight-text` and darkens the icon, also in an inactive
+  window (as the Finder keeps a selection). There is one selection at a
+  time, no drag-marquee or group selection, and no inactive dimming of
+  the whole view.
+- The detail line, placeholders, Home/End/Page keys, type-select from
+  the start of a name, the keyboard menu-key handling, the focus ring
+  and `aria-label` are additions. All tiles are in the DOM at once; the
+  list view is the kit's long-list view.
 
 ### Your own icons
 
@@ -1042,11 +1660,15 @@ hostWindow(document.getElementById("win")!, {
 
 On the Swift side, `OsmiumWindowHost` opens the pages and applies what
 their boxes ask for. Keep the host for as long as its windows are open;
-the windows only reference it weakly:
+the windows only reference it weakly. The host belongs to the main
+actor, so keep it in a class that is `@MainActor` too, as this app
+delegate is:
 
 ```swift
+import Cocoa
 import OsmiumUI // with Swift Package Manager
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let host = OsmiumWindowHost(frames: OsmiumFrameStore(prefix: "MyAppFrame."))
 
@@ -1065,7 +1687,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 In a native window the Swift spec decides the geometry: `size` is the
 first and the zoomed (standard) size, both counting the 1px shadow, and
 `minSize` makes the window growable and zoomable. Give zoom and grow
-boxes only to pages whose spec has a `minSize`.
+boxes only to pages whose spec has a `minSize`. Pass `utility: true`
+for a page drawn with `kind: "utility"` and the window floats above
+document windows.
 
 Pages loaded from file URLs can't run module scripts, so bundle their
 scripts as classic scripts (for example with esbuild's
@@ -1092,12 +1716,24 @@ these ops:
 | `winZoom` | Toggle between the user size and the standard size. |
 | `winShade` `{on}` | Fold the window to its titlebar and back. |
 | `winGrow` | Track the grow box. |
+| `winResize` `{dw, dh}` | Keyboard resize from the focused grow box (1px, or 10px with Shift); the host clamps to `minSize` with the top-left corner pinned. |
 | `dragWindow` | Move the window with the mouse. |
 
 If your app already relays page messages, pass
 `messageHandlerName: nil` and call `host.handle(body, from: webView)`.
 Give `hostWindow` your own `post` function to match; the page then
 counts as native.
+
+A page that must ask before closing (about unsaved changes, say) passes
+`beforeClose` to `hostWindow`. It runs for the close box, Escape,
+`hosted.close()` and the native shell's Close command (Command-W, the
+Window menu), may return a boolean or a Promise of one for an alert, and
+anything but `true` keeps the window open. `hostWindow` installs
+`window.__osmiumRequestClose` for the Swift host to call with
+`callAsyncJavaScript`; a page that does not use `hostWindow` can define
+that function itself, returning a boolean or a Promise of it. Pages
+without it close as before, and the `winClose` op still closes at once
+because the page has already asked.
 
 Escape closes a hosted window unless the page handles the key itself,
 the focus is in a text field, or an alert is up. Pass `escape: "ignore"` for a window
@@ -1143,13 +1779,30 @@ can.
 
 ## Browser support
 
-Osmium UI runs in current Chromium, Safari and Firefox, and in
-WKWebView on macOS 12 and later. It relies on the FontFace API,
+Osmium UI runs in Safari 15.4 and later, current Chromium and Firefox,
+and in WKWebView on macOS 12 and later. It relies on the FontFace API,
 ResizeObserver and CSS `border-image`.
 
-## Not included yet
+Strict Content-Security-Policy: the sprite bitmaps are `data:` image URLs
+used as CSS backgrounds, so the policy must allow them (`img-src data:`,
+or `data:` in `default-src`). The fonts are built from bytes in memory,
+not fetched. When `style-src` refuses an inline stylesheet,
+`installOsmium()` and `registerSprites()` set the same custom properties
+inline on `<html>` through the CSSOM instead, so `'unsafe-inline'` is not
+needed for them; the browser still reports the refused `<style>` as a
+violation. Verified in Chromium, WebKit and Firefox with `style-src
+'self'; script-src 'self'; img-src 'self' data:`: all built-in sprites and 8
+fonts load and a window's close box draws.
 
-Radio buttons.
+Under forced colors (Windows High Contrast and its browser
+equivalents) a `forced-colors: active` block redraws window and alert
+outlines, titlebar edges, muted and disabled text, selections, menu and
+menubar highlights, fields, column headers, scroll bars and text view
+highlights in system colors. Buttons, pop-ups, tabs, bevels and slider
+tracks become flat system-colored controls there, with a CSS triangle
+for a pop-up's arrow; the sprite icons and the checkbox and slider
+images keep their bitmaps. These rules are additions for accessibility,
+not measured from Mac OS 8, and leave normal rendering unchanged.
 
 ## Development
 
@@ -1159,6 +1812,24 @@ npm run typecheck
 npm test
 npm run demo:build
 ```
+
+The pictures in `docs/` are made from the demo by `scripts/docs.mjs`.
+Playwright is not a package dependency; install it temporarily, then
+run the script:
+
+```sh
+npm install --no-save playwright
+npx playwright install chromium
+node scripts/docs.mjs
+```
+
+It builds the demo, opens it in Chromium at 1024 x 720 with a device
+scale factor of 2 and the page clock fixed at 9:41 AM UTC (so the menu
+bar clock is reproducible while timers still run), sets the states the
+pictures show (Diamonds selected in the Control Panel, Control Panel
+selected in the Finder, "read-only documents" selected in the Read Me),
+and writes `docs/demo@2x.png` plus each window cropped with 16px of
+desktop around it, its icon column hidden.
 
 ## Origin
 
@@ -1171,18 +1842,25 @@ aquarium for macOS.
 Osmium UI's own code is released under the [Unlicense](LICENSE): the
 TypeScript and CSS, the Swift window host, the TrueType writer and the
 font encoding, the four arrow glyphs (U+2190..2193) added to Charcoal
-12 and Geneva 10, and the demo. The package bundles no third-party
-libraries.
+12 and Geneva 10, the radio button bitmaps in `src/radiosprites.ts`, the
+disclosure triangle bitmaps in `src/disclosuresprites.ts` and the little
+arrows in `src/steppersprites.ts` (drawn from the Mac OS 8 Human
+Interface Guidelines figures, not captured from the system), and the
+demo. The package bundles no third-party libraries.
 
-The Unlicense does not cover the Mac OS 8 bitmaps that Osmium UI
-reproduces: the Charcoal 12 and Geneva 12, 10 and 9 strikes in
+The Unlicense does not cover the Mac OS 8 bitmaps and icon figures that
+Osmium UI reproduces: the Charcoal 12 and Geneva 12, 10 and 9 strikes in
 `src/fonts/` (every glyph but those four arrows), from which
-`installOsmium()` builds browser fonts, and the alert icons, control
-bitmaps and window sprites in `src/alertsprites.ts`,
-`src/controlsprites.ts` and `src/sprites.ts`. They were captured or
-redrawn pixel for pixel from Apple's Mac OS 8.0, 8.5 and 9.0 screen
-output, the Mac OS 8 Human Interface Guidelines and Mac OS 8.0's
-Appearance Extension. This project does not dedicate them to the
+`installOsmium()` builds browser fonts, the alert icons and the small
+status icons in `src/alertsprites.ts` and `src/statusiconsprites.ts`
+(the status icons are drawn in code from the HIG's alert-icon figures,
+not captured), and the control bitmaps in `src/controlsprites.ts`
+(other than the radio button, disclosure triangle and little arrow
+bitmaps above) and the window sprites in `src/sprites.ts`. They were
+captured,
+redrawn or drawn from Apple's Mac OS 8.0, 8.5 and 9.0 screen output, the
+Mac OS 8 Human Interface Guidelines and Mac OS 8.0's Appearance
+Extension. This project does not dedicate them to the
 public domain and grants no rights in them; Apple keeps whatever
 rights it holds. The screenshots in `docs/` contain them as well.
 `NOTICE` says the same and ships in the package, so apps that bundle

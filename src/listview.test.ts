@@ -9,7 +9,7 @@ import {
   growWidths, mountListView, sortDirection, stayingRows,
 } from "./listview.js";
 import type {
-  ListViewColumn, ListViewOptions, OsmiumListView,
+  DisclosureState, ListViewColumn, ListViewOptions, OsmiumListView,
 } from "./listview.js";
 import { trackPress } from "./controls.js";
 
@@ -164,6 +164,91 @@ describe("mountListView structure", () => {
     const rule = Array.from(sheet.cssRules).find((r) =>
       (r as CSSStyleRule).selectorText.endsWith(`.${cls}`)) as CSSStyleRule;
     expect(rule.selectorText).toContain(`[data-osm-lv="${at}"]`);
+  });
+
+  it("uses an accessible document sheet when its own sheet is blocked", () => {
+    vi.spyOn(HTMLStyleElement.prototype, "sheet", "get")
+      .mockReturnValue(null);
+    const donorRules: CSSStyleRule[] = [];
+    const donor = {
+      cssRules: donorRules,
+      disabled: false,
+      media: { mediaText: "" },
+      insertRule(cssText: string, index: number) {
+        const rule = { cssText, selectorText: cssText.split(" {")[0],
+                       style: {} as Record<string, string> };
+        donorRules.splice(index, 0, rule as unknown as CSSStyleRule);
+        return index;
+      },
+      deleteRule(index: number) { donorRules.splice(index, 1); },
+    } as unknown as CSSStyleSheet;
+    Object.defineProperty(document, "styleSheets", {
+      value: [donor], configurable: true });
+    try {
+      const { list } = mount({ rowHeight: 23, icon: () => ({
+        image: "url(icon.png)", label: "host" }) }, hosts(2));
+      const width = donorRules.find((r) => r.selectorText.endsWith(".osm-lv-c0"));
+      const last = donorRules.find((r) =>
+        r.selectorText.endsWith(".osm-lv-head.osm-lv-c3"));
+      const row = donorRules.find((r) => r.selectorText.endsWith(".osm-lv-row"));
+      const cell = donorRules.find((r) => r.selectorText.endsWith(".osm-lv-cell"));
+      const icon = donorRules.find((r) => /\.osm-lv-i\d+$/.test(r.selectorText));
+      expect(width?.selectorText).toContain(".osm-listview[data-osm-lv=");
+      expect(width?.style.width).toBe("24px");
+      expect(last?.style.minWidth).toBe("75px");
+      expect(row?.style.height).toBe("23px");
+      expect(cell?.style.height).toBe("22px");
+      expect(icon?.style.backgroundImage).toBe("url(icon.png)");
+      list.destroy();
+      expect(donorRules).toEqual([]);
+    } finally {
+      delete (document as { styleSheets?: unknown }).styleSheets;
+    }
+  });
+
+  it("uses an unconditional sheet ahead of a matching conditional one", () => {
+    vi.spyOn(HTMLStyleElement.prototype, "sheet", "get")
+      .mockReturnValue(null);
+    const fakeSheet = (mediaText: string) => {
+      const rules: CSSStyleRule[] = [];
+      const sheet = {
+        cssRules: rules,
+        disabled: false,
+        media: { mediaText },
+        insertRule(cssText: string, index: number) {
+          const rule = { cssText, selectorText: cssText.split(" {")[0],
+                         style: {} as Record<string, string> };
+          rules.splice(index, 0, rule as unknown as CSSStyleRule);
+          return index;
+        },
+        deleteRule(index: number) { rules.splice(index, 1); },
+      } as unknown as CSSStyleSheet;
+      return { rules, sheet };
+    };
+    const unconditional = fakeSheet("");
+    const conditional = fakeSheet("(min-width: 800px)");
+    Object.defineProperty(document, "styleSheets", {
+      value: [unconditional.sheet, conditional.sheet], configurable: true });
+    vi.spyOn(window, "matchMedia").mockReturnValue(
+      { matches: true } as MediaQueryList);
+    try {
+      const first = mount({ rowHeight: 23 }, hosts(1));
+      const second = mount({ rowHeight: 24 }, hosts(1));
+      const firstSeq = first.host.dataset["osmLv"];
+      const secondSeq = second.host.dataset["osmLv"];
+      const forList = (seq: string) => unconditional.rules.filter((r) =>
+        r.selectorText.includes(`[data-osm-lv="${seq}"]`));
+      expect(conditional.rules).toEqual([]);
+      expect(forList(firstSeq!).length).toBeGreaterThan(0);
+      expect(forList(secondSeq!).length).toBeGreaterThan(0);
+      first.list.destroy();
+      expect(forList(firstSeq!)).toEqual([]);
+      expect(forList(secondSeq!).length).toBeGreaterThan(0);
+      second.list.destroy();
+      expect(unconditional.rules).toEqual([]);
+    } finally {
+      delete (document as { styleSheets?: unknown }).styleSheets;
+    }
   });
 
   it("rejects bad options", () => {
@@ -332,6 +417,21 @@ describe("empty and loading", () => {
     expect(empty.textContent).toBe("Scanning...");
     list.setRows(hosts(1));
     expect(empty.hidden).toBe(true);
+  });
+
+  it("does not re-measure a placeholder whose text did not change", async () => {
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    const { list } = mount({ emptyText: "No hosts yet." }, []);
+    await Promise.resolve();
+    getContext.mockClear();
+    list.setRows([]);
+    expect(getContext).not.toHaveBeenCalled();
+    list.setLoading("loading");
+    list.setLoadingText("Scanning...");
+    list.setRows([]);
+    getContext.mockClear();
+    list.setRows([]);
+    expect(getContext).not.toHaveBeenCalled();
   });
 
   it("changes the placeholder texts in place", () => {
@@ -538,6 +638,22 @@ describe("keyboard", () => {
     expect(document.activeElement).toBe(grid);
   });
 
+  it("gives focus back to the grid when a focused row control leaves", () => {
+    const rows = hosts(3);
+    const { list, grid, rowEl } = mount({}, rows);
+    const star = rowEl("10.0.0.0").querySelector("button")!;
+    star.focus();
+    expect(document.activeElement).toBe(star);
+    list.setRows(rows.slice(1));
+    expect(document.activeElement).toBe(grid);
+
+    // A control in a kept row keeps its own focus.
+    const kept = rowEl("10.0.0.1").querySelector("button")!;
+    kept.focus();
+    list.setRows(rows.slice(1));
+    expect(document.activeElement).toBe(kept);
+  });
+
   it("type-selects names with spaces", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
     const names = ["Apple Extras", "Apple Menu Items", "Applications",
@@ -727,5 +843,513 @@ describe("window rendering", () => {
     expect(q(".osm-lv-rows").children.length).toBe(20);
     expect(Array.from(q(".osm-lv-rows").children)
       .some((r) => r.hasAttribute("aria-rowindex"))).toBe(false);
+  });
+});
+
+describe("wheel over the header strip", () => {
+  it("scrolls the rows beneath it instead of doing nothing", () => {
+    const { view, q } = mount({}, hosts(100));
+    Object.defineProperty(view, "scrollHeight", { value: 100 * ROW_H,
+                                                  configurable: true });
+    Object.defineProperty(view, "clientHeight", { value: 100,
+                                                  configurable: true });
+    Object.defineProperty(view, "scrollWidth", { value: 400,
+                                                 configurable: true });
+    Object.defineProperty(view, "clientWidth", { value: 300,
+                                                 configurable: true });
+    const heads = q(".osm-lv-heads");
+    const e = new WheelEvent("wheel", { bubbles: true, cancelable: true,
+      deltaY: 38, deltaMode: 0 });
+    heads.dispatchEvent(e);
+    expect(view.scrollTop).toBe(38);
+    expect(e.defaultPrevented).toBe(true);
+    // A sideways trackpad gesture scrolls the columns.
+    heads.dispatchEvent(new WheelEvent("wheel", { bubbles: true,
+      cancelable: true, deltaX: 25 }));
+    expect(view.scrollLeft).toBe(25);
+    // With no overflow the page keeps the wheel.
+    const e2 = new WheelEvent("wheel", { bubbles: true, cancelable: true,
+      deltaY: 38 });
+    view.scrollTop = 0;
+    Object.defineProperty(view, "scrollHeight", { value: 100,
+                                                  configurable: true });
+    heads.dispatchEvent(e2);
+    expect(view.scrollTop).toBe(0);
+    expect(e2.defaultPrevented).toBe(false);
+  });
+});
+
+describe("multiple selection", () => {
+  const keys = (n: number) => hosts(n).map((h) => h.ip);
+
+  it("is off by default and rejects an unknown mode", () => {
+    const single = mount();
+    expect(single.grid.hasAttribute("aria-multiselectable")).toBe(false);
+    expect(single.list.selectedKeys).toEqual([]);
+    expect(() => single.list.selectKeys(["10.0.0.1", "10.0.0.2"]))
+      .toThrow(/single-selection/);
+    const host = document.createElement("div");
+    expect(() => mountListView(host, {
+      label: "x", columns: COLUMNS, key: (h: Host) => h.ip,
+      cell: () => "", selection: "many" as never,
+    })).toThrow(/selection/);
+  });
+
+  it("selects a range with Shift-click and reports once on release", () => {
+    const changes: string[][] = [];
+    const { list, log, view, grid, rowEl } = mount({
+      selection: "multiple",
+      onSelectionChange: (k) => changes.push([...k]),
+    });
+    expect(grid.getAttribute("aria-multiselectable")).toBe("true");
+    // Plain click row 1.
+    pointer(view, "pointerdown", 1 * ROW_H + 4);
+    pointer(view, "pointerup", 1 * ROW_H + 4);
+    expect(list.selected).toBe("10.0.0.1");
+    expect(list.selectedKeys).toEqual(["10.0.0.1"]);
+    expect(log.selected).toEqual(["10.0.0.1"]);
+    expect(changes).toEqual([["10.0.0.1"]]);
+    log.selected.length = 0;
+    changes.length = 0;
+    // Shift-click row 4: rows 1..4, anchor stays row 1.
+    pointer(view, "pointerdown", 4 * ROW_H + 4, { shiftKey: true });
+    pointer(view, "pointerup", 4 * ROW_H + 4, { shiftKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.2", "10.0.0.3",
+                                     "10.0.0.4"]);
+    expect(list.selected).toBe("10.0.0.4");
+    expect(log.selected).toEqual(["10.0.0.4"]);
+    expect(changes).toEqual([["10.0.0.1", "10.0.0.2", "10.0.0.3",
+                              "10.0.0.4"]]);
+    expect(rowEl("10.0.0.2").getAttribute("aria-selected")).toBe("true");
+    expect(rowEl("10.0.0.5").getAttribute("aria-selected")).toBe("false");
+    // Shift-click row 2 extends the same anchor's range back up.
+    pointer(view, "pointerdown", 2 * ROW_H + 4, { shiftKey: true });
+    pointer(view, "pointerup", 2 * ROW_H + 4, { shiftKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.2"]);
+    expect(rowEl("10.0.0.4").classList.contains("osm-selected")).toBe(false);
+  });
+
+  it("drags a range from a row, and collapses a group on a plain click", () => {
+    const changes: string[][] = [];
+    const { list, log, view } = mount({
+      selection: "multiple",
+      onSelectionChange: (k) => changes.push([...k]),
+    });
+    pointer(view, "pointerdown", 2 * ROW_H + 4);
+    pointer(view, "pointermove", 5 * ROW_H + 4);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.3", "10.0.0.4",
+                                     "10.0.0.5"]);
+    expect(log.selected).toEqual([]);
+    pointer(view, "pointerup", 5 * ROW_H + 4);
+    expect(log.selected).toEqual(["10.0.0.5"]);
+    expect(changes).toEqual([["10.0.0.2", "10.0.0.3", "10.0.0.4",
+                              "10.0.0.5"]]);
+    // A plain press on one of them selects just it.
+    pointer(view, "pointerdown", 3 * ROW_H + 4);
+    pointer(view, "pointerup", 3 * ROW_H + 4);
+    expect(list.selectedKeys).toEqual(["10.0.0.3"]);
+    expect(list.selected).toBe("10.0.0.3");
+  });
+
+  it("toggles rows with Command on Mac and Control elsewhere", () => {
+    const platform = vi.spyOn(navigator, "platform", "get");
+    platform.mockReturnValue("MacIntel");
+    const changes: string[][] = [];
+    const { list, view } = mount({
+      selection: "multiple",
+      onSelectionChange: (k) => changes.push([...k]),
+    });
+    pointer(view, "pointerdown", 1 * ROW_H + 4, { metaKey: true });
+    pointer(view, "pointerup", 1 * ROW_H + 4, { metaKey: true });
+    pointer(view, "pointerdown", 3 * ROW_H + 4, { metaKey: true });
+    pointer(view, "pointerup", 3 * ROW_H + 4, { metaKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.3"]);
+    expect(list.selected).toBe("10.0.0.3");
+    // Control-click is the contextual menu's on a Mac: no toggle here.
+    pointer(view, "pointerdown", 5 * ROW_H + 4, { ctrlKey: true });
+    pointer(view, "pointerup", 5 * ROW_H + 4, { ctrlKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.3"]);
+    // Command-click the lead removes it; the nearest selection leads.
+    pointer(view, "pointerdown", 3 * ROW_H + 4, { metaKey: true });
+    pointer(view, "pointerup", 3 * ROW_H + 4, { metaKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1"]);
+    expect(list.selected).toBe("10.0.0.1");
+    changes.length = 0;
+    // On Windows and Linux, Control toggles.
+    platform.mockReturnValue("Win32");
+    pointer(view, "pointerdown", 3 * ROW_H + 4, { ctrlKey: true });
+    pointer(view, "pointerup", 3 * ROW_H + 4, { ctrlKey: true });
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.3"]);
+    expect(changes.at(-1)).toEqual(["10.0.0.1", "10.0.0.3"]);
+    platform.mockRestore();
+  });
+
+  it("extends the range with Shift and the arrow and Page keys", () => {
+    const { list, grid, view } = mount({ selection: "multiple" });
+    viewHeight(view, 10 * ROW_H);
+    key(grid, "ArrowDown"); // row 0
+    key(grid, "ArrowDown"); // row 1
+    key(grid, "ArrowDown", { shiftKey: true }); // rows 1..2
+    key(grid, "ArrowDown", { shiftKey: true }); // rows 1..3
+    expect(list.selectedKeys).toEqual(["10.0.0.1", "10.0.0.2", "10.0.0.3"]);
+    expect(list.selected).toBe("10.0.0.3");
+    key(grid, "ArrowDown"); // plain move collapses to row 4
+    expect(list.selectedKeys).toEqual(["10.0.0.4"]);
+    key(grid, "End", { shiftKey: true });
+    expect(list.selectedKeys).toEqual(keys(20).slice(4));
+    expect(list.selected).toBe("10.0.0.19");
+    key(grid, "Home", { shiftKey: true });
+    expect(list.selectedKeys).toEqual(keys(5));
+    expect(list.selected).toBe("10.0.0.0");
+    // The anchor stays at row 4, so Page Down extends from there.
+    key(grid, "PageDown", { shiftKey: true });
+    expect(list.selectedKeys).toEqual(keys(10).slice(4));
+    expect(list.selected).toBe("10.0.0.9");
+  });
+
+  it("keeps the last distinct key as lead without Array.prototype.at", () => {
+    const { list } = mount({ selection: "multiple" });
+    // Isolate the selection operation from list setup in older WebKit.
+    const at = Object.getOwnPropertyDescriptor(Array.prototype, "at")!;
+    try {
+      Reflect.deleteProperty(Array.prototype, "at");
+      list.selectKeys(["10.0.0.5", "10.0.0.2", "10.0.0.5"]);
+    } finally {
+      Object.defineProperty(Array.prototype, "at", at);
+    }
+    expect(list.selected).toBe("10.0.0.2");
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.5"]);
+  });
+
+  it("selects, keeps and reports sets programmatically and across filtering", () => {
+    const changes: string[][] = [];
+    const { list, grid, rowEl } = mount({
+      selection: "multiple",
+      onSelectionChange: (k) => changes.push([...k]),
+    });
+    // Display order, whatever order they were given; the last given is lead.
+    list.selectKeys(["10.0.0.5", "10.0.0.2"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.5"]);
+    expect(list.selected).toBe("10.0.0.2");
+    expect(rowEl("10.0.0.2").getAttribute("aria-selected")).toBe("true");
+    expect(changes).toEqual([["10.0.0.2", "10.0.0.5"]]);
+    // Silent reports nothing.
+    changes.length = 0;
+    list.selectKeys(["10.0.0.4"], "silent");
+    expect(list.selectedKeys).toEqual(["10.0.0.4"]);
+    expect(changes).toEqual([]);
+    // Filtering out two selected rows keeps their keys selected.
+    list.selectKeys(["10.0.0.1", "10.0.0.2"]);
+    const rows = hosts(20).filter((h) => h.ip !== "10.0.0.1");
+    list.setRows(rows);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.1"]);
+    expect(list.selected).toBe("10.0.0.2");
+    // Select the hidden key as lead too.
+    list.selectKeys(["10.0.0.2", "10.0.0.1"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.1"]);
+    expect(list.selected).toBe("10.0.0.1");
+    expect(grid.hasAttribute("aria-activedescendant")).toBe(false);
+    list.setRows(hosts(20));
+    expect(rowEl("10.0.0.1").getAttribute("aria-selected")).toBe("true");
+    expect(grid.getAttribute("aria-activedescendant"))
+      .toBe(rowEl("10.0.0.1").id);
+    // select() replaces the whole selection.
+    list.select("10.0.0.9", "silent");
+    expect(list.selectedKeys).toEqual(["10.0.0.9"]);
+    list.select(null, "silent");
+    expect(list.selectedKeys).toEqual([]);
+    expect(list.selected).toBeNull();
+  });
+
+  it("keeps a group when its contextual menu opens, and single-selects another", () => {
+    const opened: string[] = [];
+    let changes = 0;
+    const { list, rowEl } = mount({
+      selection: "multiple",
+      onContextMenu: (k) => opened.push(k),
+      onSelectionChange: () => { changes++; },
+    });
+    list.selectKeys(["10.0.0.2", "10.0.0.4"]);
+    changes = 0;
+    rowEl("10.0.0.2").querySelector(".osm-lv-cell")!.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(opened).toEqual(["10.0.0.2"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.2", "10.0.0.4"]);
+    expect(changes).toBe(0);
+    rowEl("10.0.0.6").querySelector(".osm-lv-cell")!.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(opened).toEqual(["10.0.0.2", "10.0.0.6"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.6"]);
+    expect(changes).toBe(1);
+  });
+
+  it("keeps off-screen selected rows keyed and painted when they appear", () => {
+    const { list, host, view } = mount({
+      selection: "multiple", rendering: "window",
+    }, hosts(300));
+    viewHeight(view, 190);
+    list.selectKeys(["10.0.0.250", "10.0.0.3"]);
+    expect(list.selectedKeys).toEqual(["10.0.0.3", "10.0.0.250"]);
+    expect(list.selected).toBe("10.0.0.3");
+    const rendered = () => Array.from(
+      host.querySelectorAll<HTMLElement>(".osm-lv-row"));
+    // The lead row 3 gets elements; row 250 is off-screen and has none yet.
+    expect(rendered().some((r) => r.textContent!.includes("10.0.0.3")))
+      .toBe(true);
+    expect(rendered().some((r) => r.textContent!.includes("10.0.0.250")))
+      .toBe(false);
+    view.scrollTop = 240 * ROW_H;
+    view.dispatchEvent(new Event("scroll"));
+    const r250 = rendered().find((r) =>
+      r.querySelector(".osm-lv-label")!.textContent === "10.0.0.250")!;
+    expect(r250.getAttribute("aria-selected")).toBe("true");
+    expect(r250.classList.contains("osm-selected")).toBe(true);
+  });
+});
+
+describe("tree rows and disclosure", () => {
+  interface Node { id: string; name: string; depth: number }
+
+  function mountTree(rows: Node[], states: Map<string, DisclosureState>,
+                     extra: Partial<ListViewOptions<Node>> = {}) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const opened: Node[] = [];
+    const selected: (string | null)[] = [];
+    const list = mountListView<Node>(host, {
+      label: "Tree",
+      columns: [
+        { id: "name", title: "Name", width: 160, sort: "ascending" },
+        { id: "size", title: "Size", width: 60 },
+      ],
+      key: (n) => n.id,
+      cell: (n) => n.name,
+      depth: (n) => n.depth,
+      disclosure: (n) => states.get(n.id) ?? "none",
+      onDisclosure: (n) => opened.push(n),
+      onSelect: (k) => selected.push(k),
+      indent: 16,
+      ...extra,
+    });
+    list.setRows(rows);
+    const q = <E extends Element = HTMLElement>(sel: string) =>
+      host.querySelector<E>(sel)!;
+    const names = new Map(rows.map((n) => [n.id, n.name]));
+    const row = (id: string) => Array.from(
+      host.querySelectorAll<HTMLElement>(".osm-lv-row")).find((r) =>
+        r.querySelector(".osm-lv-label")!.textContent ===
+          (names.get(id) ?? id))!;
+    return { host, list, opened, selected, q, row };
+  }
+
+  const nodes: Node[] = [
+    { id: "a", name: "Folder A", depth: 0 },
+    { id: "a1", name: "Child A1", depth: 1 },
+    { id: "b", name: "Folder B", depth: 0 },
+    { id: "b1", name: "Child B1", depth: 1 },
+  ];
+
+  it("rejects bad tree options and row states", () => {
+    const host = document.createElement("div");
+    const base = {
+      label: "x", columns: COLUMNS, key: (h: Host) => h.ip,
+      cell: () => "",
+    };
+    expect(() => mountListView(host, { ...base,
+      disclosure: () => "collapsed" })).toThrow(/onDisclosure/);
+    expect(() => mountListView(host, { ...base, indent: -1 }))
+      .toThrow(/indent/);
+    expect(() => mountListView(host, { ...base, indent: 1.5 }))
+      .toThrow(/indent/);
+    const { list } = mountTree([{ id: "a", name: "A", depth: 0 }], new Map());
+    expect(() => list.setRows([{ id: "a", name: "A", depth: -1 }]))
+      .toThrow(/depth/);
+    expect(() => list.setRows([{ id: "a", name: "A", depth: 0.5 }]))
+      .toThrow(/depth/);
+    const bad = mountTree([], new Map([["a", "open" as never]]));
+    expect(() => bad.list.setRows([{ id: "a", name: "A", depth: 0 }]))
+      .toThrow(/disclosure/);
+  });
+
+  it("makes a treegrid with levels, expanded rows and drawn triangles", () => {
+    const states = new Map<string, DisclosureState>([
+      ["a", "collapsed"], ["b", "expanded"]]);
+    const { host, q, row } = mountTree(nodes, states);
+    expect(q(".osm-lv-grid").getAttribute("role")).toBe("treegrid");
+    expect(host.classList.contains("osm-lv-tree")).toBe(true);
+    expect(host.classList.contains("osm-lv-has-disclosure")).toBe(true);
+    expect(row("a").getAttribute("aria-level")).toBe("1");
+    expect(row("a1").getAttribute("aria-level")).toBe("2");
+    expect(row("a").getAttribute("aria-expanded")).toBe("false");
+    expect(row("b").getAttribute("aria-expanded")).toBe("true");
+    expect(row("a1").hasAttribute("aria-expanded")).toBe(false);
+    const ta = row("a").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    const tb = row("b").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    expect(ta.dataset["state"]).toBe("collapsed");
+    expect(ta.getAttribute("aria-label")).toBe("Expand");
+    expect(tb.dataset["state"]).toBe("expanded");
+    expect(tb.getAttribute("aria-label")).toBe("Collapse");
+    // Leaves have no button, so Space reaches their own controls.
+    expect(row("a1").querySelector(".osm-lv-disclosure")).toBeNull();
+    // The primary cell holds the triangle before the label.
+    expect(row("a").querySelector(".osm-lv-primary")!.firstElementChild)
+      .toBe(ta);
+    // A depth class sets its whole-pixel indent in the list's own sheet.
+    expect(row("a1").classList.contains("osm-lv-d1")).toBe(true);
+    expect(row("a").classList.contains("osm-lv-d1")).toBe(false);
+    const at = host.dataset["osmLv"];
+    const style = document.querySelector<HTMLStyleElement>(
+      `style[data-osmium-list-view="osm-lv-${at}"]`)!;
+    const rules = Array.from(style.sheet!.cssRules) as CSSStyleRule[];
+    const depthRule = rules.find((r) => r.selectorText.endsWith(".osm-lv-d1"))!;
+    expect(depthRule.style.getPropertyValue("--osm-lv-indent"))
+      .toBe("16px");
+    // A list without tree options stays a plain grid.
+    const plain = mount();
+    expect(plain.grid.getAttribute("role")).toBe("grid");
+    expect(plain.host.classList.contains("osm-lv-tree")).toBe(false);
+  });
+
+  it("toggles on a triangle click or Space without selecting the row", () => {
+    const states = new Map<string, DisclosureState>([["a", "collapsed"]]);
+    const { list, opened, selected, row, q, host } = mountTree(
+      nodes.slice(0, 1), states);
+    const ta = row("a").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    pointer(ta, "pointerdown", 4);
+    pointer(ta, "pointerup", 4);
+    ta.click();
+    expect(opened.map((n) => n.id)).toEqual(["a"]);
+    expect(list.selected).toBeNull();
+    expect(selected).toEqual([]);
+    // Space on the selected row activates its first control, the triangle.
+    list.select("a", "silent");
+    key(q(".osm-lv-grid"), " ");
+    expect(opened.map((n) => n.id)).toEqual(["a", "a"]);
+    expect(list.selected).toBe("a");
+    expect(host.querySelector(".osm-lv-row.osm-selected")).toBe(row("a"));
+  });
+
+  it("prefers the disclosure for Space even with a control in an earlier column", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const checked: string[] = [];
+    const opened: string[] = [];
+    const states = new Map<string, DisclosureState>([["a", "collapsed"]]);
+    interface RowT { id: string; name: string; depth: number }
+    const rows: RowT[] = [
+      { id: "a", name: "Folder A", depth: 0 },
+      { id: "b", name: "Leaf B", depth: 0 },
+    ];
+    const list = mountListView<RowT>(host, {
+      label: "Tree",
+      columns: [
+        { id: "check", title: "", width: 24 },
+        { id: "name", title: "Name", width: 160, sort: "ascending" },
+      ],
+      primary: "name",
+      key: (r) => r.id,
+      cell(r, col, _w, current) {
+        if (col.id === "name") return r.name;
+        const input = (current as HTMLInputElement | null) ??
+          Object.assign(document.createElement("input"), { type: "checkbox" });
+        if (!current) input.addEventListener("click", () => checked.push(r.id));
+        input.setAttribute("aria-label", `Check ${r.name}`);
+        return input;
+      },
+      depth: (r) => r.depth,
+      disclosure: (r) => states.get(r.id) ?? "none",
+      onDisclosure: (r) => opened.push(r.id),
+    });
+    list.setRows(rows);
+    const grid = host.querySelector<HTMLElement>(".osm-lv-grid")!;
+    // The folder's triangle is after the checkbox column; Space still
+    // chooses the triangle, leaving the checkbox alone.
+    list.select("a", "silent");
+    key(grid, " ");
+    expect(opened).toEqual(["a"]);
+    expect(checked).toEqual([]);
+    // A repeat while held does not toggle again.
+    key(grid, " ", { repeat: true });
+    expect(opened).toEqual(["a"]);
+    expect(checked).toEqual([]);
+    // A leaf has no triangle, so Space uses the checkbox in column one.
+    list.select("b", "silent");
+    key(grid, " ");
+    expect(opened).toEqual(["a"]);
+    expect(checked).toEqual(["b"]);
+    key(grid, " ", { repeat: true });
+    expect(checked).toEqual(["b"]);
+    // A space while typing is part of the type-select text, not a click.
+    list.setRows([...rows, { id: "c", name: "a b", depth: 0 }]);
+    const now = vi.spyOn(Date, "now").mockReturnValue(50_000);
+    list.select("b", "silent");
+    key(grid, "a");
+    key(grid, " ");
+    expect(list.selected).toBe("c");
+    expect(opened).toEqual(["a"]);
+    expect(checked).toEqual(["b"]);
+    now.mockRestore();
+  });
+
+  it("uses Left/Right to collapse, expand and move by depth", () => {
+    const states = new Map<string, DisclosureState>([
+      ["a", "collapsed"], ["b", "expanded"]]);
+    const { list, opened, q } = mountTree(nodes, states);
+    list.select("a", "silent");
+    let e = key(q(".osm-lv-grid"), "ArrowRight");
+    expect(e.defaultPrevented).toBe(true);
+    expect(opened.map((n) => n.id)).toEqual(["a"]);
+    list.select("b", "silent");
+    key(q(".osm-lv-grid"), "ArrowLeft");
+    expect(opened.map((n) => n.id)).toEqual(["a", "b"]);
+    // Right on an expanded row moves to its first child.
+    list.select("b", "silent");
+    key(q(".osm-lv-grid"), "ArrowRight");
+    expect(list.selected).toBe("b1");
+    expect(opened.length).toBe(2);
+    // Left on a child selects its parent row.
+    key(q(".osm-lv-grid"), "ArrowLeft");
+    expect(list.selected).toBe("b");
+    // A leaf at the root has nowhere to go and reports nothing.
+    list.select("b1", "silent");
+    e = key(q(".osm-lv-grid"), "ArrowRight");
+    expect(e.defaultPrevented).toBe(false);
+    // A closed folder's Right is the toggle; nothing changes yet in states.
+    list.select("a", "silent");
+    e = key(q(".osm-lv-grid"), "ArrowRight");
+    expect(e.defaultPrevented).toBe(true);
+    expect(opened.map((n) => n.id)).toEqual(["a", "b", "a"]);
+  });
+
+  it("re-renders triangles on refresh and passes current row data", () => {
+    const states = new Map<string, DisclosureState>([["a", "collapsed"]]);
+    const rows = [{ id: "a", name: "Folder A", depth: 0 }];
+    const { list, opened, row, q } = mountTree(rows, states);
+    const ta = row("a").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    ta.click();
+    expect(opened[0]).toBe(rows[0]);
+    // Same key, new row object, state expanded in the app: refresh shows it.
+    const next = [{ id: "a", name: "Folder A", depth: 0 }];
+    states.set("a", "expanded");
+    list.setRows(next);
+    const tb = row("a").querySelector<HTMLButtonElement>(".osm-lv-disclosure")!;
+    expect(tb.dataset["state"]).toBe("expanded");
+    expect(row("a").getAttribute("aria-expanded")).toBe("true");
+    tb.click();
+    expect(opened[1]).toBe(next[0]);
+    // refresh() also picks up a state changed outside the row object.
+    states.set("a", "none");
+    list.refresh();
+    expect(row("a").querySelector(".osm-lv-disclosure")).toBeNull();
+    expect(row("a").hasAttribute("aria-expanded")).toBe(false);
+    // The grid keeps its role and depth attributes on the updated row.
+    expect(q(".osm-lv-grid").getAttribute("role")).toBe("treegrid");
+    expect(row("a").getAttribute("aria-level")).toBe("1");
+  });
+
+  it("keeps tree classes off a destroyed list", () => {
+    const { host, list } = mountTree(nodes, new Map());
+    list.destroy();
+    expect(host.className).toBe("");
   });
 });

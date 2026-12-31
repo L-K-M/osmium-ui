@@ -64,6 +64,10 @@ export interface WindowContent {
    * close (a document with unsaved changes asks first); it calls
    * env.close() when it does. Without it the close box closes. */
   requestClose?(): void;
+  /** Asks whether the window may close, without closing it: the
+   * native page passes it to hostWindow's beforeClose so Command-W
+   * and the native Close command ask too. Absent means yes. */
+  confirmClose?(): boolean | Promise<boolean>;
   /** The application that owns the window, for a window that isn't
    * the Finder's. While it is in front the menu bar shows its menus,
    * and it stays in front with no window open until the reader clicks

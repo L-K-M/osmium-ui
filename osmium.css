@@ -24,7 +24,12 @@
   --osm-accent-4: #333399; --osm-accent-5: #000088;
   --osm-accent-6: #000055; --osm-accent-7: #000000;
   --osm-highlight: #ccccff; --osm-highlight-text: #000000;
+  --osm-menu-highlight-text: #ffffff;
   --osm-focus-ring: #6666cc;
+  /* Utility windows' crosshatch drag region: a 4x4 tile of ours, drawn
+     from the Mac OS 8 HIG's description (Chapter 5, Figure 5-4), not
+     copied from Mac OS 8. */
+  --osm-utility-hatch: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%224%22%20height%3D%224%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23999%22%20d%3D%22M0%200h1v1H0zM1%201h1v1H1zM3%201h1v1H3zM2%202h1v1H2zM1%203h1v1H1zM3%203h1v1H3z%22%2F%3E%3C%2Fsvg%3E");
   --osm-font-system: 12px/16px "Osmium Charcoal", Charcoal, sans-serif;
   --osm-font-small: 10px/13px "Osmium Geneva", Geneva, sans-serif;
   --osm-font-caption: 9px/12px "Osmium Geneva 9", Geneva, sans-serif;
@@ -55,6 +60,10 @@
 .osm-window {
   position: absolute;
   box-sizing: border-box;
+  /* A window smaller than this cannot draw its 13px boxes, their gaps and
+     the 19px grow box (the measured windows are all larger). */
+  min-width: 54px;
+  min-height: 50px;
   background: var(--osm-groove), var(--osm-bevel), var(--osm-frame);
   box-shadow: inset 0 0 0 1px #000; /* the outline */
   color: #000;
@@ -83,29 +92,45 @@
 }
 .osm-title, .osm-stripes { pointer-events: none; }
 
+/* The buttons are larger invisible hit areas around the 13px drawn
+   boxes: 22px tall, with the box bitmap at its measured place inside,
+   so touch and pointer targets are bigger without moving a pixel. */
 .osm-box {
-  position: absolute; top: 4px;
-  width: 13px; height: 13px;
+  position: absolute; top: 0;
+  height: 22px;
   margin: 0; padding: 0; border: 0;
-  background: var(--osm-sprite-close);
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-size: 13px 13px;
+  background-position: 4px 4px;
+  background-image: var(--osm-sprite-close);
   appearance: none; -webkit-appearance: none;
   outline: none;
+  touch-action: none;
 }
-.osm-close { left: 4px; }
+.osm-close { left: 0; width: 21px; }
 .osm-close.osm-pressed { background-image: var(--osm-sprite-close-pressed); }
-.osm-zoom { right: 20px; background-image: var(--osm-sprite-zoom); }
+.osm-zoom {
+  right: 20px; width: 17px;
+  background-image: var(--osm-sprite-zoom); background-position: 4px 4px;
+}
 .osm-zoom.osm-pressed { background-image: var(--osm-sprite-zoom-pressed); }
-.osm-collapse { right: 4px; background-image: var(--osm-sprite-collapse); }
+.osm-collapse {
+  right: 0; width: 20px;
+  background-image: var(--osm-sprite-collapse); background-position: 3px 4px;
+}
 .osm-collapse.osm-pressed {
   background-image: var(--osm-sprite-collapse-pressed);
 }
 
 /* Title: Charcoal 12, baseline on row 14, left edge at
-   floor((W - width) / 2) — window.ts measures it into --osm-title-x/-w. */
+   floor((W - width) / 2) — window.ts measures it into --osm-title-x/-w
+   and caps it at max-width when it must be cut short with an ellipsis. */
 .osm-title {
   position: absolute; top: 3px; left: var(--osm-title-x, 0);
   font: var(--osm-font-system);
   white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
 }
 /* Pinstripes: six white/77 pairs on rows 4..15, from 5px past the
    close box to 5px short of the first right-hand box, parted around
@@ -127,6 +152,10 @@
   right: 37px;
 }
 .osm-no-zoom .osm-stripes-r { right: 21px; }
+/* No title: the pinstripes run across instead of leaving a gap. */
+.osm-window.osm-title-empty .osm-stripes-l { width: auto; right: 37px; }
+.osm-window.osm-no-zoom.osm-title-empty .osm-stripes-l { right: 21px; }
+.osm-window.osm-title-empty .osm-stripes-r { display: none; }
 
 /* Content: a black-edged well inside the groove, [5, W-6] x [21, H-6]. */
 .osm-content {
@@ -137,10 +166,11 @@
 }
 /* Grow box notched into the content's bottom-right corner. */
 .osm-grow {
-  position: absolute; right: 2px; bottom: 2px;
-  width: 19px; height: 19px;
-  background: var(--osm-sprite-grow);
+  position: absolute; right: 1px; bottom: 1px;
+  width: 23px; height: 23px;
+  background: var(--osm-sprite-grow) 3px 3px / 19px 19px no-repeat;
   touch-action: none;
+  outline: none;
 }
 
 /* Inactive: flat dd frame, 55 lines, no stripes or boxes, 66 title. */
@@ -175,11 +205,22 @@
 .osm-page-window { position: fixed; left: 0; top: 0; right: 1px; bottom: 1px; }
 
 /* Windowshade: only the titlebar, 22px tall, bevel closing under it. */
-.osm-window.osm-shaded { bottom: auto; height: 22px; }
+.osm-window.osm-shaded { bottom: auto; height: 22px; min-height: 0; }
 .osm-window.osm-shaded:not(.osm-inactive) {
   background: var(--osm-bevel), var(--osm-frame);
 }
 .osm-shaded .osm-content, .osm-shaded .osm-grow { display: none; }
+
+/* Utility window (Mac OS 8 HIG Chapter 5, Figure 5-4): a floating
+   palette whose drag region is a crosshatch across the top instead of
+   pinstripes. Drawn from the guidelines, not measured from Mac OS 8;
+   the boxes, title, frame and content are the measured parts. */
+.osm-window.osm-utility { z-index: 20; }
+.osm-window.osm-utility .osm-titlebar {
+  left: 1px; right: 1px; top: 1px; height: 19px;
+  background: #ccc var(--osm-utility-hatch) 0 0 / 4px 4px repeat;
+}
+.osm-utility .osm-stripes { display: none; }
 
 /* ---- text ------------------------------------------------------------ */
 .osm-system { font: var(--osm-font-system); }
@@ -322,7 +363,8 @@
   border-image-source: var(--osm-sprite-button-pressed);
   color: #fff;
 }
-.osm-button:disabled, .osm-inactive .osm-button {
+.osm-button:disabled, .osm-button[aria-disabled="true"],
+.osm-inactive .osm-button {
   border-image-source: var(--osm-sprite-button-disabled);
   color: #888;
 }
@@ -335,7 +377,9 @@
 .osm-button.osm-default.osm-pressed {
   border-image-source: var(--osm-sprite-button-default-pressed);
 }
-.osm-button.osm-default:disabled, .osm-inactive .osm-button.osm-default {
+.osm-button.osm-default:disabled,
+.osm-button.osm-default[aria-disabled="true"],
+.osm-inactive .osm-button.osm-default {
   border-image-source: var(--osm-sprite-button-default-disabled);
 }
 
@@ -370,9 +414,104 @@
 .osm-inactive .osm-checkbox input:checked {
   background-image: var(--osm-sprite-checkbox-on-dimmed);
 }
+/* Mixed (input.indeterminate): the measured frame with the HIG figure
+   2-8 bar; drawn from the HIG, not captured. */
+.osm-checkbox input:indeterminate {
+  background-image: var(--osm-sprite-checkbox-mixed);
+}
+.osm-checkbox.osm-pressed input:indeterminate {
+  background-image: var(--osm-sprite-checkbox-mixed-pressed);
+}
+.osm-checkbox input:indeterminate:disabled,
+.osm-inactive .osm-checkbox input:indeterminate {
+  background-image: var(--osm-sprite-checkbox-mixed-dimmed);
+}
 /* .osm-disabled marks a control whose input is disabled (setEnabled in
    controls.ts): :has() needs Safari 15.4, newer than macOS 12.0. */
 .osm-checkbox.osm-disabled { color: #888; }
+
+/* ---- radio buttons --------------------------------------------------- */
+/* <label class="osm-radio"><input type="radio" name="..."> Title</label>:
+   a 12px circle whose top row is 9 rows above the title's baseline
+   row; the title starts 16px after the circle's left edge, as a
+   checkbox's does (5px from the visible circle to the glyph pen, HIG
+   pp. 75-77). Drawn from the Mac OS 8 HIG figures 2-4, 2-5 and
+   3-21/3-22, not captured or measured. Native radio inputs stay
+   underneath, so Tab, the arrow keys within a group and screen readers
+   work. Put .osm-mixed on an input for the HIG's mixed state. */
+.osm-radio {
+  display: inline-flex; align-items: flex-start;
+  font: var(--osm-font-system);
+  cursor: default;
+}
+.osm-radio input {
+  flex: none;
+  width: 12px; height: 12px;
+  margin: 2px 4px 0 0;
+  padding: 0; border: 0;
+  background: var(--osm-sprite-radio);
+  appearance: none; -webkit-appearance: none;
+  outline: none;
+}
+.osm-radio input:checked { background-image: var(--osm-sprite-radio-on); }
+.osm-radio.osm-pressed input {
+  background-image: var(--osm-sprite-radio-pressed);
+}
+.osm-radio.osm-pressed input:checked {
+  background-image: var(--osm-sprite-radio-on-pressed);
+}
+.osm-radio input:disabled, .osm-inactive .osm-radio input {
+  background-image: var(--osm-sprite-radio-dimmed);
+}
+.osm-radio input:disabled:checked,
+.osm-inactive .osm-radio input:checked {
+  background-image: var(--osm-sprite-radio-on-dimmed);
+}
+.osm-radio input.osm-mixed {
+  background-image: var(--osm-sprite-radio-mixed);
+}
+.osm-radio.osm-pressed input.osm-mixed {
+  background-image: var(--osm-sprite-radio-mixed-pressed);
+}
+.osm-radio input.osm-mixed:disabled,
+.osm-inactive .osm-radio input.osm-mixed {
+  background-image: var(--osm-sprite-radio-mixed-dimmed);
+}
+.osm-radio.osm-disabled { color: #888; }
+
+/* ---- disclosure triangles -------------------------------------------- */
+/* <button class="osm-disclosure" aria-expanded="false">Label</button>:
+   a 10 x 10 triangle (9 x 9 plus its 1px gray shadow), pointing right
+   when collapsed and down when expanded, with 5px between the
+   collapsed triangle (ignoring its shadow) and the text pen (HIG
+   pp. 37-39, 84). Drawn from the HIG figures, not captured or
+   measured; the fill follows the accent. */
+.osm-disclosure {
+  display: inline-flex; align-items: flex-start;
+  margin: 0; padding: 0; border: 0; background: none;
+  color: #000; font: var(--osm-font-system);
+  text-align: left; white-space: nowrap;
+  appearance: none; -webkit-appearance: none;
+  outline: none;
+  cursor: default;
+}
+.osm-disclosure::before {
+  content: ""; flex: none;
+  width: 10px; height: 10px; margin: 3px 4px 0 0;
+  background: var(--osm-sprite-disclosure-right) 0 0 / 10px 10px no-repeat;
+}
+.osm-disclosure[aria-expanded="true"]::before {
+  background-image: var(--osm-sprite-disclosure-down);
+}
+.osm-disclosure:disabled, .osm-inactive .osm-disclosure { color: #888; }
+.osm-inactive .osm-disclosure::before,
+.osm-disclosure:disabled::before {
+  background-image: var(--osm-sprite-disclosure-right-dimmed);
+}
+.osm-inactive .osm-disclosure[aria-expanded="true"]::before,
+.osm-disclosure:disabled[aria-expanded="true"]::before {
+  background-image: var(--osm-sprite-disclosure-down-dimmed);
+}
 
 /* ---- sliders --------------------------------------------------------- */
 /* <div class="osm-slider"><input type="range" min="0" max="100"></div>:
@@ -421,6 +560,17 @@
 .osm-inactive .osm-slider::before, .osm-slider.osm-disabled::before {
   border-image-source: var(--osm-sprite-slider-track-dimmed);
 }
+/* The ticks dim with the track and thumb. The dimmed tick sprite is
+   derived from the measured dimmed palette, not captured. */
+.osm-inactive .osm-slider::after, .osm-slider.osm-disabled::after {
+  background-image: var(--osm-sprite-slider-ticks-dimmed);
+}
+/* A slider's captions (title and end labels) sit outside .osm-slider;
+   wrap them with it in .osm-slider-group so setEnabled() can dim
+   them, or mark them .osm-disabled. */
+.osm-slider-group.osm-disabled,
+.osm-caption.osm-disabled, .osm-label.osm-disabled,
+label.osm-disabled { color: #888; }
 .osm-inactive .osm-slider input::-webkit-slider-thumb,
 .osm-slider input:disabled::-webkit-slider-thumb {
   background-image: var(--osm-sprite-slider-thumb-dimmed);
@@ -447,6 +597,38 @@
   white-space: nowrap;
 }
 
+/* ---- little arrows --------------------------------------------------- */
+/* <div class="osm-stepper"> with mountStepper (src/stepper.ts): two
+   16 x 15 native buttons stacked, up over down, drawn from the Mac OS
+   8 HIG figures 2-20 and 2-21 (pp. 35-37), not captured or measured. */
+.osm-stepper {
+  display: inline-flex; flex-direction: column;
+  width: 16px; height: 30px;
+  vertical-align: middle;
+}
+.osm-step {
+  display: block; flex: none;
+  width: 16px; height: 15px;
+  margin: 0; padding: 0; border: 0;
+  background: var(--osm-sprite-stepper-up) 0 0 / 16px 15px no-repeat;
+  appearance: none; -webkit-appearance: none;
+  outline: none;
+  cursor: default;
+}
+.osm-step-down { background-image: var(--osm-sprite-stepper-down); }
+.osm-step-up.osm-pressed {
+  background-image: var(--osm-sprite-stepper-up-pressed);
+}
+.osm-step-down.osm-pressed {
+  background-image: var(--osm-sprite-stepper-down-pressed);
+}
+.osm-step:disabled, .osm-inactive .osm-step {
+  background-image: var(--osm-sprite-stepper-up-disabled);
+}
+.osm-step-down:disabled, .osm-inactive .osm-step-down {
+  background-image: var(--osm-sprite-stepper-down-disabled);
+}
+
 /* ---- bevel buttons --------------------------------------------------- */
 /* 40 x 40 with a 32 x 32 icon (--osm-icon); selected is pushed in. The
    Geneva 9 caption goes right below it. Monitors & Sound's pane buttons
@@ -468,6 +650,9 @@
    element's own background. */
 .osm-bevel::before {
   content: ""; position: absolute; left: calc(50% - 16px); top: 1px;
+  /* Odd widths snap the icon left to a whole pixel (round() where
+     supported, the plain calc() above otherwise). */
+  left: round(down, calc(50% - 16px), 1px);
   width: 32px; height: 32px;
   background: var(--osm-icon, none) 0 0 / 32px 32px no-repeat;
 }
@@ -558,7 +743,8 @@
   cursor: default;
 }
 .osm-popup.osm-pressed { border-image-source: var(--osm-sprite-popup-pressed); }
-.osm-popup:disabled, .osm-inactive .osm-popup {
+.osm-popup:disabled, .osm-popup[aria-disabled="true"],
+.osm-inactive .osm-popup {
   border-image-source: var(--osm-sprite-popup-disabled);
   color: #888;
 }
@@ -572,7 +758,8 @@
    drop shadow (one pixel, starting two in), 16px items with the title
    19px in (from the outline) and the check mark 4px in. The highlight is the accent:
    A3 and A5 edges around A4 (6666cc, 000088, 333399 in Lavender), white
-   text, as Apple drew it even where a light variation leaves it faint. */
+   text as Apple drew it. A light 8.5 variation whose white text would
+   fall below 4.5:1 gets black text instead (appearance.ts). */
 .osm-menu {
   position: fixed; z-index: 1000;
   box-sizing: border-box;
@@ -626,15 +813,15 @@
     linear-gradient(var(--osm-accent-5), var(--osm-accent-5))
       right 0 top 0 / 1px 100% no-repeat,
     var(--osm-accent-4);
-  color: #fff;
+  color: var(--osm-menu-highlight-text);
 }
-/* A contextual menu's (contextmenu.ts) first and last items take over
-   the bevel rows they sit on: highlighted, the top row turns A3 and the
-   bottom row A5, the corners the A4 fill, as the bevel leaves them dd
-   (Finder 8.0's Help and Make Alias, Mac OS 8.0; a lone item gets both,
-   which wasn't seen). Menu bar menus draw their first item the same way
-   (Finder 8.0's File menu), which .osm-pulldown doesn't do yet. */
-.osm-contextmenu > .osm-menu-item.osm-highlight:first-child {
+/* A pull-down menu's first and last items take over the bevel rows they
+   sit on: highlighted, the top row turns A3 and the bottom row A5, the
+   corners the A4 fill, as the bevel leaves them dd (Finder 8.0's Help
+   and Make Alias, Mac OS 8.0; a lone item gets both, which wasn't seen).
+   Measured from contextual menus; Mac OS 8.0's menu bar menus draw
+   their first and last items the same way (Finder 8.0's File menu). */
+.osm-pulldown > .osm-menu-item.osm-highlight:first-child {
   background:
     linear-gradient(var(--osm-accent-3), var(--osm-accent-3))
       0 0 / calc(100% - 1px) 1px no-repeat,
@@ -644,7 +831,7 @@
       right 0 top 1px / 1px calc(100% - 1px) no-repeat,
     var(--osm-accent-4);
 }
-.osm-contextmenu > .osm-menu-item.osm-highlight:last-child {
+.osm-pulldown > .osm-menu-item.osm-highlight:last-child {
   background:
     linear-gradient(var(--osm-accent-3), var(--osm-accent-3))
       0 0 / 1px calc(100% - 1px) no-repeat,
@@ -654,7 +841,7 @@
       right 0 top 0 / 1px 100% no-repeat,
     var(--osm-accent-4);
 }
-.osm-contextmenu > .osm-menu-item.osm-highlight:only-child {
+.osm-pulldown > .osm-menu-item.osm-highlight:only-child {
   background:
     linear-gradient(var(--osm-accent-3), var(--osm-accent-3))
       0 0 / calc(100% - 1px) 1px no-repeat,
@@ -666,7 +853,26 @@
       right 0 top 1px / 1px calc(100% - 1px) no-repeat,
     var(--osm-accent-4);
 }
-.osm-menu-item[aria-disabled="true"] { color: #888; }
+/* A submenu's right-pointing triangle, drawn from the Mac OS 8 HIG's
+   submenu indicator (not measured): 4 x 8 px, two pixels in from the
+   right edge, dimmed with a dimmed item and white on the accent. */
+.osm-menu-item[aria-haspopup="menu"]::after {
+  content: ""; position: absolute; top: 4px; right: 2px;
+  width: 4px; height: 8px;
+  background:
+    linear-gradient(var(--osm-menu-arrow, #000), var(--osm-menu-arrow, #000))
+      0 0 / 1px 8px no-repeat,
+    linear-gradient(var(--osm-menu-arrow, #000), var(--osm-menu-arrow, #000))
+      1px 1px / 1px 6px no-repeat,
+    linear-gradient(var(--osm-menu-arrow, #000), var(--osm-menu-arrow, #000))
+      2px 2px / 1px 4px no-repeat,
+    linear-gradient(var(--osm-menu-arrow, #000), var(--osm-menu-arrow, #000))
+      3px 3px / 1px 2px no-repeat;
+}
+.osm-menu-item.osm-highlight[aria-haspopup="menu"] {
+  --osm-menu-arrow: var(--osm-menu-highlight-text, #fff);
+}
+.osm-menu-item[aria-disabled="true"] { color: #888; --osm-menu-arrow: #888; }
 /* A separator (MENU_SEPARATOR): 6px, an engraved line on rows 2 and 3
    across the whole menu, bevel included (Mac OS 8.0's Apple menu). */
 .osm-menu-separator {
@@ -683,6 +889,8 @@
 .osm-menubar {
   position: relative;
   height: 20px;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
   background:
     linear-gradient(#000, #000) 0 19px / 100% 1px no-repeat,
     linear-gradient(#999, #999) 1px 18px / calc(100% - 1px) 1px no-repeat,
@@ -723,9 +931,10 @@
     linear-gradient(var(--osm-accent-5), var(--osm-accent-5))
       0 100% / 100% 1px no-repeat,
     var(--osm-accent-4);
-  color: #fff;
+  color: var(--osm-menu-highlight-text);
 }
 .osm-menubar-icon { display: block; width: 16px; height: 16px; }
+.osm-menubar::-webkit-scrollbar { display: none; }
 
 /* ---- scroll bars ----------------------------------------------------- */
 /* A 16px vertical bar (controls.ts): arrows at both ends, the fixed
@@ -862,6 +1071,73 @@
    & Sound, SimpleSound); Finder list views keep theirs. */
 .osm-inactive .osm-row.osm-selected { background: none; color: inherit; }
 
+/* ---- icon view ------------------------------------------------------- */
+/* A Finder-style icon view (iconview.ts): 32px icons over names wrapped
+   to two whole-pixel lines and an optional detail line, selected in the
+   highlight colour with the icon darkened. The 112px columns 6px apart,
+   72px rows 14px apart and 12/14px padding follow the kit's earlier
+   icon grid and the Mac OS 8 HIG's icon layout; they were not measured
+   from a capture. */
+.osm-iconview {
+  background: #fff; color: #000;
+  font: var(--osm-font-caption);
+  cursor: default;
+  user-select: none; -webkit-user-select: none;
+}
+.osm-iconview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 112px);
+  grid-auto-rows: 72px;
+  column-gap: 6px; row-gap: 14px;
+  align-content: start;
+  padding: 14px 12px;
+  box-sizing: border-box;
+  outline: none;
+}
+.osm-iv-tile {
+  display: flex; flex-direction: column; align-items: flex-start;
+  min-width: 0;
+  outline: none;
+}
+.osm-iv-icon {
+  flex: none; display: block;
+  width: 32px; height: 32px; margin: 0 0 2px 40px;
+  background: 0 0 / 32px 32px no-repeat;
+}
+.osm-iv-icon[hidden] { display: none; }
+.osm-iv-name {
+  flex: none; display: flex; flex-direction: column; align-items: flex-start;
+  align-self: flex-start;
+  max-width: 112px;
+}
+.osm-iv-line {
+  flex: none;
+  max-width: 106px; padding: 0 3px 1px;
+  white-space: nowrap; overflow: hidden;
+}
+.osm-iv-detail {
+  flex: none;
+  max-width: 112px;
+  color: #666;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.osm-iv-detail[hidden] { display: none; }
+.osm-iv-tile.osm-selected .osm-iv-line {
+  background: var(--osm-highlight);
+  color: var(--osm-highlight-text);
+}
+.osm-iv-tile.osm-selected .osm-iv-icon { filter: brightness(0.5); }
+.osm-iconview-empty {
+  position: absolute; left: 0; right: 15px; top: 0;
+  pointer-events: none;
+}
+.osm-kbd .osm-iv-tile:focus-visible .osm-iv-name {
+  outline: 2px solid var(--osm-focus-ring);
+}
+.osm-kbd .osm-iconview-grid:focus-visible {
+  outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
+}
+
 /* A pixel well: black edge around white (previews, info areas). */
 .osm-well { box-sizing: border-box; border: 1px solid #000; background: #fff; }
 
@@ -884,6 +1160,19 @@
 /* Chasing arrows (mountChasingArrows): one of eight 16x16 frames, the
    set bits black, 88 in an inactive window, over whatever is behind;
    blank while stopped (no data-frame). */
+.osm-status-icon {
+  display: inline-block; width: 16px; height: 16px; vertical-align: top;
+  background: 0 0 / 16px 16px no-repeat;
+}
+.osm-status-icon[data-kind="stop"] {
+  background-image: var(--osm-sprite-status-stop);
+}
+.osm-status-icon[data-kind="caution"] {
+  background-image: var(--osm-sprite-status-caution);
+}
+.osm-status-icon[data-kind="note"] {
+  background-image: var(--osm-sprite-status-note);
+}
 .osm-arrows {
   display: inline-block; width: 16px; height: 16px; vertical-align: top;
 }
@@ -959,8 +1248,8 @@
 /* A Finder list view over any data (listview.ts): the column headers
    above, then rows of an 18px cell over a 1px white rule, cells ee and
    the sort column's dd. Widths (whole pixels), a row pitch other than
-   19px and icon images come from listview.ts, in a style sheet of the
-   list's own. The header strip runs on over the vertical scroll bar;
+   19px and icon images come from listview.ts, in generated rules shared
+   by class. The header strip runs on over the vertical scroll bar;
    there the sort order button (Finder 8.1) covers it, 15px wide so that
    the list's own black edge is its 16th column, as in the Mac OS 9.0
    Finder (Sherlock 2 draws that column over the edge instead). Its
@@ -988,6 +1277,10 @@
 }
 .osm-lv-has-icon .osm-lv-head.osm-lv-primary > .osm-colhead {
   padding-left: var(--osm-lv-label-x, 48px);
+}
+.osm-lv-has-disclosure:not(.osm-lv-has-icon) .osm-lv-head.osm-lv-primary
+  > .osm-colhead {
+  padding-left: 24px;
 }
 .osm-lv-head:last-child { flex: 1 0 auto; }
 /* Divider grip for resize "drag", an approximation: 4px left and 3px
@@ -1022,6 +1315,10 @@
     #fff;
   white-space: nowrap;
   content-visibility: auto;
+  user-select: none; -webkit-user-select: none;
+}
+.osm-lv-row input, .osm-lv-row textarea {
+  user-select: text; -webkit-user-select: text;
 }
 /* "window" rendering: only rows near the view exist, each at its offset
    in a box as tall as all the rows. */
@@ -1042,6 +1339,48 @@
   position: absolute; left: var(--osm-lv-icon-x, 26px); top: 1px;
   width: 16px; height: 16px;
   background: 0 0 / 16px 16px no-repeat;
+}
+/* Tree rows (listview.ts: disclosure/depth): indentation in whole pixels
+   through --osm-lv-indent, set per depth by the list's own style sheet.
+   The disclosure triangle is drawn in CSS as the Mac OS 8 guidelines'
+   small right/down triangle (a 1px staircase, not a bitmap capture); its
+   size, place and the default 12px indent have not been measured. */
+.osm-lv-tree .osm-lv-cell.osm-lv-primary {
+  padding-left: calc(var(--osm-lv-label-x, 48px) + var(--osm-lv-indent, 0px));
+}
+.osm-lv-has-disclosure:not(.osm-lv-has-icon) .osm-lv-cell.osm-lv-primary {
+  padding-left: calc(24px + var(--osm-lv-indent, 0px));
+}
+.osm-lv-tree:not(.osm-lv-has-icon):not(.osm-lv-has-disclosure)
+  .osm-lv-cell.osm-lv-primary {
+  padding-left: calc(4px + var(--osm-lv-indent, 0px));
+}
+.osm-lv-tree .osm-lv-icon {
+  left: calc(var(--osm-lv-icon-x, 26px) + var(--osm-lv-indent, 0px));
+}
+.osm-lv-disclosure {
+  position: absolute; left: calc(10px + var(--osm-lv-indent, 0px)); top: 0;
+  width: 11px; height: 18px;
+  margin: 0; padding: 0; border: 0;
+  appearance: none; -webkit-appearance: none;
+  background: transparent; color: inherit; outline: none;
+  cursor: default;
+}
+.osm-lv-disclosure::before {
+  content: ""; position: absolute; left: 3px; top: 4px;
+  width: 5px; height: 9px; background: currentColor;
+  clip-path: polygon(0 0, 1px 0, 1px 1px, 2px 1px, 2px 2px, 3px 2px,
+    3px 3px, 4px 3px, 4px 4px, 5px 4px, 5px 5px, 4px 5px, 4px 6px,
+    3px 6px, 3px 7px, 2px 7px, 2px 8px, 1px 8px, 1px 9px, 0 9px);
+}
+.osm-lv-disclosure[data-state="expanded"]::before {
+  left: 1px; top: 6px; width: 9px; height: 5px;
+  clip-path: polygon(0 0, 9px 0, 9px 1px, 8px 1px, 8px 2px, 7px 2px,
+    7px 3px, 6px 3px, 6px 4px, 5px 4px, 5px 5px, 4px 5px, 4px 4px,
+    3px 4px, 3px 3px, 2px 3px, 2px 2px, 1px 2px, 1px 1px, 0 1px);
+}
+.osm-kbd .osm-lv-disclosure:focus-visible {
+  outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
 }
 /* The label truncates itself, so a selected label's ellipsis stays on
    the highlight. */
@@ -1096,12 +1435,30 @@
    (see edit text below), because it marks where typing goes. */
 .osm-kbd .osm-button:focus-visible, .osm-kbd .osm-popup:focus-visible,
 .osm-kbd .osm-bevel:focus-visible, .osm-kbd .osm-checkbox input:focus-visible,
+.osm-kbd .osm-radio input:focus-visible,
 .osm-kbd .osm-slider input:focus-visible, .osm-kbd .osm-list:focus-visible,
-.osm-kbd .osm-colhead:focus-visible {
+.osm-kbd .osm-colhead:focus-visible, .osm-kbd .osm-box:focus-visible,
+.osm-kbd .osm-grow:focus-visible,
+.osm-kbd .osm-disclosure:focus-visible {
   outline: 2px solid var(--osm-focus-ring); outline-offset: 1px;
 }
-/* Headers run edge to edge under the placard: ring them inside. */
+/* An inactive window shows no focus, and a disabled control takes no
+   keyboard focus: its ring goes too. */
+.osm-kbd .osm-inactive :is(.osm-button, .osm-popup, .osm-bevel, .osm-disclosure,
+  .osm-checkbox input, .osm-radio input, .osm-slider input, .osm-list, .osm-colhead):focus-visible,
+.osm-kbd .osm-inactive .osm-tab:focus-visible::after {
+  outline: none;
+}
+.osm-kbd :is(.osm-button, .osm-popup, .osm-bevel, .osm-disclosure,
+  .osm-checkbox input, .osm-radio input, .osm-slider input, .osm-list, .osm-colhead):disabled:focus-visible,
+.osm-kbd .osm-tab:disabled:focus-visible::after {
+  outline: none;
+}
+/* Headers run edge to edge under the placard: ring them inside. The
+   sorted column's face is #888, where the accent ring has only 1.37:1
+   contrast; black has 5.71:1 there (11.7:1 on the #ccc unsorted face). */
 .osm-kbd .osm-colhead:focus-visible { outline-offset: -3px; }
+.osm-kbd .osm-colhead.osm-sorted:focus-visible { outline-color: #000; }
 .osm-kbd .osm-menubar-title:focus-visible {
   outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
 }
@@ -1111,6 +1468,11 @@
   height: 15px;
   outline: 2px solid var(--osm-focus-ring);
 }
+.osm-kbd .osm-step:focus-visible {
+  outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
+}
+.osm-kbd .osm-inactive .osm-step:focus-visible,
+.osm-kbd .osm-step:disabled:focus-visible { outline: none; }
 
 /* ---- edit text ------------------------------------------------------- */
 /* <input class="osm-edit">, any text type, drawn completely here (the
@@ -1238,8 +1600,12 @@
    its .osm-edit-area (:has() would need Safari 15.4, see the
    checkboxes), so the disabled attribute alone dims only its text. */
 .osm-edit:disabled, .osm-edit-area.osm-disabled { border-color: #888; }
+.osm-edit:disabled:focus, .osm-edit-area.osm-disabled:focus-within {
+  box-shadow: var(--osm-edit-bevel); outline: none;
+}
 .osm-edit:disabled, .osm-edit-area > textarea:disabled {
   color: #888; -webkit-text-fill-color: #888; opacity: 1;
+  caret-color: transparent;
   cursor: default;
 }
 .osm-edit:disabled::placeholder,
@@ -1385,6 +1751,12 @@
 }
 .osm-inactive .osm-textview > .osm-scrollbar { background: #fff; }
 .osm-inactive .osm-textview-strip { border-top-color: #555; }
+/* TextEdit drew no focus ring, but a read-only document has no caret
+   either. While the keyboard drives, outline the view so focus is
+   visible. */
+.osm-kbd .osm-textview:focus-within {
+  outline: 2px solid var(--osm-focus-ring); outline-offset: -2px;
+}
 
 /* ---- Balloon Help ---------------------------------------------------- */
 /* A help balloon (balloon.ts): the body is a 9-slice of the Mac OS 8.0
@@ -1405,7 +1777,7 @@
   border: solid transparent; border-width: 6px 7px 7px 6px;
   border-image: var(--osm-sprite-balloon) 6 7 7 6 fill / 6px 7px 7px 6px;
   color: #000; font: var(--osm-font-caption);
-  text-align: left; letter-spacing: normal; text-transform: none;
+  text-align: start; letter-spacing: normal; text-transform: none;
   font-synthesis: none; -webkit-font-smoothing: none;
   pointer-events: none; cursor: default;
   user-select: none; -webkit-user-select: none;
@@ -1572,21 +1944,225 @@
   right: 5px;
 }
 
-/* Forced colors (Windows High Contrast) drop the inset box-shadow
-   outline and the gradient bevels: draw the outline, the title bar's
-   separator and the shadow in system colors so the alert keeps its
-   edge against the windows under it. */
+/* Forced colors (Windows High Contrast) drop CSS colors, gradient
+   bevels and box shadows while leaving sprite images. Redraw every
+   edge, selection and muted state that was carried by those colors in
+   system colors, so nothing depends on a stripped background. These
+   rules only apply inside the media query; normal pixels are untouched. */
 @media (forced-colors: active) {
-  .osm-alert { outline: 1px solid CanvasText; outline-offset: -1px; }
+  /* Windows and alerts: their outline used to be an inset box-shadow
+     and their titlebar edge a gradient. */
+  .osm-alert {
+    background: Canvas; color: CanvasText;
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
   .osm-alert::before, .osm-alert::after { background: CanvasText; }
   .osm-alert-titlebar {
     box-sizing: content-box; border-bottom: 1px solid CanvasText;
   }
+  .osm-window { background: Canvas; outline: 1px solid CanvasText;
+                outline-offset: -1px; }
+  .osm-window::before, .osm-window::after { background: CanvasText; }
+  .osm-window.osm-inactive { outline-color: GrayText; }
+  .osm-window.osm-inactive::before, .osm-window.osm-inactive::after {
+    background: GrayText;
+  }
+  .osm-titlebar { box-sizing: content-box;
+                  border-bottom: 1px solid CanvasText; }
+  .osm-window.osm-inactive .osm-titlebar { border-bottom-color: GrayText; }
+  .osm-content { background: Canvas; color: CanvasText; }
+  .osm-window.osm-inactive .osm-content { border-color: GrayText; }
+  .osm-window.osm-inactive .osm-title { color: GrayText; }
+
+  /* Controls drawn with border-image sprites: Firefox drops
+     border-image under forced colors, and leaves its transparent
+     border-widths as bars. Use flat system-colored buttons, tabs,
+     bevels and pop-ups instead, with a CSS arrow for a pop-up. */
+  .osm-button, .osm-popup, .osm-tab, .osm-bevel {
+    border-image: none; border-color: ButtonFace;
+    background-color: ButtonFace; color: ButtonText;
+  }
+  .osm-button, .osm-popup {
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
+  .osm-button.osm-default {
+    outline: 2px solid Highlight; outline-offset: -2px;
+  }
+  .osm-button.osm-pressed, .osm-button.osm-default.osm-pressed {
+    border-color: Highlight;
+    background-color: Highlight; color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .osm-popup { position: relative; border-width: 0;
+               padding: 1px 24px 2px 8px; }
+  .osm-popup::after {
+    content: ""; position: absolute; right: 6px; top: 7px;
+    width: 8px; height: 5px; border: 0;
+    background: CanvasText;
+    clip-path: polygon(50% 100%, 0 0, 100% 0);
+  }
+  .osm-popup:disabled::after, .osm-popup[aria-disabled="true"]::after,
+  .osm-inactive .osm-popup::after { background: GrayText; }
+  .osm-tab, .osm-tab[aria-selected="true"] {
+    outline: 1px solid CanvasText; outline-offset: -2px;
+  }
+  .osm-tab[aria-selected="true"] {
+    border-color: Highlight;
+    background-color: Highlight; color: HighlightText;
+    outline: 2px solid CanvasText; forced-color-adjust: none;
+  }
+  .osm-kbd .osm-tab[aria-selected="true"]:focus-visible::after {
+    outline-color: HighlightText;
+  }
+  .osm-bevel {
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
+  .osm-bevel.osm-selected, .osm-bevel.osm-pressed {
+    border-color: Highlight;
+    background-color: Highlight; outline: 2px solid Highlight;
+  }
+  .osm-slider::before {
+    border-image: none; border: 1px solid CanvasText; background: Canvas;
+  }
+  .osm-slider.osm-disabled::before {
+    border-color: GrayText;
+  }
+  .osm-inactive .osm-slider::before { border-color: GrayText; }
+  .osm-inactive .osm-progress-fill { background: Highlight; }
+
+  /* Muted text: disabled buttons, fields, checkboxes, pop-ups, titles
+     and placeholders, and the modal menu bar's dimmed titles. */
+  .osm-button[aria-disabled="true"], .osm-popup[aria-disabled="true"],
+  .osm-button:disabled, .osm-inactive .osm-button,
+  .osm-popup:disabled, .osm-inactive .osm-popup,
+  .osm-popup-title.osm-disabled, .osm-inactive .osm-popup-title,
+  .osm-checkbox.osm-disabled, .osm-radio.osm-disabled,
+  .osm-list-empty, .osm-lv-empty,
+  .osm-menu-item[aria-disabled="true"],
+  .osm-edit:disabled, .osm-inactive .osm-edit,
+  .osm-edit-area.osm-disabled > textarea,
+  .osm-inactive .osm-edit-area > textarea,
+  .osm-modal .osm-menubar-title,
+  .osm-menubar[inert] .osm-menubar-title, [inert] .osm-menubar-title {
+    color: GrayText;
+  }
+  .osm-edit::placeholder,
+  .osm-edit-area > textarea::placeholder,
+  .osm-edit:disabled::placeholder,
+  .osm-edit-area > textarea:disabled::placeholder {
+    color: GrayText; -webkit-text-fill-color: GrayText; opacity: 1;
+  }
+  .osm-edit:disabled, .osm-inactive .osm-edit,
+  .osm-edit-area.osm-disabled, .osm-inactive .osm-edit-area {
+    border-color: GrayText;
+  }
+  .osm-edit:disabled, .osm-inactive .osm-edit,
+  .osm-edit-area.osm-disabled > textarea,
+  .osm-inactive .osm-edit-area > textarea {
+    -webkit-text-fill-color: GrayText;
+  }
+  .osm-button.osm-pressed {
+    color: HighlightText; forced-color-adjust: none;
+  }
+
+  /* Fields, wells and text views. */
+  .osm-edit, .osm-edit-area, .osm-edit-area > textarea,
+  .osm-textview, .osm-textview > textarea, .osm-list, .osm-listview {
+    background: Canvas; color: CanvasText;
+  }
+  .osm-edit, .osm-edit-area { border-color: CanvasText; }
+  .osm-placard {
+    background: ButtonFace; color: ButtonText;
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
+  .osm-colhead {
+    background: ButtonFace; color: ButtonText;
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
+  .osm-colhead.osm-sorted {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
+  .osm-kbd .osm-colhead.osm-sorted:focus-visible {
+    outline-color: HighlightText;
+  }
+  .osm-separator { background: none; box-sizing: border-box;
+                   border-top: 1px solid GrayText; }
+  .osm-menu-separator { height: 2px; margin: 2px 0;
+                        background: GrayText; }
+
+  /* Selection: rows, labels and menu highlights were CSS gradients or
+     transparent; use the system Highlight pair. */
+  .osm-iv-tile.osm-selected .osm-iv-line,
+  .osm-row.osm-selected {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
+  .osm-inactive .osm-row.osm-selected { background: Canvas;
+                                        color: CanvasText; }
+  .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
+  .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected
+    > .osm-lv-sorted { background: Highlight; }
+  .osm-listview[data-highlight="label"] .osm-lv-row.osm-selected
+    .osm-lv-label {
+    background: Highlight; color: HighlightText; box-shadow: none;
+    forced-color-adjust: none;
+  }
+  .osm-inactive .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected {
+    background: Canvas; color: CanvasText;
+  }
+  .osm-inactive .osm-listview[data-highlight="row"] .osm-lv-row.osm-selected
+    > .osm-lv-sorted { background: Canvas; }
+  .osm-menubar-title.osm-open {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
+  .osm-menubar { box-sizing: border-box;
+                 border-bottom: 1px solid CanvasText; }
+  .osm-menu-item.osm-highlight {
+    background: Highlight; color: HighlightText; forced-color-adjust: none;
+  }
+  .osm-contextmenu > .osm-menu-item.osm-highlight:first-child,
+  .osm-contextmenu > .osm-menu-item.osm-highlight:last-child,
+  .osm-contextmenu > .osm-menu-item.osm-highlight:only-child {
+    background: Highlight;
+  }
+  .osm-menu { background: Canvas; color: CanvasText; }
+  .osm-menu::before, .osm-menu::after { background: CanvasText; }
+
+  /* Scroll bars and text view selection: their edges and highlight
+     layers used gradients and solid colors. */
+  .osm-scrollbar, .osm-hscrollbar { background: Canvas;
+    outline: 1px solid CanvasText; outline-offset: -1px; }
+  .osm-scrollbar.osm-sb-off, .osm-hscrollbar.osm-sb-off,
+  .osm-inactive .osm-scrollbar, .osm-inactive .osm-hscrollbar {
+    outline-color: GrayText;
+  }
+  .osm-textview-highlight > div { background: CanvasText; }
+  .osm-textview-highlight > .osm-textview-fill,
+  .osm-textview-highlight > .osm-textview-invert {
+    background: transparent; mix-blend-mode: normal;
+    outline: 2px solid Highlight; outline-offset: -2px;
+  }
+  .osm-inactive .osm-textview > .osm-scrollbar { background: Canvas; }
+  .osm-textview-strip { background: Canvas; border-top-color: CanvasText; }
+  .osm-inactive .osm-textview-strip { background: Canvas;
+                                      border-top-color: GrayText; }
+  .osm-balloon {
+    background: Canvas; color: CanvasText;
+    outline: 1px solid CanvasText; outline-offset: -1px;
+  }
 }
 
-/* Under each alert, a transparent layer over the whole page, menu bar
-   included, takes every press outside the alert. */
+/* Under each alert or movable modal dialog, a transparent layer over
+   the whole page, menu bar included, takes every press outside it. */
 .osm-modal-layer { position: fixed; inset: 0; touch-action: none; }
+
+/* A movable modal dialog (modaldialog.ts): a document window's frame
+   and title bar without boxes, its content on the dialog face. Its
+   frame was not measured from an animated Mac OS 8 capture; it uses the
+   document window's measured frame, as the demo's dialog did. */
+.osm-modal-dialog { position: fixed; }
+.osm-modal-dialog > .osm-content { background: var(--osm-dialog); }
 /* While an alert is up (html.osm-modal) the menu bar's titles dim, 88
    as in Mac OS 8.0's Finder. Icon titles keep their colors. */
 .osm-modal .osm-menubar-title { color: #888; }

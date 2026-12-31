@@ -126,6 +126,77 @@ describe("mountTabs", () => {
     expect(() => t.select(3)).toThrow(RangeError);
   });
 
+  it("restores the markup and stops listening on destroy", () => {
+    const t = mount(1);
+    t.destroy();
+    t.destroy(); // again: nothing
+    expect(host.classList.contains("osm-tabs")).toBe(false);
+    const list = host.querySelector(".osm-tablist")!;
+    expect(list.hasAttribute("role")).toBe(false);
+    expect(list.hasAttribute("aria-label")).toBe(false);
+    for (const tab of tabs()) {
+      expect(tab.hasAttribute("role")).toBe(false);
+      expect(tab.hasAttribute("aria-selected")).toBe(false);
+      expect(tab.hasAttribute("aria-controls")).toBe(false);
+      expect(tab.hasAttribute("tabindex")).toBe(false);
+      expect(tab.hasAttribute("type")).toBe(false);
+      expect(tab.id).toBe("");
+    }
+    for (const p of panels()) {
+      expect(p.hasAttribute("role")).toBe(false);
+      expect(p.hasAttribute("aria-labelledby")).toBe(false);
+      expect(p.id).toBe("");
+      expect(p.hidden).toBe(false);
+    }
+    key(tabs()[0]!, "ArrowRight");
+    expect(chosen).toEqual([]);
+    tabs()[2]!.click();
+    expect(chosen).toEqual([]);
+    press(tabs()[2]!, 20, 10);
+    expect(chosen).toEqual([]);
+    expect(tabs()[2]!.classList.contains("osm-pressed")).toBe(false);
+    expect(() => t.select(0)).toThrow(/destroyed/);
+    // The same host can be mounted again.
+    const again = mount(0);
+    expect(again.selected).toBe(0);
+    expect(panels()[0]!.hidden).toBe(false);
+    expect(panels()[1]!.hidden).toBe(true);
+  });
+
+  it("restores ids, types and hidden states it did not create", () => {
+    const list = host.querySelector(".osm-tablist")!;
+    const tabsEls = tabs();
+    tabsEls[0]!.id = "my-tab";
+    tabsEls[1]!.setAttribute("type", "submit");
+    panels()[2]!.hidden = true;
+    panels()[2]!.id = "my-panel";
+    const t = mount(1);
+    expect(tabsEls[0]!.getAttribute("aria-controls")).toBe(panels()[0]!.id);
+    expect(panels()[2]!.id).toBe("my-panel");
+    t.destroy();
+    expect(tabsEls[0]!.id).toBe("my-tab");
+    expect(tabsEls[1]!.getAttribute("type")).toBe("submit");
+    expect(panels()[2]!.hidden).toBe(true);
+    expect(panels()[2]!.id).toBe("my-panel");
+    expect(list.hasAttribute("role")).toBe(false);
+  });
+
+  it("ends a press in progress on destroy", () => {
+    const t = mount(1);
+    const tab = tabs()[2]!;
+    tab.getBoundingClientRect = () => new DOMRect(0, 0, 60, 21);
+    tab.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true, button: 0, pointerId: 1, clientX: 10, clientY: 10,
+    }));
+    expect(tab.classList.contains("osm-pressed")).toBe(true);
+    t.destroy();
+    expect(tab.classList.contains("osm-pressed")).toBe(false);
+    tab.dispatchEvent(new PointerEvent("pointerup", {
+      bubbles: true, button: 0, pointerId: 1, clientX: 10, clientY: 10,
+    }));
+    expect(chosen).toEqual([]);
+  });
+
   it("rejects tabs and panels that don't pair up", () => {
     host = markup(3, 2);
     expect(() => mount(0)).toThrow("3 tabs for 2 panels");

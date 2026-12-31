@@ -19,8 +19,13 @@ export interface OsmiumTabs {
   /** The front tab's index. */
   readonly selected: number;
   /** Bring tab `index` to the front, reporting it to onChange unless
-   * `notify` is false. Throws on an index with no tab. */
+   * `notify` is false. Throws on an index with no tab or after
+   * destroy(). */
   select(index: number, notify?: boolean): void;
+  /** Remove the listeners and restore the attributes, classes, ids
+   * and hidden states the mount changed, so the host can be mounted
+   * again. Does nothing a second time. */
+  destroy(): void;
 }
 
 let tabsSeq = 0;
@@ -46,18 +51,33 @@ export function mountTabs(host: HTMLElement, opts: TabsOptions): OsmiumTabs {
     throw new RangeError(`no tab ${opts.selected} of ${tabs.length}`);
 
   const id = `osm-tabs-${++tabsSeq}`;
-  host.classList.add("osm-tabs");
-  list.setAttribute("role", "tablist");
-  if (opts.label) list.setAttribute("aria-label", opts.label);
+  const hadClass = host.classList.contains("osm-tabs");
+  const prevHidden = panels.map((p) => p.hidden);
+  const saved: { el: Element; name: string; value: string | null }[] = [];
+  const setAttr = (el: Element, name: string, value: string) => {
+    if (!saved.some((s) => s.el === el && s.name === name))
+      saved.push({ el, name, value: el.getAttribute(name) });
+    el.setAttribute(name, value);
+  };
+  const cleanups: (() => void)[] = [];
   let sel = -1;
+  let destroyed = false;
+  const alive = () => {
+    if (destroyed) throw new Error("this tab control was destroyed");
+  };
+
+  host.classList.add("osm-tabs");
+  setAttr(list, "role", "tablist");
+  if (opts.label) setAttr(list, "aria-label", opts.label);
 
   function select(i: number, notify = true): void {
+    alive();
     if (!tabs[i]) throw new RangeError(`no tab ${i} of ${tabs.length}`);
     if (i === sel) return;
     sel = i;
     tabs.forEach((t, k) => {
-      t.setAttribute("aria-selected", String(k === i));
-      t.tabIndex = k === i ? 0 : -1;
+      setAttr(t, "aria-selected", String(k === i));
+      setAttr(t, "tabindex", k === i ? "0" : "-1");
       panels[k]!.hidden = k !== i;
     });
     if (notify) opts.onChange?.(i);
@@ -65,18 +85,18 @@ export function mountTabs(host: HTMLElement, opts: TabsOptions): OsmiumTabs {
 
   tabs.forEach((tab, i) => {
     const panel = panels[i]!;
-    tab.type = "button";
-    tab.id ||= `${id}-tab-${i}`;
-    panel.id ||= `${id}-panel-${i}`;
-    tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-controls", panel.id);
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", tab.id);
+    setAttr(tab, "type", "button");
+    if (!tab.id) setAttr(tab, "id", `${id}-tab-${i}`);
+    if (!panel.id) setAttr(panel, "id", `${id}-panel-${i}`);
+    setAttr(tab, "role", "tab");
+    setAttr(tab, "aria-controls", panel.id);
+    setAttr(panel, "role", "tabpanel");
+    setAttr(panel, "aria-labelledby", tab.id);
     // The keyboard carries on from the tab pressed.
-    trackPress(tab, () => { select(i); tab.focus(); });
+    cleanups.push(trackPress(tab, () => { select(i); tab.focus(); }));
   });
 
-  list.addEventListener("keydown", (e) => {
+  const onKey = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const last = tabs.length - 1;
     let i: number | null = null;
@@ -88,12 +108,25 @@ export function mountTabs(host: HTMLElement, opts: TabsOptions): OsmiumTabs {
     e.preventDefault();
     select(i);
     tabs[i]!.focus();
-  });
+  };
+  list.addEventListener("keydown", onKey);
 
   select(opts.selected, false);
   return {
     element: host,
     get selected() { return sel; },
     select,
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      list.removeEventListener("keydown", onKey);
+      for (const stop of cleanups) stop();
+      for (const { el, name, value } of saved.reverse()) {
+        if (value === null) el.removeAttribute(name);
+        else el.setAttribute(name, value);
+      }
+      panels.forEach((p, k) => { p.hidden = prevHidden[k]!; });
+      if (!hadClass) host.classList.remove("osm-tabs");
+    },
   };
 }

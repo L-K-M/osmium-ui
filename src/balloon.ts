@@ -513,6 +513,9 @@ interface OpenBalloon {
 }
 
 const attached = new WeakMap<Element, Attachment>();
+/** Live attachments, for noticing a target removed from the page. */
+const attachments = new Set<Attachment>();
+let removalObserver: MutationObserver | null = null;
 /** Live attachments, and how many have the "hover" trigger: tracking
  * runs only while one of them could open. */
 let count = 0;
@@ -523,47 +526,85 @@ let current: OpenBalloon | null = null;
 let dismissed: Attachment | null = null;
 let seq = 0;
 
+/** The <label>s a labelable control reports through the DOM's `labels`
+ * property (no document query is made on pointer or focus events). */
+function labelsOf(el: Element): HTMLLabelElement[] {
+  if (!("labels" in el)) return [];
+  return Array.from((el as HTMLInputElement).labels ?? []);
+}
+
+/** Help attached to a label, indexed by the control that label belongs
+ * to: pointer and focus on an outside (`for`) control find the label's
+ * balloon without a document query. Nested controls are found through
+ * their ancestors too. */
+const labelAttachments = new WeakMap<Element, Attachment[]>();
+
 /** The attachment of `node` or its nearest attached ancestor: the
  * innermost wins, like the most specific hot rectangle. A <label>
  * counts as part of the control it labels, as a click on it does, so a
- * balloon attached to a checkbox's <input> also opens over its title. */
+ * balloon attached to a checkbox's <input> also opens over its title;
+ * a balloon attached to the label opens over the control too, nested
+ * or named with `for`. Direct help on the control wins over its
+ * label's. */
 function attachmentFor(node: EventTarget | null): Attachment | null {
   let e: Element | null = node instanceof Element ? node
     : node instanceof Node ? node.parentElement : null;
   for (; e; e = e.parentElement) {
-    const a = attached.get(e) ??
-      (e instanceof HTMLLabelElement && e.control
-        ? attached.get(e.control) : undefined);
-    if (a) return a;
+    const own = attached.get(e);
+    if (own) return own;
+    const onLabel = labelAttachments.get(e)?.[0];
+    if (onLabel) return onLabel;
+    if (e instanceof HTMLLabelElement && e.control) {
+      const a = attached.get(e.control);
+      if (a) return a;
+    }
+    for (const label of labelsOf(e)) {
+      const a = attached.get(label);
+      if (a) return a;
+    }
   }
   return null;
 }
 
-/** Whether (x, y) is on the target or one of its <label>s. */
+/** Whether an element is the target, inside it, or its label's control
+ * (or one of a control target's labels). */
+function containsTarget(target: HTMLElement, el: Element | null): boolean {
+  if (!el) return false;
+  if (target.contains(el)) return true;
+  if (target instanceof HTMLLabelElement &&
+      (target.control === el || target.control?.contains(el)))
+    return true;
+  return labelsOf(target).some((label) => label === el || label.contains(el));
+}
+
+/** Whether (x, y) is on the target, its control (for a label), or one
+ * of its <label>s. */
 function onTarget(att: Attachment, x: number, y: number): boolean {
   if (inside(att.target, x, y)) return true;
-  const labels = "labels" in att.target
-    ? (att.target as HTMLInputElement).labels : null;
-  return Array.from(labels ?? []).some((l) => inside(l, x, y));
+  if (att.target instanceof HTMLLabelElement && att.target.control &&
+      inside(att.target.control, x, y)) return true;
+  return labelsOf(att.target).some((l) => inside(l, x, y));
 }
 
 /** Give `target` a help balloon. Throws if the target already has one
  * (detach it first) or an option is out of range.
  *
  * The balloon becomes the target's aria-describedby description, so
- * attach it to the focusable control itself (a checkbox's <input>, not
- * the <label> around it): a description on a wrapper reaches no screen
- * reader. The control's <label>s open its balloon too.
+ * attach it to the focusable control itself (a checkbox's <input>): a
+ * description on a wrapper reaches no screen reader. The control's
+ * <label>s open its balloon too. Attaching to a <label> instead, to
+ * make the whole title the hot rectangle, forwards the description to
+ * the control the label belongs to (nested or with `for`), and a
+ * content function also follows that control's attributes.
  *
  * A target with a `title` attribute also gets the browser's own
  * tooltip next to the balloon; drop the title (the balloon is the
  * target's description anyway) or keep it only in aria-label.
  *
- * Call detach() when you remove the target from the page. Until then
- * its balloon element stays in the body and its attachment keeps the
- * page's pointer tracking running. A removed target can't be pointed
- * at or focused, so the only automatic cleanup is when show() finds it
- * gone. */
+ * The attachment is released when the target leaves the page: its
+ * balloon (if open) closes, its element leaves the body and the page's
+ * pointer tracking can stop. Call detach() to remove the help while the
+ * target stays. */
 export function attachBalloon(target: HTMLElement,
                               opts: BalloonOptions): OsmiumBalloon {
   if (attached.has(target))
@@ -598,9 +639,15 @@ export function attachBalloon(target: HTMLElement,
   text.className = "osm-balloon-text";
   el.append(text);
   document.body.append(el);
-  const described = target.getAttribute("aria-describedby");
-  target.setAttribute("aria-describedby",
-                      described ? `${described} ${el.id}` : el.id);
+  // A label's help describes the control it labels, where screen
+  // readers look for it; the label stays the pointer/focus hot area.
+  const describedBy = target instanceof HTMLLabelElement
+    ? (target.control ?? target.querySelector<HTMLElement>(
+        "input, select, textarea, button")) ?? target
+    : target;
+  const described = describedBy.getAttribute("aria-describedby");
+  describedBy.setAttribute("aria-describedby",
+                          described ? `${described} ${el.id}` : el.id);
 
   const att: Attachment = {
     target, el, text, trigger, variant, delay, tip,
@@ -610,6 +657,13 @@ export function attachBalloon(target: HTMLElement,
     detach,
   };
   attached.set(target, att);
+  attachments.add(att);
+  watchRemovals();
+  if (describedBy !== target) {
+    const list = labelAttachments.get(describedBy);
+    if (list) list.push(att);
+    else labelAttachments.set(describedBy, [att]);
+  }
   count++;
   if (trigger === "hover") hoverCount++;
   fill(att, resolve(att));
@@ -623,25 +677,43 @@ export function attachBalloon(target: HTMLElement,
   };
   const observer = new MutationObserver(follow);
   observer.observe(target, { attributes: true });
-  for (const type of FOLLOW_EVENTS) target.addEventListener(type, follow);
+  if (describedBy !== target)
+    observer.observe(describedBy, { attributes: true });
+  // Events from a nested control bubble to the label; an outside
+  // (`for`) control needs its own listeners, removed on detach.
+  const followTargets = describedBy === target || target.contains(describedBy)
+    ? [target] : [target, describedBy];
+  for (const t of followTargets)
+    for (const type of FOLLOW_EVENTS) t.addEventListener(type, follow);
 
   function detach(): void {
     if (!live) return;
     live = false;
     observer.disconnect();
-    for (const type of FOLLOW_EVENTS) target.removeEventListener(type, follow);
+    for (const t of followTargets)
+      for (const type of FOLLOW_EVENTS) t.removeEventListener(type, follow);
     if (current?.att === att) close();
     if (dismissed === att) dismissed = null;
     if (hovered === att) hovered = null;
     attached.delete(target);
+    attachments.delete(att);
+    watchRemovals();
+    if (describedBy !== target) {
+      const list = labelAttachments.get(describedBy);
+      if (list) {
+        const i = list.indexOf(att);
+        if (i >= 0) list.splice(i, 1);
+        if (!list.length) labelAttachments.delete(describedBy);
+      }
+    }
     count--;
     if (trigger === "hover") hoverCount--;
     el.remove();
     // Take out only our id: the app may have changed the rest since.
-    const ids = (target.getAttribute("aria-describedby") ?? "")
+    const ids = (describedBy.getAttribute("aria-describedby") ?? "")
       .split(/\s+/).filter((id) => id && id !== el.id);
-    if (ids.length) target.setAttribute("aria-describedby", ids.join(" "));
-    else target.removeAttribute("aria-describedby");
+    if (ids.length) describedBy.setAttribute("aria-describedby", ids.join(" "));
+    else describedBy.removeAttribute("aria-describedby");
     updateTracking();
   }
 
@@ -662,6 +734,25 @@ export function attachBalloon(target: HTMLElement,
     },
     detach,
   };
+}
+
+/** Watch the page while any balloon is attached, so a target taken out
+ * of it is closed and released (its listeners, element and tracking
+ * count) instead of lingering. A node moved in the same task is still
+ * connected when the observer runs and stays attached. */
+function watchRemovals(): void {
+  if (attachments.size === 0) {
+    removalObserver?.disconnect();
+    removalObserver = null;
+    return;
+  }
+  if (removalObserver) return;
+  removalObserver = new MutationObserver((records) => {
+    if (!records.some((r) => r.removedNodes.length > 0)) return;
+    for (const att of [...attachments])
+      if (!att.target.isConnected) att.detach();
+  });
+  removalObserver.observe(document.body, { childList: true, subtree: true });
 }
 
 /** Events on the target after which a content function runs again:
@@ -997,7 +1088,7 @@ function onFocusIn(e: FocusEvent): void {
   focusTimer = setTimeout(() => {
     // Not if the help was detached meanwhile, focus still inside.
     if (attached.get(a.target) === a &&
-        a.target.contains(document.activeElement)) open(a, "focus", null);
+        containsTarget(a.target, document.activeElement)) open(a, "focus", null);
   }, restFor(a));
 }
 

@@ -5,6 +5,7 @@
 // inputs) are used wherever one exists so focus, keyboard and
 // assistive tech keep working.
 import { installOsmium } from "./install.js";
+import { clampMenuLeft, fitMenuHeight, menuViewport } from "./menuplace.js";
 import { closeWhenModal, isModal } from "./modal.js";
 
 // part, inside, textWidth and swallowClick are also menubar.ts's.
@@ -24,35 +25,58 @@ export function inside(el: Element, x: number, y: number): boolean {
  * primary-button press that started on it is over it, and `action`
  * runs if the press ends over it — releasing outside cancels.
  * Keyboard and assistive-tech activation (a click with no pointer
- * behind it) runs `action` directly. */
-export function trackPress(el: HTMLElement, action: () => void): void {
-  el.addEventListener("pointerdown", (e) => {
+ * behind it) runs `action` directly. Returns a function that removes
+ * the listeners and ends a press in progress. */
+export function trackPress(el: HTMLElement,
+                           action: () => void): () => void {
+  let endPress: (() => void) | null = null;
+  const onDown = (e: PointerEvent) => {
     if (e.button !== 0 || isDisabled(el)) return;
     e.preventDefault(); // no focus ring or text selection from a click
     e.stopPropagation(); // e.g. a titlebar drag underneath
-    el.setPointerCapture(e.pointerId);
+    el.setPointerCapture?.(e.pointerId);
+    const stop = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+      el.removeEventListener("lostpointercapture", end);
+      el.classList.remove("osm-pressed");
+      if (endPress === stop) endPress = null;
+    };
     const move = (ev: PointerEvent) => {
       if (ev.pointerId === e.pointerId)
         el.classList.toggle("osm-pressed", inside(el, ev.clientX, ev.clientY));
     };
     const end = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", end);
-      el.removeEventListener("pointercancel", end);
-      el.classList.remove("osm-pressed");
+      stop();
       if (ev.type === "pointerup" && inside(el, ev.clientX, ev.clientY) &&
           !isDisabled(el))
         action();
     };
+    endPress?.();
+    endPress = stop;
     el.classList.add("osm-pressed");
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
-  });
-  el.addEventListener("click", (e) => {
+    el.addEventListener("lostpointercapture", end);
+  };
+  const onClick = (e: MouseEvent) => {
     if (e.detail === 0 && !isDisabled(el)) action();
-  });
+  };
+  const onRepeat = (e: KeyboardEvent) => {
+    if (e.key === "Enter" && e.repeat && e.target === el) e.preventDefault();
+  };
+  el.addEventListener("keydown", onRepeat);
+  el.addEventListener("pointerdown", onDown);
+  el.addEventListener("click", onClick);
+  return () => {
+    endPress?.();
+    el.removeEventListener("keydown", onRepeat);
+    el.removeEventListener("pointerdown", onDown);
+    el.removeEventListener("click", onClick);
+  };
 }
 
 /** Pressed highlight only, for controls whose activation is native
@@ -80,6 +104,7 @@ export function trackHighlight(el: HTMLElement): void {
 
 function isDisabled(el: Element): boolean {
   return (el as HTMLButtonElement).disabled === true ||
+    el.getAttribute("aria-disabled") === "true" ||
     el.querySelector("input:disabled") !== null;
 }
 
@@ -117,10 +142,14 @@ export function centerText(el: HTMLElement, roundUp = false): void {
     el.style.textIndent = `${centeredOffset(inner, adv, roundUp)}px`;
   };
   if (!centered.has(el)) {
-    const ro = new ResizeObserver(apply);
+    let ro: ResizeObserver;
+    const currentApply = () => {
+      if (centered.get(el) === ro) apply();
+    };
+    ro = new ResizeObserver(currentApply);
     centered.set(el, ro);
     ro.observe(el);
-    void installOsmium().catch(() => {}).finally(apply);
+    void installOsmium().catch(() => {}).finally(currentApply);
   }
   apply();
 }
@@ -157,8 +186,13 @@ export function fitButton(b: HTMLElement): void {
   const border = 4 + ring; // the 9-slice's fixed end
   b.style.width = `${w + 2 * ring}px`;
   b.style.textAlign = "left";
-  b.style.paddingLeft = `${ring + centeredOffset(w, adv) - border}px`;
+  // The title's inset from the content box; negative when a caller
+  // fixes a data-width narrower than the title, where padding cannot
+  // go below zero: a negative text-indent finishes the shift.
+  const inset = ring + centeredOffset(w, adv) - border;
+  b.style.paddingLeft = `${Math.max(0, inset)}px`;
   b.style.paddingRight = "0";
+  b.style.textIndent = inset < 0 ? `${inset}px` : "0";
 }
 
 /** Show `b` pressed for 8 ticks, then run `action` unless the button
@@ -168,20 +202,94 @@ export function flashButton(b: HTMLButtonElement, action: () => void): void {
   b.classList.add("osm-pressed");
   setTimeout(() => {
     b.classList.remove("osm-pressed");
-    if (!b.disabled) action();
+    if (!isDisabled(b)) action();
   }, FLASH_MS);
 }
 
-/** Enable or disable a checkbox, slider or edit text, dimming its
- * whole control: osmium.css reads :disabled on a bare input.osm-edit
- * and .osm-disabled on the wrapper of the others (.osm-checkbox,
- * .osm-slider, and a text area's .osm-edit-area). A field's label is
- * ordinary text; dim it yourself. */
-export function setEnabled(input: HTMLInputElement | HTMLTextAreaElement,
-                           on: boolean): void {
+/** Enable or disable a checkbox, radio button, slider, edit text, push button or
+ * pop-up, dimming its whole control: osmium.css reads :disabled on a
+ * bare input.osm-edit and [aria-disabled="true"], or .osm-disabled on
+ * the wrapper of the others (.osm-checkbox, .osm-radio, and a text
+ * area's .osm-edit-area). A field's label is ordinary text; dim it
+ * yourself. A button that dims while it has the keyboard keeps the
+ * focus: it is marked aria-disabled (and ignored by trackPress,
+ * mountPopup, bindDialogKeys and flashButton) until the focus leaves,
+ * then disabled as usual, as the WAI-ARIA practices do for a control
+ * that becomes unavailable. */
+type ButtonEnableState = {
+  disabled: boolean;
+  listener: (() => void) | null;
+  timer: ReturnType<typeof setTimeout> | null;
+};
+const buttonEnableState = new WeakMap<HTMLButtonElement, ButtonEnableState>();
+
+function setButtonEnabled(btn: HTMLButtonElement, on: boolean): void {
+  let found = buttonEnableState.get(btn);
+  if (!found) {
+    found = { disabled: false, listener: null, timer: null };
+    buttonEnableState.set(btn, found);
+  }
+  const state = found;
+  state.disabled = !on;
+  const stop = () => {
+    if (state.timer !== null) { clearTimeout(state.timer); state.timer = null; }
+    if (state.listener) {
+      btn.removeEventListener("focusout", state.listener);
+      state.listener = null;
+    }
+  };
+  if (on || document.activeElement !== btn) {
+    stop();
+    btn.disabled = !on;
+    btn.removeAttribute("aria-disabled");
+    return;
+  }
+  // Keep DOM focus while the reader is on it; presses and keys are
+  // ignored through aria-disabled until focus leaves.
+  btn.disabled = false;
+  btn.setAttribute("aria-disabled", "true");
+  if (state.listener) return;
+  const listener = () => {
+    if (state.timer !== null) clearTimeout(state.timer);
+    // After the move: some browsers leave focus on <body> until Tab
+    // finishes, and a true blur (the window losing focus) keeps focus
+    // on the button.
+    state.timer = setTimeout(() => {
+      state.timer = null;
+      if (!state.disabled || document.activeElement === btn) {
+        if (!state.disabled) stop();
+        return;
+      }
+      btn.disabled = true;
+      btn.removeAttribute("aria-disabled");
+      stop();
+    }, 0);
+  };
+  state.listener = listener;
+  btn.addEventListener("focusout", listener);
+}
+
+/** Disable the whole control, including a slider's labels and group.
+ * A focused button stays focused until the reader leaves it. */
+export function setEnabled(input: HTMLInputElement | HTMLTextAreaElement |
+                            HTMLButtonElement, on: boolean): void {
+  if (input instanceof HTMLButtonElement) {
+    setButtonEnabled(input, on);
+    return;
+  }
   input.disabled = !on;
-  input.closest(".osm-checkbox, .osm-slider, .osm-edit-area")
-    ?.classList.toggle("osm-disabled", !on);
+  const off = !on;
+  input.closest(".osm-checkbox, .osm-radio, .osm-slider, .osm-edit-area")
+    ?.classList.toggle("osm-disabled", off);
+  input.closest(".osm-slider")
+    ?.closest(".osm-slider-group")
+    ?.classList.toggle("osm-disabled", off);
+  // A slider's title is usually a <label for=...>, outside the
+  // .osm-slider box; dim it with the control.
+  const labels = (input as HTMLInputElement).labels;
+  if (labels)
+    for (const label of Array.from(labels))
+      label.classList.toggle("osm-disabled", off);
 }
 
 /** Wire a push button: press tracking, title layout (now and once the
@@ -204,12 +312,51 @@ export function setButtonTitle(b: HTMLElement, text: string): void {
  * so they work while a single-line edit text (input.osm-edit) has the
  * keyboard, unless the field's own keydown handler calls
  * preventDefault (to save on Return, say). Other text fields, text
- * areas, menus and focused buttons (which have their own Return
- * handling) keep their keys, and so does the Return that ends an input
- * method's composition. With several windows in one page, `active`
+ * areas and menus keep their keys; focused buttons keep Return/Space
+ * for their native activation (Escape and Command-period still press
+ * Cancel on buttons and radios), and so does the Return that ends an
+ * input method's composition. With several windows in one page, `active`
  * says whether the buttons' window is the one the keys are for. While
  * an alert is up (showAlert) the keys are the alert's, and these do
  * nothing. Returns a function that removes the key handling. */
+/** The Dialog Manager key handling shared by bindDialogKeys and modal
+ * dialogs: Return/Enter press `ok`, Escape and Command-period `cancel`,
+ * with one-line edit text fields passing them on unless their own
+ * handler prevented them. Does not check isModal(). */
+export function handleDialogKey(e: KeyboardEvent,
+                                ok: HTMLButtonElement | null,
+                                cancel: HTMLButtonElement | null,
+                                actions: { ok?: () => void;
+                                           cancel?: () => void;
+                                           active?: () => boolean }): void {
+  if (e.defaultPrevented || e.repeat) return;
+  // Safari reports the composition's last keydown as keyCode 229
+  // with isComposing false.
+  if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
+  const t = e.target as HTMLElement | null;
+  const isOk = e.key === "Enter";
+  const isCancel = e.key === "Escape" || (e.metaKey && e.key === ".");
+  if (t?.closest(".osm-menu")) return;
+  const field = t?.closest(
+    "input:not([type=checkbox]):not([type=range]), textarea, " +
+    "[contenteditable]");
+  // A radio keeps Escape/Command-period for Cancel; other fields keep
+  // their keys unless they are a one-line edit text.
+  if (field && !field.matches("input.osm-edit") &&
+      !(isCancel && field.matches("input[type=radio]"))) return;
+  // Buttons keep Enter/Space for their native activation, but Escape
+  // and Command-period still press Cancel when nothing else took them.
+  if (t?.closest("button") && !isCancel) return;
+  const b = isOk ? ok : isCancel ? cancel : null;
+  const act = isOk ? actions.ok : actions.cancel;
+  // Hidden buttons (display: none anywhere up the tree) have no boxes.
+  if (!b || !act || isDisabled(b) || !b.isConnected ||
+      b.getClientRects().length === 0) return;
+  if (actions.active && !actions.active()) return;
+  e.preventDefault();
+  flashButton(b, act);
+}
+
 export function bindDialogKeys(ok: HTMLButtonElement | null,
                                cancel: HTMLButtonElement | null,
                                actions: { ok?: () => void;
@@ -217,26 +364,8 @@ export function bindDialogKeys(ok: HTMLButtonElement | null,
                                           active?: () => boolean }
                                ): () => void {
   const onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.repeat || isModal()) return;
-    // Safari reports the composition's last keydown as keyCode 229
-    // with isComposing false.
-    if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
-    const t = e.target as HTMLElement | null;
-    const field = t?.closest(
-      "input:not([type=checkbox]):not([type=range]), textarea, " +
-      "[contenteditable]");
-    if (field && !field.matches("input.osm-edit")) return;
-    if (t?.closest("button, .osm-menu")) return;
-    const isOk = e.key === "Enter";
-    const isCancel = e.key === "Escape" || (e.metaKey && e.key === ".");
-    const b = isOk ? ok : isCancel ? cancel : null;
-    const act = isOk ? actions.ok : actions.cancel;
-    // Hidden buttons (display: none anywhere up the tree) have no boxes.
-    if (!b || !act || b.disabled || !b.isConnected ||
-        b.getClientRects().length === 0) return;
-    if (actions.active && !actions.active()) return;
-    e.preventDefault();
-    flashButton(b, act);
+    if (isModal()) return;
+    handleDialogKey(e, ok, cancel, actions);
   };
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);
@@ -321,6 +450,10 @@ export interface Popup {
   setItems(items: readonly (string | PopupItem | MenuSeparator)[],
            selected: number): void;
   setSelected(index: number): void;
+  /** Close an open menu without choosing and end a press on the
+   * button, keeping the current selection. Does nothing when no menu
+   * is open or after destroy(). */
+  close(): void;
   /** Close an open menu, end a press on the button, and remove every
    * listener, registration and attribute the pop-up made, so the
    * button can be mounted again. The button keeps its title; setItems
@@ -364,6 +497,14 @@ export function mountPopup(btn: HTMLButtonElement,
   const listening = new AbortController();
   const signal = listening.signal;
   let destroyed = false;
+  // Watches the page while a menu is open, to close it if the button
+  // leaves the document or is disabled.
+  let observeButton: MutationObserver | null = null;
+  // Detaches the window listeners of a press on the button, so a menu
+  // closed and reopened before the pointer is released cannot be
+  // chosen by the old press.
+  let endButtonPress: (() => void) | null = null;
+  const previousLabel = btn.getAttribute("aria-label");
   const id = `osm-popup-${++popupSeq}`;
   btn.setAttribute("aria-haspopup", "listbox");
   btn.setAttribute("aria-expanded", "false");
@@ -392,8 +533,29 @@ export function mountPopup(btn: HTMLButtonElement,
     hi = choosable(i) ? i : -1;
     Array.from(menu.children).forEach((li, k) =>
       li.classList.toggle("osm-highlight", k === hi));
-    if (hi >= 0) menu.setAttribute("aria-activedescendant", `${id}-${hi}`);
-    else menu.removeAttribute("aria-activedescendant");
+    if (hi >= 0) {
+      menu.setAttribute("aria-activedescendant", `${id}-${hi}`);
+      reveal(menu.children[hi]);
+    } else {
+      menu.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  /** Scroll a tall pop-up menu just enough to show `li`, clamped to
+   * the menu's scroll range. */
+  function reveal(li: Element | undefined): void {
+    if (!menu || !(li instanceof HTMLElement)) return;
+    const max = menu.scrollHeight - menu.clientHeight;
+    if (max <= 0) return;
+    const box = menu.getBoundingClientRect();
+    const top = box.top + menu.clientTop;
+    const bottom = top + menu.clientHeight;
+    const row = li.getBoundingClientRect();
+    let next = menu.scrollTop;
+    if (row.top < top) next -= top - row.top;
+    else if (row.bottom > bottom) next += row.bottom - bottom;
+    else return;
+    menu.scrollTop = Math.max(0, Math.min(max, next));
   }
 
   /** The entry under the pointer, separators included; -1 outside. */
@@ -410,13 +572,67 @@ export function mountPopup(btn: HTMLButtonElement,
     return from;
   }
 
+  /** Place the open menu over its button, clamped to the viewport and
+   * scrolling when it is taller than the space left. */
+  function placeMenu(resetScroll: boolean): void {
+    if (!menu) return;
+    const vp = menuViewport();
+    const r = btn.getBoundingClientRect();
+    // The menu covers the text part of the button (outline to the
+    // arrow's separator) and grows to fit its widest item, kept on
+    // screen together with its 2px shadow.
+    const widest = Math.max(0, ...items.map((_, i) => {
+      const t = titleOf(i);
+      return t === null ? 0 : textWidth(t, btn);
+    }));
+    const w = Math.max(Math.round(r.width) - ARROW_W, widest + ITEM_PAD);
+    const h = entryTop(items, items.length) + 2;
+    const above = entryTop(items, Math.max(0, selected));
+    const top = menuTop(Math.round(r.top), above, h, vp.h);
+    const left = clampMenuLeft(r.left, w, vp.w);
+    const before = `${menu.style.left}|${menu.style.top}|` +
+      `${menu.style.width}|${menu.style.maxHeight}|` +
+      `${menu.style.overflowX}|${menu.style.overflowY}`;
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    menu.style.width = `${w}px`;
+    const scrolls = fitMenuHeight(menu, top, vp.h);
+    const after = `${menu.style.left}|${menu.style.top}|` +
+      `${menu.style.width}|${menu.style.maxHeight}|` +
+      `${menu.style.overflowX}|${menu.style.overflowY}`;
+    if (scrolls && resetScroll) {
+      // Taller than the screen: scroll so the current item still
+      // sits over the button.
+      menu.scrollTop = Math.max(0, above - (Math.round(r.top) - top));
+    } else if (!resetScroll && before !== after && hi >= 0) {
+      reveal(menu.children[hi]);
+    }
+  }
+
+  function updateMenu(): void {
+    if (!menu) return;
+    if (!btn.isConnected) { close(); return; }
+    const r = btn.getBoundingClientRect();
+    const vp = menuViewport();
+    if (r.right <= 0 || r.left >= vp.w || r.bottom <= 0 || r.top >= vp.h) {
+      close();
+      return;
+    }
+    placeMenu(false);
+  }
+
+  function onMenuScroll(e: Event): void {
+    if (!menu) return;
+    if (e.target instanceof Node && menu.contains(e.target)) return;
+    updateMenu();
+  }
+
   function open(byKey: boolean): void {
-    if (menu || btn.disabled) return;
+    if (menu || isDisabled(btn)) return;
     const active = document.activeElement;
     returnFocus = byKey ? btn
       : active instanceof HTMLElement && active !== document.body ? active
       : null;
-    const r = btn.getBoundingClientRect();
     menu = part("ul", "osm-menu");
     menu.id = `${id}-menu`;
     menu.setAttribute("role", "listbox");
@@ -432,33 +648,15 @@ export function mountPopup(btn: HTMLButtonElement,
       li.setAttribute("role", "option");
       li.setAttribute("aria-selected", String(i === selected));
       if (!choosable(i)) li.setAttribute("aria-disabled", "true");
-      li.textContent = titleOf(i);
+      const title = titleOf(i) ?? "";
+      li.textContent = title;
+      // The current item's check mark is generated content; name it
+      // explicitly so it doesn't read as "check mark Title".
+      li.setAttribute("aria-label", title);
       menu!.appendChild(li);
     });
-    document.body.appendChild(menu);
-    // The menu covers the text part of the button (outline to the
-    // arrow's separator) and grows to fit its widest item, kept on
-    // screen together with its 2px shadow.
-    const widest = Math.max(0, ...items.map((_, i) => {
-      const t = titleOf(i);
-      return t === null ? 0 : textWidth(t, btn);
-    }));
-    const w = Math.max(Math.round(r.width) - ARROW_W, widest + ITEM_PAD);
-    const h = entryTop(items, items.length) + 2;
-    const above = entryTop(items, Math.max(0, selected));
-    const top = menuTop(Math.round(r.top), above, h, window.innerHeight);
-    const left = Math.max(0, Math.min(Math.round(r.left),
-                                      window.innerWidth - w - 2));
-    menu.style.left = `${left}px`;
-    menu.style.top = `${top}px`;
-    menu.style.width = `${w}px`;
-    menu.style.maxHeight = `${window.innerHeight - top - 2}px`;
-    if (h > window.innerHeight - top - 2) {
-      // Taller than the screen: scroll so the current item still
-      // sits over the button.
-      menu.style.overflowY = "auto";
-      menu.scrollTop = Math.max(0, above - (Math.round(r.top) - top));
-    }
+    (btn.closest(".osm-modal-dialog") ?? document.body).appendChild(menu);
+    placeMenu(true);
     btn.classList.add("osm-pressed");
     btn.setAttribute("aria-expanded", "true");
     btn.setAttribute("aria-controls", menu.id);
@@ -484,14 +682,26 @@ export function mountPopup(btn: HTMLButtonElement,
       pressed = false;
     });
     document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("scroll", onMenuScroll, true);
+    window.addEventListener("resize", updateMenu);
     window.addEventListener("blur", close);
     unwatchModal = closeWhenModal(close);
+    observeButton = new MutationObserver(() => {
+      if (!btn.isConnected || isDisabled(btn)) close();
+    });
+    observeButton.observe(document.body, {
+      childList: true, subtree: true,
+      attributes: true, attributeFilter: ["disabled"],
+    });
   }
 
   function close(): void {
     if (!menu) return;
+    endButtonPress?.();
     unwatchModal?.();
     unwatchModal = null;
+    observeButton?.disconnect();
+    observeButton = null;
     const hadFocus = menu.contains(document.activeElement);
     menu.remove();
     menu = null;
@@ -500,6 +710,8 @@ export function mountPopup(btn: HTMLButtonElement,
     btn.setAttribute("aria-expanded", "false");
     btn.removeAttribute("aria-controls");
     document.removeEventListener("pointerdown", onOutside, true);
+    document.removeEventListener("scroll", onMenuScroll, true);
+    window.removeEventListener("resize", updateMenu);
     window.removeEventListener("blur", close);
     if (hadFocus) {
       if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
@@ -514,7 +726,7 @@ export function mountPopup(btn: HTMLButtonElement,
     // One blink of the chosen item, then the menu goes away.
     m.querySelectorAll(".osm-menu-item").forEach((li) =>
       li.classList.remove("osm-highlight"));
-    setTimeout(() => highlight(i), 50);
+    setTimeout(() => { if (menu === m) highlight(i); }, 50);
     setTimeout(() => {
       if (menu !== m) return;
       close();
@@ -529,6 +741,7 @@ export function mountPopup(btn: HTMLButtonElement,
   // A press outside dismisses the menu and does nothing else: its
   // click is swallowed too, or a label or checkbox under it would act.
   function onOutside(e: PointerEvent): void {
+    if (menu && !menu.isConnected) { close(); return; }
     if (menu && !menu.contains(e.target as Node) && e.target !== btn &&
         !btn.contains(e.target as Node)) {
       e.stopPropagation();
@@ -571,17 +784,21 @@ export function mountPopup(btn: HTMLButtonElement,
   }
 
   btn.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || btn.disabled) return;
+    if (e.button !== 0 || isDisabled(btn)) return;
     e.preventDefault();
     if (menu) { close(); return; }
     open(false);
     const x0 = e.clientX, y0 = e.clientY;
-    // Press-drag-release chooses; a plain click leaves the menu open.
-    const up = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
+    const detach = () => {
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);
       window.removeEventListener("pointermove", move, true);
+      if (endButtonPress === detach) endButtonPress = null;
+    };
+    // Press-drag-release chooses; a plain click leaves the menu open.
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      detach();
       if (ev.type === "pointercancel") return;
       const i = itemAt(ev.clientX, ev.clientY);
       const moved = Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 3;
@@ -596,6 +813,7 @@ export function mountPopup(btn: HTMLButtonElement,
       if (ev.pointerId === e.pointerId)
         highlight(itemAt(ev.clientX, ev.clientY));
     };
+    endButtonPress = detach;
     const capture = { capture: true, signal };
     window.addEventListener("pointerup", up, capture);
     window.addEventListener("pointercancel", up, capture);
@@ -630,6 +848,7 @@ export function mountPopup(btn: HTMLButtonElement,
       selected = i;
       render();
     },
+    close,
     destroy() {
       if (destroyed) return;
       destroyed = true;
@@ -637,7 +856,10 @@ export function mountPopup(btn: HTMLButtonElement,
       listening.abort();
       btn.removeAttribute("aria-haspopup");
       btn.removeAttribute("aria-expanded");
-      if (opts.label) btn.removeAttribute("aria-label");
+      if (opts.label) {
+        if (previousLabel === null) btn.removeAttribute("aria-label");
+        else btn.setAttribute("aria-label", previousLabel);
+      }
     },
   };
 }
@@ -754,28 +976,44 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
                   step: (x: number, y: number) => void,
                   still: (x: number, y: number) => boolean): void {
     e.preventDefault();
-    el.setPointerCapture(e.pointerId);
+    el.setPointerCapture?.(e.pointerId);
     let x = e.clientX, y = e.clientY;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let active = true;
     const tick = () => {
+      if (!active) return;
+      if (!el.isConnected) { stop(); return; }
       if (still(x, y)) step(x, y);
-      timer = setTimeout(tick, REPEAT_MS);
+      if (active) timer = setTimeout(tick, REPEAT_MS);
     };
-    const move = (ev: PointerEvent) => { x = ev.clientX; y = ev.clientY; };
-    const end = () => {
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      x = ev.clientX; y = ev.clientY;
+    };
+    const end = (ev: Event) => {
+      const pe = ev as PointerEvent;
+      if (pe.pointerId !== undefined && pe.pointerId !== e.pointerId)
+        return;
+      stop();
+    };
+    const stop = () => {
+      active = false;
       clearTimeout(timer);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", end);
       el.removeEventListener("pointercancel", end);
+      el.removeEventListener("lostpointercapture", end);
       el.classList.remove("osm-pressed");
-      if (endPress === end) endPress = null;
+      if (endPress === stop) endPress = null;
     };
-    endPress = end;
+    endPress?.();
+    endPress = stop;
     step(x, y);
-    timer = setTimeout(tick, REPEAT_DELAY_MS);
+    if (active) timer = setTimeout(tick, REPEAT_DELAY_MS);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
+    el.addEventListener("lostpointercapture", end);
   }
 
   for (const [arrow, dir] of [[back, -1], [forward, 1]] as const) {
@@ -791,19 +1029,27 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
     });
   }
 
-  // Track: page toward the pointer until the thumb reaches it.
+  // Track: page in the direction the press started, only while the
+  // pointer stays on that side of the current thumb. The direction is
+  // fixed at pointerdown so a moving thumb doesn't turn the repeat
+  // around, but when the thumb reaches or passes the pointer the press
+  // stops, and it resumes only if the pointer moves to that side of the
+  // thumb again. Leaving the track or moving over its arrows also stops.
   bar.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target !== bar || ax.max() <= 0) return;
     const line = lineOf();
     const page = Math.max(line, ax.page() - line);
-    repeat(bar, e, (x, y) => {
-      const t = ax.thumb(), p = ax.along(x, y);
-      if (p < t) ax.scrollTo(ax.pos() - page);
-      else if (p > t + THUMB_LEN) ax.scrollTo(ax.pos() + page);
-    }, (x, y) => {
-      const t = ax.thumb(), p = ax.along(x, y);
-      return p < t || p > t + THUMB_LEN;
-    });
+    const p = ax.along(e.clientX, e.clientY);
+    const t = ax.thumb();
+    const dir = p < t ? -1 : p > t + THUMB_LEN ? 1 : 0;
+    if (!dir) return;
+    repeat(bar, e, () => { ax.scrollTo(ax.pos() + dir * page); },
+      (x, y) => {
+        if (!inside(bar, x, y) || inside(back, x, y) ||
+            inside(forward, x, y)) return false;
+        const at = ax.thumb(), along = ax.along(x, y);
+        return dir < 0 ? along < at : along > at + THUMB_LEN;
+      });
   });
 
   // Thumb: drag, scrolling live.
@@ -811,11 +1057,13 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    thumb.setPointerCapture(e.pointerId);
+    thumb.setPointerCapture?.(e.pointerId);
     dragging = true;
     thumb.classList.add("osm-pressed");
     const grab = ax.along(e.clientX, e.clientY) - ax.thumb();
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!thumb.isConnected) { end(ev); return; }
       const t0 = ARROW_LEN - 1;
       const t1 = thumbStart(ax.length(), 1);
       const t = Math.min(t1, Math.max(t0,
@@ -823,17 +1071,21 @@ export function attachScrollbar(host: HTMLElement, view: HTMLElement,
       ax.placeThumb(t);
       ax.scrollTo(t1 > t0 ? (t - t0) / (t1 - t0) * ax.max() : 0);
     };
-    const end = () => {
+    const end = (ev?: Event) => {
+      const pe = ev as PointerEvent | undefined;
+      if (pe?.pointerId !== undefined && pe.pointerId !== e.pointerId) return;
       dragging = false;
       thumb.classList.remove("osm-pressed");
       thumb.removeEventListener("pointermove", move);
       thumb.removeEventListener("pointerup", end);
       thumb.removeEventListener("pointercancel", end);
+      thumb.removeEventListener("lostpointercapture", end);
       update();
     };
     thumb.addEventListener("pointermove", move);
     thumb.addEventListener("pointerup", end);
     thumb.addEventListener("pointercancel", end);
+    thumb.addEventListener("lostpointercapture", end);
   });
 
   // Wheel and trackpad scrolling over the bar scroll the view, as a
@@ -871,7 +1123,7 @@ export interface ListOptions {
   rowHeight: number;
   label: string;
   onSelect?(index: number): void;
-  /** Double-click on a row. */
+  /** Double-click on a row, or Return from the keyboard. */
   onOpen?(index: number): void;
   /** Its scroll bars; vertical only by default. */
   scrollbars?: ListScrollbars;
@@ -930,7 +1182,8 @@ const SCROLL_SETTLE_MS = 100;
  * options; with a mouse the selection follows the pointer while it's
  * down (List Manager behavior) and is reported on release; a touch
  * selects on a tap and leaves swipes to scrolling. Arrow keys,
- * Home/End, Page keys and typing a name's first letters move it. */
+ * Home/End, Page keys and typing a name's first letters move it;
+ * Return opens the selected row when `onOpen` is given. */
 export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
   const id = `osm-list-${++listSeq}`;
   host.classList.add("osm-list");
@@ -1053,7 +1306,18 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
   });
 
   host.addEventListener("keydown", (e) => {
+    // A nested control in a row keeps its own keys (arrows, Return,
+    // Space and the rest), and a key already handled is left alone.
+    if (e.defaultPrevented || e.target !== host) return;
+    // Safari reports a composition's last keydown as keyCode 229.
+    if (e.isComposing || e.keyCode === IME_KEY_CODE) return;
     if (e.metaKey || e.ctrlKey || e.altKey || !rows.length) return;
+    if (e.key === "Enter") {
+      if (!opts.onOpen || e.repeat || sel < 0 || !rows[sel]) return;
+      e.preventDefault();
+      opts.onOpen(sel);
+      return;
+    }
     const page = Math.max(1, Math.floor(view.clientHeight / opts.rowHeight) - 1);
     const last = rows.length - 1;
     let i: number | null = null;
@@ -1063,7 +1327,7 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
     else if (e.key === "End") i = last;
     else if (e.key === "PageDown") i = Math.min(last, Math.max(0, sel) + page);
     else if (e.key === "PageUp") i = Math.max(0, sel - page);
-    else if (e.key.length === 1 && e.key !== " ") {
+    else if (e.key.length === 1) {
       const now = Date.now();
       typed = (now - typedAt < 1000 ? typed : "") + e.key.toLowerCase();
       typedAt = now;
@@ -1088,6 +1352,8 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
     setRows(next, { keep = -1, scroll = "top" } = {}) {
       alive();
       const top = view.scrollTop;
+      const active = document.activeElement;
+      const hadFocus = active instanceof Node && view.contains(active);
       view.textContent = "";
       rows = next;
       sel = -1;
@@ -1105,6 +1371,14 @@ export function mountList(host: HTMLElement, opts: ListOptions): OsmiumList {
       select(keep, false, scroll === "top");
       sb.update();
       hsb?.update();
+      // Reattaching rows loses focus inside them; a kept row's control
+      // gets it back, and one that left hands focus to the list.
+      if (hadFocus && !view.contains(document.activeElement)) {
+        if (active instanceof HTMLElement && active.isConnected &&
+            view.contains(active))
+          active.focus({ preventScroll: true });
+        else host.focus({ preventScroll: true });
+      }
     },
     select: (i, notify) => { alive(); select(i, notify); },
     setEmpty(text) {

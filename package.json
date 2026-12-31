@@ -18,13 +18,17 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./osmium.css": "./osmium.css"
+    "./osmium.css": {
+      "types": "./osmium.css.d.ts",
+      "default": "./osmium.css"
+    }
   },
   "types": "./src/index.ts",
   "files": [
     "src",
     "!src/**/*.test.ts",
     "osmium.css",
+    "osmium.css.d.ts",
     "macos",
     "Package.swift",
     "NOTICE"
@@ -39,10 +43,10 @@
     "demo": "node demo/build.mjs --serve"
   },
   "devDependencies": {
-    "@types/node": "26.6.2",
+    "@types/node": "26.6.12",
     "esbuild": "0.28.2",
-    "happy-dom": "21.0.1",
-    "typescript": "7.0.2",
-    "vitest": "5.0.5"
+    "happy-dom": "21.0.4",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }

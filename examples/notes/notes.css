@@ -1,0 +1,71 @@
+/* Notes: a small complete example of an Osmium UI program. */
+html { min-height: 100%; background: #9999cc; }
+body {
+  margin: 0; min-height: 100vh;
+  font: var(--osm-font-small);
+  font-synthesis: none; -webkit-font-smoothing: none;
+}
+#menubar { position: fixed; left: 0; top: 0; right: 0; z-index: 10; }
+#win { left: 24px; top: 38px; width: 420px; height: 304px; }
+.notes {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px;
+}
+.notes-add { display: flex; align-items: flex-start; gap: 6px; }
+.notes-add label { flex: none; margin-top: 3px; }
+.notes-add .osm-edit { flex: 1; min-width: 0; }
+#notes-list { flex: 1; min-height: 0; width: 100%; }
+.notes-foot { display: flex; align-items: center; justify-content: space-between; }
+@media (max-width: 520px) {
+  #win {
+    left: 8px; top: 30px;
+    width: calc(100vw - 16px); height: 360px;
+  }
+}
+
+/* The example's alerts fit the viewport and scroll a long note in their
+   message area, so the buttons stay visible. Scoped to this example;
+   library alerts elsewhere keep their measured layout. */
+html.notes-page .osm-alert {
+  left: 50% !important; top: 50% !important;
+  transform: translate(-50%, -50%);
+  width: min(374px, calc(100vw - 16px)) !important;
+  height: auto !important;
+  max-height: calc(100vh - 16px);
+}
+html.notes-page .osm-alert-port {
+  position: relative !important; inset: auto !important;
+  box-sizing: border-box;
+  padding: 10px 10px 8px;
+  display: flex; flex-wrap: wrap; align-items: flex-start;
+  column-gap: 10px; row-gap: 8px;
+}
+html.notes-page .osm-alert-icon {
+  position: static !important; flex: none;
+  width: 32px; height: 32px;
+}
+html.notes-page .osm-alert-message,
+html.notes-page .osm-alert-explanation {
+  position: static !important;
+  left: auto !important; top: auto !important;
+  width: auto !important; min-width: 0;
+  flex: 1 1 calc(100% - 42px);
+  margin-left: 42px;
+  user-select: text; -webkit-user-select: text;
+}
+html.notes-page .osm-alert-icon + .osm-alert-message {
+  flex-basis: calc(100% - 42px);
+  margin-left: 0;
+}
+html.notes-page .osm-alert-message {
+  max-height: calc(100vh - 210px);
+  overflow-y: auto; overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+}
+html.notes-page .osm-alert .osm-button {
+  position: static !important;
+  left: auto !important; top: auto !important;
+  margin-top: 4px;
+}

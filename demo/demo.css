@@ -22,6 +22,22 @@ html.desk { height: 100%; background: #9999cc; }
 #menubar { position: fixed; left: 0; top: 0; right: 0; z-index: 100; }
 .dsk-clock { position: absolute; top: 2px; right: 12px; line-height: 16px; }
 
+/* The 1024px desktop fits a 1024px viewport; below that, let the
+   desktop scroll so windows wider than the screen stay reachable. On
+   phones the desktop opens with no windows, so the icons are clear. */
+@media (max-width: 1023px) {
+  #desktop {
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+/* Narrower than the demo's six menus plus the clock: drop the clock
+   rather than let it cover the last menu title. */
+@media (max-width: 300px) {
+  .dsk-clock { display: none; }
+}
+
 /* ---- desktop icons ---------------------------------------------------- */
 /* A column along the right edge. Labels are Geneva 9 on a white box
    (inverted while selected, the icon darkened); desktop.ts centers
@@ -82,6 +98,13 @@ html.desk { height: 100%; background: #9999cc; }
 .ctl-sample-row { left: 12px; top: 172px; display: flex; align-items: flex-start; }
 .ctl-sample-title { font: var(--osm-font-system); margin: 1px 6px 0 0; }
 .ctl-sample-pop { width: 120px; }
+/* Icon Size radio group on the sample row, right of the pop-up. */
+.ctl-radios {
+  position: absolute; left: 196px; top: 173px;
+  display: flex; align-items: flex-start;
+}
+.ctl-radios > .osm-system { margin-right: 5px; }
+.ctl-radios > .osm-radio + .osm-radio { margin-left: 12px; }
 .ctl-well { left: 12px; right: 12px; top: 198px; height: 49px; padding: 3px 7px; }
 .ctl-line { display: flex; white-space: nowrap; overflow: hidden; }
 .ctl-font { flex: none; width: 84px; color: #666; }
@@ -89,7 +112,12 @@ html.desk { height: 100%; background: #9999cc; }
 .ctl-busy {
   left: 12px; top: 271px; display: flex; align-items: center; gap: 6px;
 }
-.ctl-busy .osm-progress { width: 140px; }
+.ctl-busy .osm-progress { width: 120px; }
+.ctl-copies {
+  left: 190px; top: 263px; height: 30px;
+  display: flex; align-items: center;
+}
+.ctl-copies-field { width: 28px; margin: 0 4px 0 5px; }
 .ctl-ok { right: 12px; top: 265px; }
 .ctl-cancel { right: 89px; top: 268px; }
 
@@ -149,6 +177,11 @@ html.desk { height: 100%; background: #9999cc; }
 /* Test card: seven color bars over a seven-step gray ramp, 12px each
    in the well's 84px. The sliders filter it. */
 .pnl-card { right: 0; top: 12px; width: 86px; height: 186px; }
+.pnl-pic-disclosure { left: 4px; top: 204px; }
+.pnl-pic-details {
+  left: 4px; right: 4px; top: 224px;
+  font: var(--osm-font-small);
+}
 .pnl-card-image {
   position: absolute; inset: 0;
   background:
@@ -187,7 +220,10 @@ html.desk { height: 100%; background: #9999cc; }
 .apr-panel { position: absolute; inset: 0; }
 .apr-row { position: absolute; left: 0; right: 0; height: 38px; }
 .apr-row > * { position: absolute; }
-.apr-title { right: calc(100% - 115px); top: 1px; white-space: nowrap; }
+.apr-title {
+  left: 0; right: auto; top: 1px; width: 115px;
+  text-align: right; white-space: nowrap;
+}
 .apr-pop { left: 121px; top: 0; width: 180px; }
 .apr-row > .osm-checkbox { left: 121px; top: 1px; white-space: nowrap; }
 .apr-caption { left: 123px; top: 20px; white-space: nowrap; }
