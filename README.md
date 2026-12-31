@@ -224,7 +224,7 @@ Osmium UI ships as TypeScript source plus one stylesheet. Add it as a
 git dependency at the commit the quick start below is checked against:
 
 ```sh
-npm install git+https://github.com/L-K-M/osmium-ui.git#0db1144cf8c9809adc3867f2c99c38fa7df4c023
+npm install git+https://github.com/L-K-M/osmium-ui.git#9df8ee9821c658eb5ed970b3da9db093569b26ae
 ```
 
 The newest tagged release, `v0.3.0`, predates `mountListView` and the
