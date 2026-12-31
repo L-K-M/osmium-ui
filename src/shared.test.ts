@@ -62,6 +62,39 @@ async function copies(): Promise<{
 }
 
 describe("two copies of the library in one page", () => {
+  it("keep the styles and active row IDs of their lists separate", async () => {
+    const first = await import("./listview.js");
+    vi.resetModules();
+    const second = await import("./listview.js");
+    function mount(module: typeof first, label: string, rowHeight: number) {
+      const host = document.body.appendChild(document.createElement("div"));
+      const list = module.mountListView<string>(host, {
+        label, rowHeight, key: row => row, cell: row => row,
+        columns: [{ id: "name", title: "Name", width: 140 }],
+      });
+      list.setRows([label]);
+      list.select(label);
+      return { host, list };
+    }
+    const a = mount(first, "Archive", 23);
+    const b = mount(second, "Inbox", 29);
+    try {
+      for (const { host } of [a, b]) {
+        const grid = host.querySelector('[role="grid"]')!;
+        const active = grid.getAttribute("aria-activedescendant")!;
+        const row = host.querySelector(".osm-lv-row");
+        expect(row).not.toBeNull();
+        expect(document.getElementById(active)).toBe(row);
+      }
+      expect(a.host.dataset["osmLv"]).not.toBe(b.host.dataset["osmLv"]);
+    } finally {
+      for (const { list, host } of [a, b]) {
+        list.destroy();
+        host.remove();
+      }
+    }
+  });
+
   it("share one appearance instead of resetting each other's changes", async () => {
     const { A, B } = await copies();
     A.setAppearance({ accent: { release: "8.5", name: "Sunny" } });

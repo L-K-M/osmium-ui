@@ -32,6 +32,7 @@ import {
 import type { ListScrollbars } from "./controls.js";
 import { installOsmium } from "./install.js";
 import { commandModifier } from "./menubar.js";
+import { runtime } from "./runtime.js";
 
 /** Which way a column's values run in its normal order, for assistive
  * technology. The Finder's normal orders: names A to Z, sizes largest
@@ -380,7 +381,6 @@ interface Row<T> {
   text: string | null;
 }
 
-let viewSeq = 0;
 let rowSeq = 0;
 
 /** Column widths for a list `avail` px wide: each growing column gets a
@@ -489,7 +489,7 @@ export function mountListView<T>(host: HTMLElement,
 
   // This list's number, for rules added later too (iconClass), when
   // other lists may have taken the next ones.
-  const seq = ++viewSeq;
+  const seq = ++runtime().listSeq;
   const id = `osm-lv-${seq}`;
 
   // Widths, the row pitch and icon images go in rules of the list's own

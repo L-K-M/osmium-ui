@@ -9,6 +9,8 @@ import type { Palette } from "./sprites.js";
 
 export interface RuntimeState {
   readonly document: Document;
+  /** List styles and active row IDs share a namespace across bundles. */
+  listSeq: number;
   /** installOsmium()'s pending or settled attempt. */
   installed: Promise<void> | null;
   /** Sprites and keyboard tracking have been added to the page. */
@@ -34,7 +36,7 @@ export function runtime(): RuntimeState {
   let state = g[RUNTIME_KEY];
   if (!state || state.document !== document) {
     state = {
-      document,
+      document, listSeq: 0,
       installed: null, runtimeAdded: false, spriteStyle: null,
       faces: [], appearance: null, following: new Map(),
     };
