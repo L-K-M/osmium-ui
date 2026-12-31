@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-31
+
+Everything since v0.3.0 ships here. The 0.3.1 version bump was committed
+but never tagged or published, so an app pinned to that commit gets the
+same APIs from this release.
+
 - Add `attachWindowMovement(el, options)` for a window that floats in a
   browser tab: it returns the `onDrag`, `onGrow` and `onZoom` callbacks
   to give `mountWindow`, plus `destroy()` for a press in progress.
